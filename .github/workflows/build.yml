@@ -1,37 +1,51 @@
 name: board-build
+
 on:
-  push: { branches: [ main, feature ] }
+  push:
+    branches:
+      - main
+      - feature
   workflow_dispatch:
   schedule:
-    - cron: '0 15 * * *'          # 23:00 北京时间（UTC+8）
-permissions: { contents: read }
+    - cron: '0 15 * * *'
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: [self-hosted, Windows, X64]
     strategy:
-      fail-fast: false            # 一块板失败不取消其他板
+      fail-fast: false
       matrix:
         board:
-          - { name: Gimbal, project: 'Gimbal/MDK-ARM/Gimbal.uvprojx' }
+          - name: Gimbal
+            project: Gimbal/MDK-ARM/Gimbal.uvprojx
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive            # 拉 external/rm-common
-          token: ${{ secrets.PAT_TOKEN }}  # 跨仓库读公共仓
+          submodules: recursive
+          token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: false
-      - name: Check MANIFEST lock          # 编译前锁版本，防公共仓漂移
+
+      - name: Check MANIFEST lock
         shell: powershell
         run: |
           $expected = (Get-Content MANIFEST.md | Select-String '^rm-common:\s*([0-9a-fA-F]{40})').Matches.Groups[1].Value
           $actual = git -C external/rm-common rev-parse HEAD
           if ($actual -ne $expected) { Write-Error "rm-common mismatch"; exit 1 }
+
       - name: Build
         shell: powershell
+        env:
+          BOARD_PROJECT: ${{ matrix.board.project }}
         run: |
-          $p = Start-Process -FilePath 'F:\Keil\UV4\UV4.exe' -ArgumentList '-b', ('"' + (Join-Path $env:GITHUB_WORKSPACE $env:BOARD_PROJECT) + '"'), '-o', (Join-Path $env:GITHUB_WORKSPACE 'build.log'), '-j0' -Wait -PassThru
+          $proj = '"' + (Join-Path $env:GITHUB_WORKSPACE $env:BOARD_PROJECT) + '"'
+          $log  = '"' + (Join-Path $env:GITHUB_WORKSPACE 'build.log') + '"'
+          $p = Start-Process -FilePath 'F:\Keil\UV4\UV4.exe' -ArgumentList '-b', $proj, '-o', $log, '-j0' -Wait -PassThru
           exit $p.ExitCode
-        env: { BOARD_PROJECT: ${{ matrix.board.project }} }
-      - name: Upload artifacts (hex + log)
+
+      - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
