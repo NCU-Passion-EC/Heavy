@@ -7,7 +7,7 @@
 #include "Arm_Comm.h"
 #include "tim.h"
 
-#define ENCODER_RANGE  160	// ±àÂëÆ÷¼ÆÊıÉÏÏŞ
+#define ENCODER_RANGE  160	// ç¼–ç å™¨è®¡æ•°ä¸Šé™
 
 Control_Mode_enum Control_Mode = FREE_MODE;
 
@@ -16,8 +16,8 @@ static uint8_t key_stable = 1;
 static uint32_t key_change_ms = 0;
 static uint8_t tx_seq = 0;
 
-static int32_t g_encoder_total = 0;    // 32Î»ÀÛ¼Æ¼ÆÊı£¨Õı×ª¼Ó£¬·´×ª¼õ£©
-static uint16_t g_encoder_last = 0;    // ÉÏ´Î16Î»Ô­Ê¼Öµ
+static int32_t g_encoder_total = 0;    // 32ä½ç´¯è®¡è®¡æ•°ï¼ˆæ­£è½¬åŠ ï¼Œåè½¬å‡ï¼‰
+static uint16_t g_encoder_last = 0;    // ä¸Šæ¬¡16ä½åŸå§‹å€¼
 
 void Mode_Change(void);
 void Clamp_Control_Set(void);

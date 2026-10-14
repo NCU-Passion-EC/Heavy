@@ -2,19 +2,19 @@
 #define __COMPENSATION_H
 
 #define GRAVITY_ACC		9.8f	// N/kg
-#define PITCH1_LOADING	0.440f	// pitch1µÄ¸ºÔØ(²»°üÀ¨pitch1µç»ú)£¬ËãÉÏpitch2µç»úÖÊÁ¿£¬²»°üÀ¨pitch2ºÍpitch3¸ºÔØ£¬kg
-#define PITCH2_LOADING	0.285f	// pitch2µÄ¸ºÔØ(²»°üÀ¨pitch2µç»ú)£¬ËãÉÏpitch3µç»úÖÊÁ¿£¬²»°üÀ¨pitch3¸ºÔØ£¬kg
-#define PITCH3_LOADING	0.000f	// pitch3µÄ¸ºÔØ(²»°üÀ¨pitch3µç»ú)£¬kg
+#define PITCH1_LOADING	0.440f	// pitch1çš„è´Ÿè½½(ä¸åŒ…æ‹¬pitch1ç”µæœº)ï¼Œç®—ä¸Špitch2ç”µæœºè´¨é‡ï¼Œä¸åŒ…æ‹¬pitch2å’Œpitch3è´Ÿè½½ï¼Œkg
+#define PITCH2_LOADING	0.285f	// pitch2çš„è´Ÿè½½(ä¸åŒ…æ‹¬pitch2ç”µæœº)ï¼Œç®—ä¸Špitch3ç”µæœºè´¨é‡ï¼Œä¸åŒ…æ‹¬pitch3è´Ÿè½½ï¼Œkg
+#define PITCH3_LOADING	0.000f	// pitch3çš„è´Ÿè½½(ä¸åŒ…æ‹¬pitch3ç”µæœº)ï¼Œkg
 
-#define PITCH1_2_LENGTH	0.142f	// ¸Ë1µÄ³¤¶È£¬m
-#define PITCH2_3_LENGTH	0.000f	// ¸Ë2µÄ³¤¶È£¬m
-#define PITCH1_Z1_DISTANCE	0.135f	// pitch1Öáµ½¸ºÔØÖÊÐÄµÄ¾àÀë£¬m
-#define PITCH2_Z2_DISTANCE	0.129f	// pitch2Öáµ½¸ºÔØÖÊÐÄµÄ¾àÀë£¬m
-#define PITCH3_Z3_DISTANCE	0.000f	// pitch3Öáµ½¸ºÔØÖÊÐÄµÄ¾àÀë£¬m
+#define PITCH1_2_LENGTH	0.142f	// æ†1çš„é•¿åº¦ï¼Œm
+#define PITCH2_3_LENGTH	0.000f	// æ†2çš„é•¿åº¦ï¼Œm
+#define PITCH1_Z1_DISTANCE	0.135f	// pitch1è½´åˆ°è´Ÿè½½è´¨å¿ƒçš„è·ç¦»ï¼Œm
+#define PITCH2_Z2_DISTANCE	0.129f	// pitch2è½´åˆ°è´Ÿè½½è´¨å¿ƒçš„è·ç¦»ï¼Œm
+#define PITCH3_Z3_DISTANCE	0.000f	// pitch3è½´åˆ°è´Ÿè½½è´¨å¿ƒçš„è·ç¦»ï¼Œm
 
-#define PITCH1_INIT_ANGLE	0.033f	// pitch1¸Ë×ÔÈ»·ÅÖÃÊ±ÓëË®Æ½ÃæµÄ¼Ð½Ç£¬rad
-#define PITCH1_2_INIT_ANGLE	0.505f	// pitch1¸ËºÍpitch2¸Ë×ÔÈ»·ÅÖÃÊ±µÄ¼Ð½Ç£¬rad
-#define PITCH2_3_INIT_ANGLE	0.000f	// pitch2¸ËºÍpitch3¸Ë×ÔÈ»·ÅÖÃÊ±µÄ¼Ð½Ç£¬rad
+#define PITCH1_INIT_ANGLE	0.033f	// pitch1æ†è‡ªç„¶æ”¾ç½®æ—¶ä¸Žæ°´å¹³é¢çš„å¤¹è§’ï¼Œrad
+#define PITCH1_2_INIT_ANGLE	0.505f	// pitch1æ†å’Œpitch2æ†è‡ªç„¶æ”¾ç½®æ—¶çš„å¤¹è§’ï¼Œrad
+#define PITCH2_3_INIT_ANGLE	0.000f	// pitch2æ†å’Œpitch3æ†è‡ªç„¶æ”¾ç½®æ—¶çš„å¤¹è§’ï¼Œrad
 
 
 

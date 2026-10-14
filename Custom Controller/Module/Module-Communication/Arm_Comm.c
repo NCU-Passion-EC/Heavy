@@ -35,7 +35,7 @@ void Custom_Paking(uint8_t *data, uint8_t seq)
 	data[12] = (uint8_t)((int16_t)(Roll2_Motor.total_angle_rad * 1000.0f));	// roll2
 	data[13] = (uint8_t)(((int16_t)(Roll2_Motor.total_angle_rad * 1000.0f)) >> 8);
 	
-	data[14] = (uint8_t)((int16_t)(Clamp_Pos_Delta * 1000.0f));	// ¼Ð×¦
+	data[14] = (uint8_t)((int16_t)(Clamp_Pos_Delta * 1000.0f));	// å¤¹çˆª
 	data[15] = (uint8_t)(((int16_t)(Clamp_Pos_Delta * 1000.0f)) >> 8);
 	
 	uint16_t crc = crc16_ccitt(data, ARM_TX_LEN - 2);
@@ -43,7 +43,7 @@ void Custom_Paking(uint8_t *data, uint8_t seq)
 	data[ARM_TX_LEN - 1] = (uint8_t)(crc >> 8);
 }
 
-/* CRCÐ£Ñé */
+/* CRCæ ¡éªŒ */
 static uint16_t crc16_ccitt(const uint8_t *data, uint16_t len)
 {
 	uint16_t crc = 0xFFFF;

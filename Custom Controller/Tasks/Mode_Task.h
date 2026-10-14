@@ -5,8 +5,8 @@
 
 typedef enum
 {
-	FREE_MODE,	// 手动调整位置
-	LOCK_MODE,	// 锁定当前位置
+	FREE_MODE,	// 鎵嬪姩璋冩暣浣嶇疆
+	LOCK_MODE,	// 閿佸畾褰撳墠浣嶇疆
 	
 } Control_Mode_enum;
 

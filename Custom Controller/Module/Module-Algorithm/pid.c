@@ -1,20 +1,20 @@
 #include "pid.h"
 
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 
-/* ÄÚ²¿×Ô¶¨ÒåÊý¾ÝÀàÐÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»åž‹çš„å˜é‡ --------------------------------------------------*/
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
 
-/* ÄÚ²¿º¯ÊýÔ­ÐÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŽŸåž‹å£°æ˜Ž ----------------------------------------------------------*/
 
-/* º¯ÊýÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 
 
 /*
-** Descriptions: Ò»½×µÍÍ¨ÂË²¨
+** Descriptions: ä¸€é˜¶ä½Žé€šæ»¤æ³¢
 ** Input: 
-** Output: ÂË²¨½á¹û
+** Output: æ»¤æ³¢ç»“æžœ
 */
 float LPF_1st(float oldData, float newData, float lpf_factor)
 {
@@ -23,9 +23,9 @@ float LPF_1st(float oldData, float newData, float lpf_factor)
 
 
 /*
-** Descriptions: ¾ø¶ÔÏÞÖÆ
+** Descriptions: ç»å¯¹é™åˆ¶
 ** Input: 
-** Output: ÏÞÖÆ½á¹û
+** Output: é™åˆ¶ç»“æžœ
 */
 void Abs_limit(float *num, float Limit)
 {
@@ -40,12 +40,12 @@ void Abs_limit(float *num, float Limit)
 }
 
 /**
-  * @brief			PID½á¹¹Ìå²ÎÊý³õÊ¼»¯
-  * @param[out]		*pid: PID½á¹¹Êý¾ÝÖ¸Õë
-  * @param[in]		mode: PIDÄ£Ê½
-					max_out: PID×î´óÊä³ö
-					max_iout£ºPID×î´ó»ý·ÖÊä³ö£¬¼´»ý·ÖÏÞ·ù
-					Kp,Ki,Kd£ºP¡¢I¡¢DÈý¸ö²ÎÊý³õÊ¼»¯
+  * @brief			PIDç»“æž„ä½“å‚æ•°åˆå§‹åŒ–
+  * @param[out]		*pid: PIDç»“æž„æ•°æ®æŒ‡é’ˆ
+  * @param[in]		mode: PIDæ¨¡å¼
+					max_out: PIDæœ€å¤§è¾“å‡º
+					max_ioutï¼šPIDæœ€å¤§ç§¯åˆ†è¾“å‡ºï¼Œå³ç§¯åˆ†é™å¹…
+					Kp,Ki,Kdï¼šPã€Iã€Dä¸‰ä¸ªå‚æ•°åˆå§‹åŒ–
   * @retval			none	
 */
 void PID_Param_Init(pid_t *pid, uint8_t mode, float max_out, float max_iout, float Kp, float Ki, float Kd)
@@ -64,10 +64,10 @@ void PID_Param_Init(pid_t *pid, uint8_t mode, float max_out, float max_iout, flo
 }
 
 /**
-  * @brief			PID¼ÆËã
-  * @param[out]		*pid: PID½á¹¹Êý¾ÝÖ¸Õë
-  * @param[in]		get: ·´À¡Êý¾Ý    set: Éè¶¨Öµ
-  * @retval			pidÊä³ö
+  * @brief			PIDè®¡ç®—
+  * @param[out]		*pid: PIDç»“æž„æ•°æ®æŒ‡é’ˆ
+  * @param[in]		get: åé¦ˆæ•°æ®    set: è®¾å®šå€¼
+  * @retval			pidè¾“å‡º
 */                
 float PID_Calc(pid_t* pid, float get, float set)
 {
@@ -85,7 +85,7 @@ float PID_Calc(pid_t* pid, float get, float set)
 	if (pid->deadband != 0 && fabs(pid->err[NOW]) < pid->deadband)
 		return 0;
     
-    if(pid->pid_mode == POSITION_PID) //Î»ÖÃÊ½
+    if(pid->pid_mode == POSITION_PID) //ä½ç½®å¼
     {
         pid->pout = pid->Kp * pid->err[NOW];
         pid->iout += pid->Ki * pid->err[NOW];
@@ -98,7 +98,7 @@ float PID_Calc(pid_t* pid, float get, float set)
         Abs_limit(&(pid->pos_out), pid->max_out);
 
     }
-    else if(pid->pid_mode == DELTA_PID)//ÔöÁ¿Ê½
+    else if(pid->pid_mode == DELTA_PID)//å¢žé‡å¼
     {
         pid->pout = pid->Kp * (pid->err[NOW] - pid->err[LAST]);
         pid->iout = pid->Ki * pid->err[NOW];
@@ -119,8 +119,8 @@ float PID_Calc(pid_t* pid, float get, float set)
 }
 
 /**
-  * @brief          pid Êä³öÇå³ý
-  * @param[out]     pid: PID½á¹¹Êý¾ÝÖ¸Õë
+  * @brief          pid è¾“å‡ºæ¸…é™¤
+  * @param[out]     pid: PIDç»“æž„æ•°æ®æŒ‡é’ˆ
   * @param[in]      none
   * @retval         none
   */
@@ -148,12 +148,12 @@ void PID_Clear(pid_t *pid)
 
 
 /**
-  * @brief			PID½á¹¹Ìå²ÎÊý³õÊ¼»¯
-  * @param[out]		*pid: PID½á¹¹Êý¾ÝÖ¸Õë
-  * @param[in]		mode: PIDÄ£Ê½
-					max_out: PID×î´óÊä³ö
-					max_iout£ºPID×î´ó»ý·ÖÊä³ö£¬¼´»ý·ÖÏÞ·ù
-					Kp,Ki,Kd£ºP¡¢I¡¢DÈý¸ö²ÎÊý³õÊ¼»¯
+  * @brief			PIDç»“æž„ä½“å‚æ•°åˆå§‹åŒ–
+  * @param[out]		*pid: PIDç»“æž„æ•°æ®æŒ‡é’ˆ
+  * @param[in]		mode: PIDæ¨¡å¼
+					max_out: PIDæœ€å¤§è¾“å‡º
+					max_ioutï¼šPIDæœ€å¤§ç§¯åˆ†è¾“å‡ºï¼Œå³ç§¯åˆ†é™å¹…
+					Kp,Ki,Kdï¼šPã€Iã€Dä¸‰ä¸ªå‚æ•°åˆå§‹åŒ–
   * @retval			none	
 */
 void PID_Improve_Param_Init(pid_t *pid, float max_out, float max_iout, float Kf, float Kp, float Ki, float Kd)
@@ -173,10 +173,10 @@ void PID_Improve_Param_Init(pid_t *pid, float max_out, float max_iout, float Kf,
 }
 
 /**
-  * @brief			PID¼ÆËã
-  * @param[out]		*pid: PID½á¹¹Êý¾ÝÖ¸Õë
-  * @param[in]		get: ·´À¡Êý¾Ý    set: Éè¶¨Öµ
-  * @retval			pidÊä³ö
+  * @brief			PIDè®¡ç®—
+  * @param[out]		*pid: PIDç»“æž„æ•°æ®æŒ‡é’ˆ
+  * @param[in]		get: åé¦ˆæ•°æ®    set: è®¾å®šå€¼
+  * @retval			pidè¾“å‡º
 */                
 float PID_Improve_Calc(pid_t* pid, float get,float d_get,float set)
 {
@@ -189,14 +189,14 @@ float PID_Improve_Calc(pid_t* pid, float get,float d_get,float set)
     pid->set = set;
     pid->err[NOW] = set - get;
 		
-	pid->fout =  pid->Kf*( pid->set -  pid->last_set);//Ç°À¡
+	pid->fout =  pid->Kf*( pid->set -  pid->last_set);//å‰é¦ˆ
     pid->pout = pid->Kp * pid->err[NOW];
     pid->iout += pid->Ki * pid->err[NOW];
     pid->dout = - pid->Kd * d_get;			
 			
-    Abs_limit(&(pid->iout), pid->max_iout);//»ý·ÖÏÞ·ù
+    Abs_limit(&(pid->iout), pid->max_iout);//ç§¯åˆ†é™å¹…
     pid->pos_out = pid->pout + pid->iout + pid->dout + pid->fout;
-    Abs_limit(&(pid->pos_out), pid->max_out);//Êä³öÏÞ·ù
+    Abs_limit(&(pid->pos_out), pid->max_out);//è¾“å‡ºé™å¹…
 
     return pid->pos_out ;
 	

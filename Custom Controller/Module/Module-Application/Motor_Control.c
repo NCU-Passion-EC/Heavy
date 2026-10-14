@@ -17,7 +17,7 @@ float Pitch3_Motor_Lock_Pos;
 float Roll1_Motor_Lock_Pos;
 float Roll2_Motor_Lock_Pos;
 
-/*---------------------------- PID≥ı ºªØ -----------------------------------*/
+/*---------------------------- PIDÂàùÂßãÂåñ -----------------------------------*/
 void Motor_PID_Init(void)
 {
 	PID_Improve_Param_Init(&Yaw_Motor_PID, GM6020_MAX_TORQUE, GM6020_MAX_TORQUE/10.0f, 0.0f, 8.0f, 0.0f, 0.35f);
@@ -27,9 +27,9 @@ void Motor_PID_Init(void)
 	PID_Improve_Param_Init(&Roll1_Motor_PID, M3508_MAX_TORQUE, M3508_MAX_TORQUE/10.0f, 0.0f, 1.0f, 0.0f, 0.0f);
 	PID_Improve_Param_Init(&Roll2_Motor_PID, M3508_MAX_TORQUE, M3508_MAX_TORQUE/10.0f, 0.0f, 1.0f, 0.0f, 0.0f);
 }
-/*---------------------------- PID≥ı ºªØ -----------------------------------*/
+/*---------------------------- PIDÂàùÂßãÂåñ -----------------------------------*/
 
-/*----------------------------- PIDº∆À„ -----------------------------------*/
+/*----------------------------- PIDËÆ°ÁÆó -----------------------------------*/
 void Motor_PID_Calc(void)
 {
 	PID_Improve_Calc(&Yaw_Motor_PID, Yaw_Motor.total_angle_rad, Yaw_Motor.speed_rad, Yaw_Motor_Target_Pos);
@@ -39,9 +39,9 @@ void Motor_PID_Calc(void)
 	PID_Improve_Calc(&Roll1_Motor_PID, Roll1_Motor.output_total_angle_rad, Roll1_Motor.output_speed_rad, Roll1_Motor_Target_Pos);
 	PID_Improve_Calc(&Roll2_Motor_PID, Roll2_Motor.output_total_angle_rad, Roll2_Motor.output_speed_rad, Roll2_Motor_Target_Pos);
 }
-/*----------------------------- PIDº∆À„ -----------------------------------*/
+/*----------------------------- PIDËÆ°ÁÆó -----------------------------------*/
 
-/*--------------------------- ƒø±ÍΩ«∂»ªÒ»° --------------------------------*/
+/*--------------------------- ÁõÆÊ†áËßíÂ∫¶Ëé∑Âèñ --------------------------------*/
 void FreeMode_Pos_Set(void)
 {
 	Yaw_Motor_Target_Pos = Yaw_Motor.total_angle_rad;
@@ -72,9 +72,9 @@ void Lock_Pos_Get(void)
 	Roll2_Motor_Lock_Pos = Roll2_Motor.output_total_angle_rad;
 }
 
-/*--------------------------- ƒø±ÍΩ«∂»ªÒ»° --------------------------------*/
+/*--------------------------- ÁõÆÊ†áËßíÂ∫¶Ëé∑Âèñ --------------------------------*/
 
-/*---------------------------- µÁª˙øÿ÷∆ -----------------------------------*/
+/*---------------------------- ÁîµÊú∫ÊéßÂà∂ -----------------------------------*/
 static void Compensation_Get(void)
 {
 	Gravity_Compensation(&Tor_Comp, Pitch1_Motor.output_total_angle_rad, Pitch2_Motor.output_total_angle_rad, Pitch3_Motor.output_total_angle_rad);
@@ -91,4 +91,4 @@ void Motor_Control(void)
 //	M2006_Control(0);
 	M3508_Control(Pitch1_Motor_PID.pos_out + Tor_Comp.Pitch1, Pitch2_Motor_PID.pos_out + Tor_Comp.Pitch2, 0, 0);	// Pitch1_Motor_PID.pos_out + Tor_Comp.Pitch1, Pitch2_Motor_PID.pos_out + Tor_Comp.Pitch2
 }
-/*---------------------------- µÁª˙øÿ÷∆ -----------------------------------*/
+/*---------------------------- ÁîµÊú∫ÊéßÂà∂ -----------------------------------*/

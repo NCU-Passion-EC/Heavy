@@ -1,11 +1,11 @@
 #include "compensation.h"
 #include "arm_math.h"
 
-Gravity_Comp_t Tor_Comp;	// ÖØÁ¦Å¤¾Ø²¹³¥
+Gravity_Comp_t Tor_Comp;	// é‡åŠ›æ‰­çŸ©è¡¥å¿
 
 void Gravity_Compensation(Gravity_Comp_t *t, float p1_pos, float p2_pos, float p3_pos)
 {
-	// ´«ÈëµÄp1_pos£¬p2_posºÍp3_pos¶¼Ó¦ÏòÉÏ×ªÎªÕı
+	// ä¼ å…¥çš„p1_posï¼Œp2_poså’Œp3_poséƒ½åº”å‘ä¸Šè½¬ä¸ºæ­£
 	float G1 = PITCH1_LOADING * GRAVITY_ACC;
 	float G2 = PITCH2_LOADING * GRAVITY_ACC;
 	float G3 = PITCH3_LOADING * GRAVITY_ACC;
