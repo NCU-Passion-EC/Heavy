@@ -1,13 +1,12 @@
 #ifndef MOTOR_CONTROL_H
 #define MOTOR_CONTROL_H
 
-#include "GM6020.h"
-#include "M3508.h"
-#include "M2006.h"
+#include "motor_def.h"
+#include "can.h"
 
 #define GM6020_Control(x)	GM6020_Torque_Control(&hcan1, 0x1FE, x, 0, 0, 0)
 #define M2006_Control(x)	M2006_Torque_Control(&hcan1, 0x1FF, 0, 0, 0, x)
-#define M3508_Control(x1,x2,x3,x4)	M3508_Torque_Control(&hcan1, 0x200, x1, x2, x3, x4)	
+#define M3508_Control(x1,x2,x3,x4)	M3508_Torque_Control(&hcan1, M3508_MOTOR_CANID, x1, x2, x3, x4)	
 
 #define PITCH_COMP_NUM  3
 #define PITCH1_LOADING	0.440f	// pitch1的负载(不包括pitch1电机)，算上pitch2电机质量，不包括pitch2和pitch3负载，kg
