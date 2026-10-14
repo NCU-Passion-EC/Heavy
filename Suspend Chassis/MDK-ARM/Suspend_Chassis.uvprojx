@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F407xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../Boards_BSP;../Module/Module-Communication;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../FreeRTOS_Tasks;../Module/Module-IMU;../Module/Module-Algorithm;../Module/Module-Application</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../Boards_BSP;../Module/Module-Communication;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../FreeRTOS_Tasks;../Module/Module-Application;..\..\external\rm-common\algo;..\..\external\rm-common\imu;..\..\external\rm-common\utils</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1659,19 +1659,9 @@
               <FilePath>..\FreeRTOS_Tasks\IMU_Task.c</FilePath>
             </File>
             <File>
-              <FileName>IMU_Task.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\FreeRTOS_Tasks\IMU_Task.h</FilePath>
-            </File>
-            <File>
               <FileName>Control_Task.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\FreeRTOS_Tasks\Control_Task.c</FilePath>
-            </File>
-            <File>
-              <FileName>Control_Task.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\FreeRTOS_Tasks\Control_Task.h</FilePath>
             </File>
             <File>
               <FileName>Mode_Task.c</FileName>
@@ -1679,19 +1669,9 @@
               <FilePath>..\FreeRTOS_Tasks\Mode_Task.c</FilePath>
             </File>
             <File>
-              <FileName>Mode_Task.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\FreeRTOS_Tasks\Mode_Task.h</FilePath>
-            </File>
-            <File>
               <FileName>Remote_Task.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\FreeRTOS_Tasks\Remote_Task.c</FilePath>
-            </File>
-            <File>
-              <FileName>Remote_Task.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\FreeRTOS_Tasks\Remote_Task.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -1704,29 +1684,9 @@
               <FilePath>..\Boards_BSP\bsp_can.c</FilePath>
             </File>
             <File>
-              <FileName>bsp_can.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Boards_BSP\bsp_can.h</FilePath>
-            </File>
-            <File>
-              <FileName>bsp_dwt.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Boards_BSP\bsp_dwt.c</FilePath>
-            </File>
-            <File>
-              <FileName>bsp_dwt.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Boards_BSP\bsp_dwt.h</FilePath>
-            </File>
-            <File>
               <FileName>bsp_usart.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Boards_BSP\bsp_usart.c</FilePath>
-            </File>
-            <File>
-              <FileName>bsp_usart.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Boards_BSP\bsp_usart.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -1796,17 +1756,7 @@
             <File>
               <FileName>pid.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-Algorithm\pid.c</FilePath>
-            </File>
-            <File>
-              <FileName>pid.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Algorithm\pid.h</FilePath>
-            </File>
-            <File>
-              <FileName>struct_typedef.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Algorithm\struct_typedef.h</FilePath>
+              <FilePath>..\..\external\rm-common\algo\pid.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1816,67 +1766,37 @@
             <File>
               <FileName>BMI088driver.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-IMU\BMI088driver.c</FilePath>
-            </File>
-            <File>
-              <FileName>BMI088driver.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\BMI088driver.h</FilePath>
+              <FilePath>..\..\external\rm-common\imu\BMI088driver.c</FilePath>
             </File>
             <File>
               <FileName>BMI088Middleware.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-IMU\BMI088Middleware.c</FilePath>
-            </File>
-            <File>
-              <FileName>BMI088Middleware.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\BMI088Middleware.h</FilePath>
-            </File>
-            <File>
-              <FileName>BMI088reg.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\BMI088reg.h</FilePath>
+              <FilePath>..\..\external\rm-common\imu\BMI088Middleware.c</FilePath>
             </File>
             <File>
               <FileName>controller.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-IMU\controller.c</FilePath>
-            </File>
-            <File>
-              <FileName>controller.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\controller.h</FilePath>
+              <FilePath>..\..\external\rm-common\imu\controller.c</FilePath>
             </File>
             <File>
               <FileName>kalman_filter.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-IMU\kalman_filter.c</FilePath>
-            </File>
-            <File>
-              <FileName>kalman_filter.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\kalman_filter.h</FilePath>
+              <FilePath>..\..\external\rm-common\imu\kalman_filter.c</FilePath>
             </File>
             <File>
               <FileName>QuaternionEKF.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-IMU\QuaternionEKF.c</FilePath>
-            </File>
-            <File>
-              <FileName>QuaternionEKF.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\QuaternionEKF.h</FilePath>
+              <FilePath>..\..\external\rm-common\imu\QuaternionEKF.c</FilePath>
             </File>
             <File>
               <FileName>user_lib.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-IMU\user_lib.c</FilePath>
+              <FilePath>..\..\external\rm-common\imu\user_lib.c</FilePath>
             </File>
             <File>
-              <FileName>user_lib.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-IMU\user_lib.h</FilePath>
+              <FileName>bsp_dwt.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\external\rm-common\utils\bsp_dwt.c</FilePath>
             </File>
           </Files>
         </Group>
