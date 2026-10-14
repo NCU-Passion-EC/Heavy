@@ -1,6 +1,6 @@
 #include "Motor_Control.h"
 #include "pid.h"
-#include "compensation.h"
+#include "arm_gravity_compensation.h"
 
 pid_t Yaw_Motor_PID, Pitch1_Motor_PID, Pitch2_Motor_PID, Pitch3_Motor_PID, Roll1_Motor_PID, Roll2_Motor_PID;
 float Yaw_Motor_Target_Pos;
@@ -16,6 +16,17 @@ float Pitch2_Motor_Lock_Pos;
 float Pitch3_Motor_Lock_Pos;
 float Roll1_Motor_Lock_Pos;
 float Roll2_Motor_Lock_Pos;
+
+Arm_Gravity_Torque_t Tor_Comp;
+Arm_Gravity_Param_t param =
+{
+    .link =
+    {
+        { .loading = PITCH1_LOADING, .link_len = PITCH1_2_LENGTH, .cm_distance = PITCH1_Z1_DISTANCE, .init_angle = PITCH1_INIT_ANGLE },
+        { .loading = PITCH2_LOADING, .link_len = PITCH2_3_LENGTH, .cm_distance = PITCH2_Z2_DISTANCE, .init_angle = PITCH1_2_INIT_ANGLE },
+        { .loading = PITCH3_LOADING, .link_len = 0.000f, .cm_distance = PITCH3_Z3_DISTANCE, .init_angle = PITCH2_3_INIT_ANGLE },
+    }
+};
 
 /*---------------------------- PID初始化 -----------------------------------*/
 void Motor_PID_Init(void)
@@ -77,7 +88,8 @@ void Lock_Pos_Get(void)
 /*---------------------------- 电机控制 -----------------------------------*/
 static void Compensation_Get(void)
 {
-	Gravity_Compensation(&Tor_Comp, Pitch1_Motor.output_total_angle_rad, Pitch2_Motor.output_total_angle_rad, Pitch3_Motor.output_total_angle_rad);
+    Arm_Gravity_Compensation(&param, Pitch1_Motor.output_total_angle_rad, Pitch2_Motor.output_total_angle_rad, 
+                                     Pitch3_Motor.output_total_angle_rad, &Tor_Comp);
 }
 
 void Motor_Control(void)
@@ -89,6 +101,6 @@ void Motor_Control(void)
 //	M3508_Control(Pitch1_Motor_PID.pos_out, Pitch2_Motor_PID.pos_out, Roll1_Motor_PID.pos_out, Roll2_Motor_PID.pos_out);
 //	GM6020_Control(0);
 //	M2006_Control(0);
-	M3508_Control(Pitch1_Motor_PID.pos_out + Tor_Comp.Pitch1, Pitch2_Motor_PID.pos_out + Tor_Comp.Pitch2, 0, 0);	// Pitch1_Motor_PID.pos_out + Tor_Comp.Pitch1, Pitch2_Motor_PID.pos_out + Tor_Comp.Pitch2
+	M3508_Control(0, Pitch2_Motor_PID.pos_out + Tor_Comp.Pitch2, 0, 0);	// Pitch1_Motor_PID.pos_out + Tor_Comp.Pitch1, Pitch2_Motor_PID.pos_out + Tor_Comp.Pitch2
 }
 /*---------------------------- 电机控制 -----------------------------------*/

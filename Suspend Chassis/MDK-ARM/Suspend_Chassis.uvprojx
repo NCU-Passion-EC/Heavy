@@ -1699,19 +1699,9 @@
               <FilePath>..\Module\Module-Application\Joint_Control.c</FilePath>
             </File>
             <File>
-              <FileName>Joint_Control.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Application\Joint_Control.h</FilePath>
-            </File>
-            <File>
               <FileName>Wheel_Control.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Module\Module-Application\Wheel_Control.c</FilePath>
-            </File>
-            <File>
-              <FileName>Wheel_Control.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Application\Wheel_Control.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -1724,29 +1714,14 @@
               <FilePath>..\Module\Module-Communication\M3508.c</FilePath>
             </File>
             <File>
-              <FileName>M3508.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Communication\M3508.h</FilePath>
-            </File>
-            <File>
               <FileName>remote_data.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Module\Module-Communication\remote_data.c</FilePath>
             </File>
             <File>
-              <FileName>remote_data.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Communication\remote_data.h</FilePath>
-            </File>
-            <File>
               <FileName>DM4340.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Module\Module-Communication\DM4340.c</FilePath>
-            </File>
-            <File>
-              <FileName>DM4340.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Communication\DM4340.h</FilePath>
             </File>
           </Files>
         </Group>

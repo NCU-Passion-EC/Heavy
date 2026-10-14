@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F427xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Boards_BSP;../Tasks;../Module/Module-Algorithm;../Module/Module-Application;../Module/Module-Communication</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Boards_BSP;../Tasks;../Module/Module-Application;../Module/Module-Communication;..\..\external\rm-common\algo</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1460,19 +1460,9 @@
               <FilePath>..\Tasks\Control_Task.c</FilePath>
             </File>
             <File>
-              <FileName>Control_Task.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Tasks\Control_Task.h</FilePath>
-            </File>
-            <File>
               <FileName>Mode_Task.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Tasks\Mode_Task.c</FilePath>
-            </File>
-            <File>
-              <FileName>Mode_Task.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Tasks\Mode_Task.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -1515,19 +1505,14 @@
           <GroupName>Module-Algorithm</GroupName>
           <Files>
             <File>
+              <FileName>arm_gravity_compensation.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\external\rm-common\algo\arm_gravity_compensation.c</FilePath>
+            </File>
+            <File>
               <FileName>pid.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-Algorithm\pid.c</FilePath>
-            </File>
-            <File>
-              <FileName>compensation.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Module\Module-Algorithm\compensation.c</FilePath>
-            </File>
-            <File>
-              <FileName>compensation.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\Module\Module-Algorithm\compensation.h</FilePath>
+              <FilePath>..\..\external\rm-common\algo\pid.c</FilePath>
             </File>
           </Files>
         </Group>
