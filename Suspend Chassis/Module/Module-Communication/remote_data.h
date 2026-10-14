@@ -1,16 +1,16 @@
 /********************************************************************************/
 #ifndef __REMOTE_CONTROL_H
 #define __REMOTE_CONTROL_H
-/* ����ͷ�ļ� ---------------------------------------------------------------*/
+/* 包含头文件 ---------------------------------------------------------------*/
 
 #include "main.h"
 
-/* ��ģ�����ⲿ�ṩ�ĺ궨�� -------------------------------------------------*/
-#define DR16_HUART  huart3     //���ڽ��վ�ң�������ݵĴ���
-#define DR16_RX_LEN 18         //һ֡ң���������ݰ��ֽ���
+/* 本模块向外部提供的宏定义 -------------------------------------------------*/
+#define DR16_HUART  huart3     //用于接收旧遥控器数据的串口
+#define DR16_RX_LEN 18         //一帧遥控器的数据包字节数
 
-// #define VT13_HUART 	huart1	   //���ڽ�����ң�������ݵĴ���
-#define VT13_RX_LEN 21         //һ֡ң���������ݰ��ֽ���
+// #define VT13_HUART 	huart1	   //用于接收新遥控器数据的串口
+#define VT13_RX_LEN 21         //一帧遥控器的数据包字节数
 
 #define KEY_PRESSED_OFFSET_W     ((uint16_t)1 << 0)
 #define KEY_PRESSED_OFFSET_S     ((uint16_t)1 << 1)
@@ -62,65 +62,65 @@
 #define LOCK 	0x01U
 #define FILTER 	0x02U
 
-#define    LEN_HEADER    5        //֡ͷ����
-#define    LEN_CMDID     2        //�����볤��
-#define    LEN_TAIL      2	      //֡βCRC16
+#define    LEN_HEADER    5        //帧头长度
+#define    LEN_CMDID     2        //命令码长度
+#define    LEN_TAIL      2	      //帧尾CRC16
 
-/* ��ģ�����ⲿ�ṩ�Ľṹ��/ö�ٶ��� ----------------------------------------*/
+/* 本模块向外部提供的结构体/枚举定义 ----------------------------------------*/
 
 /*
-   ����ң�����ĵ���
-��ҡ�ˣ�    ��ҡ�ˣ�
-����Ϊch2   ����Ϊch0
-����Ϊch3   ����Ϊch1
+   根据遥控器文档：
+左摇杆：    右摇杆：
+左右为ch2   左右为ch0
+上下为ch3   上下为ch1
 
-                         �� 1684           
-��    ��     ��       
-364   1024   1684        �� 1024
+                         上 1684           
+左    中     右       
+364   1024   1684        中 1024
 
-                         ��  364  
+                         下  364  
 */
 
-/* ��Ϊ�¾�ң�������𲻴����Խ����ݷ���ͬһ���ṹ������ */
+/* 因为新旧遥控器区别不大，所以将数据放在同一个结构体里面 */
 typedef struct
 {
 	struct
 	{
-		//��׼�����ͨ��ֵ����Χ��Ϊ-1~+1
+		//标准化后的通道值，范围变为-1~+1
 		int16_t ch0;
 		int16_t ch1;
 		int16_t ch2;
 		int16_t ch3;
-		//��׼�����ͨ��ֵ����Χ��Ϊ-1~+1
+		//标准化后的通道值，范围变为-1~+1
 		float std_ch0;
 		float std_ch1;
 		float std_ch2;
 		float std_ch3;
 		
-		/* ������������ң�����;�ң������������ */
-		// ��ң����
-		uint8_t s1;		// ���ϲ���
-		uint8_t s2;		// ���ϲ���
+		/* 下面两段是新遥控器和旧遥控器区别所在 */
+		// 旧遥控器
+		uint8_t s1;		// 左上拨杆
+		uint8_t s2;		// 右上拨杆
 		
-		// ��ң����
-		uint8_t switch_toggle;	// CNS����
-		uint8_t pause_button;	// �м䰴ť
-		uint8_t left_button;	// ���ϰ�ť
-		uint8_t right_button;	// ���ϰ�ť
-		int16_t dial_wheel;		// ���ϲ���
-		uint8_t trigger_button;	// ���ϰ��
-		uint8_t mode_selection;	// ����Ϊ��ң��������������������
+		// 新遥控器
+		uint8_t switch_toggle;	// CNS开关
+		uint8_t pause_button;	// 中间按钮
+		uint8_t left_button;	// 左上按钮
+		uint8_t right_button;	// 右上按钮
+		int16_t dial_wheel;		// 左上拨轮
+		uint8_t trigger_button;	// 右上扳机
+		uint8_t mode_selection;	// 自行为新遥控器的三个按键做区分
 
 	} __attribute__((packed)) rc;
 	
 	struct
 	{
-		int16_t x;			// ��������ٶȣ���
-		int16_t y;			// ���ǰ���ٶȣ���
-		int16_t z;			// �������ٶȣ���
-		uint8_t press_l;	// ������
-		uint8_t press_r;	// ����Ҽ�
-		uint8_t press_mid;	// ����м�
+		int16_t x;			// 鼠标左右速度，左负
+		int16_t y;			// 鼠标前后速度，后负
+		int16_t z;			// 鼠标滚轮速度，后负
+		uint8_t press_l;	// 鼠标左键
+		uint8_t press_r;	// 鼠标右键
+		uint8_t press_mid;	// 鼠标中键
 	
 		uint8_t new_press_w;
 		uint8_t new_press_s;
@@ -146,7 +146,7 @@ typedef struct
 
 	uint16_t crc_16;
 
-} __attribute__((packed)) Remote_Pack_t;	// ������ң������
+} __attribute__((packed)) Remote_Pack_t;	// 里面是遥控数据
 
 typedef enum
 {
@@ -154,7 +154,7 @@ typedef enum
 	SW_MID=3,
 	SW_DOWN=2,
 	
-}SW_OLD;//ע�Ⲧ�������¶�Ӧ132������123
+}SW_OLD;//注意拨杆上中下对应132而不是123
 
 typedef enum
 {
@@ -175,14 +175,14 @@ typedef struct
 
 typedef struct
 {
-	uint16_t	   cmdID;                   //������ID
-	xFrameHeader   frame_header; 		  	//֡ͷ0xFF
+	uint16_t	   cmdID;                   //命令码ID
+	xFrameHeader   frame_header; 		  	//帧头0xFF
 	int16_t 	   angle_yaw;     			//yaw angle
 	int16_t 	   angle_pit;     			//pitch angle 
     int16_t 	   angle_rol;     			//pitch angle 
-    uint8_t 	   state_flag;     			//��ǰ״̬
+    uint8_t 	   state_flag;     			//当前状态
 	uint8_t        move_flag;
-	int16_t 	   distance;     			//Ŀ�����
+	int16_t 	   distance;     			//目标距离
 
 	int32_t	 	   last_joints_value[5];
 	int32_t		   joints_value[5];
@@ -194,23 +194,23 @@ typedef struct
 	
 	Remote_Pack_t  mousekey_struct;
 	uint8_t 	   mousekey[12];
-	uint8_t 	   frame_tail; 	  	  //֡β0xFE
+	uint8_t 	   frame_tail; 	  	  //帧尾0xFE
 	
-}VT13_Rx_Struct;	// ͼ�����յ������ݰ��������ṹ���ٽ����ң������
+}VT13_Rx_Struct;	// 图传接收到的数据包存进这个结构体再解码成遥控数据
 
-/* ��ģ�����ⲿ�ṩ�ı������� -----------------------------------------------*/
+/* 本模块向外部提供的变量声明 -----------------------------------------------*/
 
-/* ��ģ�����ⲿ�ṩ���Զ����������ͱ������� ---------------------------------*/
+/* 本模块向外部提供的自定义数据类型变量声明 ---------------------------------*/
 extern Remote_Pack_t Remote_Pack;
 extern uint8_t DR16_Buffer[DR16_RX_LEN];
 extern VT13_Rx_Struct VT13_rxdata;
 extern uint8_t VT13_Buffer[VT13_RX_LEN];
 
-/* ��ģ�����ⲿ�ṩ�Ľӿں���ԭ������ ---------------------------------------*/
+/* 本模块向外部提供的接口函数原型声明 ---------------------------------------*/
 extern void DR16_Conversion(uint8_t *remote_buf, Remote_Pack_t *Remote_pack);
 extern void VT13_Conversion(uint8_t *buff, VT13_Rx_Struct *Customization,uint8_t rxdata_len);
 
-//CRCУ�麯��
+//CRC校验函数
 uint32_t Verify_CRC16_Check_Sum(uint8_t *pchMessage, uint32_t dwLength);
 void Append_CRC8_Check_Sum(unsigned char *pchMessage, unsigned int dwLength);
 unsigned int Verify_CRC8_Check_Sum(unsigned char *pchMessage, unsigned int dwLength);

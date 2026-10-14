@@ -1,25 +1,25 @@
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "bsp_usart.h"
 #include "usart.h" 
 #include "remote_data.h"
 
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
-
-
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
 
 
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
+
+
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 /**
-  * @brief		´®¿Ú³õÊ¼»¯, ¿ªÆô´®¿Ú½ÓÊÕ
+  * @brief		ä¸²å£åˆå§‹åŒ–, å¼€å¯ä¸²å£æ¥æ”¶
   * @param[out]	none
   * @param[in]	none
   * @retval		none	
-  * @attention  Ö±½ÓÓÃHAL¿âº¯Êı£¬¾É´úÂëÊÇ×Ô¼ºĞ´ÁËÒ»¸ö¿ªÆôÖĞ¶Ï
+  * @attention  ç›´æ¥ç”¨HALåº“å‡½æ•°ï¼Œæ—§ä»£ç æ˜¯è‡ªå·±å†™äº†ä¸€ä¸ªå¼€å¯ä¸­æ–­
 */
 void BSP_USART_Init(void)
 {
@@ -28,15 +28,15 @@ void BSP_USART_Init(void)
 }
 
 /**
-  * @brief		´®¿Ú½ÓÊÕÊÂ¼ş»Øµ÷º¯Êı
-  * @param[out]	´®¿Ú¾ä±ú£º        huart
-  * @param[in]	½ÓÊÕµ½µÄ×Ö½ÚÊı£º  Size
+  * @brief		ä¸²å£æ¥æ”¶äº‹ä»¶å›è°ƒå‡½æ•°
+  * @param[out]	ä¸²å£å¥æŸ„ï¼š        huart
+  * @param[in]	æ¥æ”¶åˆ°çš„å­—èŠ‚æ•°ï¼š  Size
   * @retval		none	
-  * @attention  ËùÓĞµÄ´®¿Ú½ÓÊÕ¿ÕÏĞÖĞ¶Ï£¬¶¼ÔÚÕâÀï¼¯ÖĞ´¦Àí
+  * @attention  æ‰€æœ‰çš„ä¸²å£æ¥æ”¶ç©ºé—²ä¸­æ–­ï¼Œéƒ½åœ¨è¿™é‡Œé›†ä¸­å¤„ç†
 */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)    
 { 
-	if(huart->RxEventType == HAL_UART_RXEVENT_IDLE || huart->RxEventType == HAL_UART_RXEVENT_TC)//·ÀÖ¹DMA½ÓÊÕ¹ı°ëÊÂ¼şµÄ¸ÉÈÅ
+	if(huart->RxEventType == HAL_UART_RXEVENT_IDLE || huart->RxEventType == HAL_UART_RXEVENT_TC)//é˜²æ­¢DMAæ¥æ”¶è¿‡åŠäº‹ä»¶çš„å¹²æ‰°
 	{
 		if( huart == &DR16_HUART)
 		{ 
@@ -49,23 +49,23 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 //			HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART, VT13_Buffer, VT13_RX_LEN);
 //		}
 		//	else if(huart==&huart)
-		//  ¡­¡­¡­¡­	
+		//  â€¦â€¦â€¦â€¦	
 	}
 }
 
 /**
-  * @brief		´®¿Ú´íÎóÖĞ¶Ï»Øµ÷º¯Êı
-  * @param[out]	´®¿Ú¾ä±ú  huart
+  * @brief		ä¸²å£é”™è¯¯ä¸­æ–­å›è°ƒå‡½æ•°
+  * @param[out]	ä¸²å£å¥æŸ„  huart
   * @param[in]	none
   * @retval		none	
-  * @attention  ÕâÀïµÄ´®¿Ú´íÎóÖĞ¶Ï»Øµ÷º¯ÊıÊÇÎªÁËÓ¦¶Ô£º´®¿Ú½ÓÊÕÊı¾İ¹ı³ÌÖĞ³öÏÖ´íÎó£¨±ÈÈç½Ó¿Ú½Ó´¥²»Á¼£¬²¨ÌØÂÊÒì³££¬ÓĞÉè±¸
-  ÔÚ´«ÊäÊı¾İÖĞÍ»È»µôÏßµÈ£©Ê±£¬·ÀÖ¹´®¿ÚÔÚÒ»ÂÖ½ÓÊÕ½áÊøºó£¬´®¿Ú¿ÕÏĞÖĞ¶ÏÓëDMA¾ù±»¹Ø±Õ£¬¶øÊ¹µÃÁ½ÕßÎŞ·¨Í¨¹ıÔÚ»Øµ÷º¯ÊıÖĞµÄ
-  HAL_UARTEx_ReceiveToIdle_DMA()À´ÖØÆô£¨Õâ¾Íµ¼ÖÂ·¢Éú´íÎóÊ±£¬¾ÍÎŞ·¨ÎŞ·¨½ÓÊÕºóĞøµÄĞÂÊı¾İ£©ËùÒÔÈô·¢ÉúÁË´íÎóÎÒÃÇĞèÒªÔÚ
-  HAL_UART_ErrorCallback()ÖĞÔÙÖØĞÂ¿ªÆô½ÓÊÕ£¬²»È»´íÎóÒ»µ©·¢Éú£¬´®¿Ú¾ÍÔÙÒ²²»»á¼ÌĞø½ÓÊÕÊı¾İÁË¡£
+  * @attention  è¿™é‡Œçš„ä¸²å£é”™è¯¯ä¸­æ–­å›è°ƒå‡½æ•°æ˜¯ä¸ºäº†åº”å¯¹ï¼šä¸²å£æ¥æ”¶æ•°æ®è¿‡ç¨‹ä¸­å‡ºç°é”™è¯¯ï¼ˆæ¯”å¦‚æ¥å£æ¥è§¦ä¸è‰¯ï¼Œæ³¢ç‰¹ç‡å¼‚å¸¸ï¼Œæœ‰è®¾å¤‡
+  åœ¨ä¼ è¾“æ•°æ®ä¸­çªç„¶æ‰çº¿ç­‰ï¼‰æ—¶ï¼Œé˜²æ­¢ä¸²å£åœ¨ä¸€è½®æ¥æ”¶ç»“æŸåï¼Œä¸²å£ç©ºé—²ä¸­æ–­ä¸DMAå‡è¢«å…³é—­ï¼Œè€Œä½¿å¾—ä¸¤è€…æ— æ³•é€šè¿‡åœ¨å›è°ƒå‡½æ•°ä¸­çš„
+  HAL_UARTEx_ReceiveToIdle_DMA()æ¥é‡å¯ï¼ˆè¿™å°±å¯¼è‡´å‘ç”Ÿé”™è¯¯æ—¶ï¼Œå°±æ— æ³•æ— æ³•æ¥æ”¶åç»­çš„æ–°æ•°æ®ï¼‰æ‰€ä»¥è‹¥å‘ç”Ÿäº†é”™è¯¯æˆ‘ä»¬éœ€è¦åœ¨
+  HAL_UART_ErrorCallback()ä¸­å†é‡æ–°å¼€å¯æ¥æ”¶ï¼Œä¸ç„¶é”™è¯¯ä¸€æ—¦å‘ç”Ÿï¼Œä¸²å£å°±å†ä¹Ÿä¸ä¼šç»§ç»­æ¥æ”¶æ•°æ®äº†ã€‚
 */
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
-	//ÔÙ´Î¿ªÆô¶ÔÓ¦´®¿Ú½ÓÊÕÊı¾İ
+	//å†æ¬¡å¼€å¯å¯¹åº”ä¸²å£æ¥æ”¶æ•°æ®
 	if(huart == &DR16_HUART)
 	{ 
 	    HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART, DR16_Buffer, DR16_RX_LEN);
@@ -75,11 +75,11 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 //	    HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART, VT13_Buffer, VT13_RX_LEN);
 //	}
 	//	else if(huart==&huart)
-	//  ¡­¡­¡­¡­	
+	//  â€¦â€¦â€¦â€¦	
 }
 
 /**
-* @brief			´®¿ÚÍ¨ĞÅ·¢ËÍÊı¾İ³õÊ¼»¯
+* @brief			ä¸²å£é€šä¿¡å‘é€æ•°æ®åˆå§‹åŒ–
   * @param[out]		none
   * @param[in]							
   * @retval			
@@ -88,13 +88,13 @@ void USART_Init_DMA_tx(UART_HandleTypeDef *huart,DMA_HandleTypeDef *hdma_usart_t
 {
 	__HAL_UART_ENABLE(huart);
 
-	//Ê¹ÄÜDMA´®¿Ú·¢ËÍ
+	//ä½¿èƒ½DMAä¸²å£å‘é€
 	SET_BIT(huart->Instance->CR3, USART_CR3_DMAT);
 
-    //Ê§Ğ§DMA
+    //å¤±æ•ˆDMA
     __HAL_DMA_DISABLE(hdma_usart_tx);
 	
-	//µÈ´ıÊ§Ğ§Íê³É
+	//ç­‰å¾…å¤±æ•ˆå®Œæˆ
     while(hdma_usart_tx->Instance->CR & DMA_SxCR_EN)
     {
 		__HAL_DMA_DISABLE(hdma_usart_tx);
@@ -103,16 +103,16 @@ void USART_Init_DMA_tx(UART_HandleTypeDef *huart,DMA_HandleTypeDef *hdma_usart_t
 	if(huart->Instance ==USART2)
     hdma_usart_tx->Instance->PAR = (uint32_t) & (USART2->DR);	
 	
-    //Ê¹ÄÜDMA´«ÊäÍê³ÉÖĞ¶Ï
+    //ä½¿èƒ½DMAä¼ è¾“å®Œæˆä¸­æ–­
     __HAL_DMA_ENABLE_IT(hdma_usart_tx,DMA_IT_TC);
 }
 
 /**
-  * @brief		´®¿Ú·¢ËÍ
+  * @brief		ä¸²å£å‘é€
   * @param[out]	
   * @param[in]	
   * @retval		
-  * @attention  ÏàÓ¦µÄ´®¿ÚdmaÒªÈ¥usart.hÖĞÊÖ¶¯ÉùÃ÷
+  * @attention  ç›¸åº”çš„ä¸²å£dmaè¦å»usart.hä¸­æ‰‹åŠ¨å£°æ˜
 */
 void DMA_USART_Tx_Data(UART_HandleTypeDef *huart,DMA_HandleTypeDef *hdma_usart_tx,uint8_t *buffer, uint32_t size)
 {

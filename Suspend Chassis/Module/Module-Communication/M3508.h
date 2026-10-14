@@ -1,8 +1,8 @@
 #ifndef __M3508_H
 #define __M3508_H
-/* °üº¬Í·ÎÄ¼ş ---------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ---------------------------------------------------------------*/
 #include "can.h"
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄºê¶¨Òå -------------------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„å®å®šä¹‰ -------------------------------------------------*/
 #define WHEEL_CONTROL_ID  0x200
 #define Wheel_Motor_LF_ID 0x201
 #define Wheel_Motor_RF_ID 0x202
@@ -13,12 +13,12 @@
 #define TRACK_MOTOR_L_ID 0x205
 #define TRACK_MOTOR_R_ID 0x206
 
-#define M3508_REDUCTION_RATIO (3591.0f/187.0f)			// Ô­×°¼õËÙÏä¼õËÙ±È
-#define M3508_CURRENT_MAPPING (20.0f / 16384.0f)		// µçÁ÷Ó³ÉäÏµÊı£¬µ¥Î»A/bit
-#define M3508_TQRQUE_CONST_WITHBOX 		0.3f			// ´ø¼õËÙÏäµç»ú×ª¾Ø³£Êı£¬µ¥Î»N.m/A
-#define M3508_TQRQUE_CONST_WITHOUTBOX	0.02f			// ÎŞ¼õËÙÏäµç»ú×ª¾Ø³£Êı£¬µ¥Î»N.m/A
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ½á¹¹Ìå/Ã¶¾Ù¶¨Òå ----------------------------------------*/
-// ÂÖì±µç»ú±àºÅ
+#define M3508_REDUCTION_RATIO (3591.0f/187.0f)			// åŸè£…å‡é€Ÿç®±å‡é€Ÿæ¯”
+#define M3508_CURRENT_MAPPING (20.0f / 16384.0f)		// ç”µæµæ˜ å°„ç³»æ•°ï¼Œå•ä½A/bit
+#define M3508_TQRQUE_CONST_WITHBOX 		0.3f			// å¸¦å‡é€Ÿç®±ç”µæœºè½¬çŸ©å¸¸æ•°ï¼Œå•ä½N.m/A
+#define M3508_TQRQUE_CONST_WITHOUTBOX	0.02f			// æ— å‡é€Ÿç®±ç”µæœºè½¬çŸ©å¸¸æ•°ï¼Œå•ä½N.m/A
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„ç»“æ„ä½“/æšä¸¾å®šä¹‰ ----------------------------------------*/
+// è½®æ¯‚ç”µæœºç¼–å·
 typedef enum
 {
 	LF_Wheel_MOTOR,
@@ -30,7 +30,7 @@ typedef enum
 	
 } Wheel_MOTOR_ORDER;
 
-// ÂÄ´øµç»ú±àºÅ
+// å±¥å¸¦ç”µæœºç¼–å·
 typedef enum
 {
 	L_TRACK_MOTOR,
@@ -41,32 +41,32 @@ typedef enum
 } TRACK_MOTOR_ORDER;
 
 typedef struct{
-	int16_t 		speed_rpm;		//×ª×Ó×ªËÙ
-	int16_t  		real_current; 	//Êµ¼Ê×ª¾ØµçÁ÷
-	int16_t  		given_current;	//¸ø¶¨×ª¾ØµçÁ÷
-	uint8_t  		temperature;	//µç»úÎÂ¶È
-	uint16_t 		angle;			//×ª×Ó»úĞµ½Ç¶Èabs angle range:[0,8191]
-	uint16_t 		last_angle;		//ÉÏÒ»´Î×ª×Ó»úĞµ½Ç¶È
-	uint16_t		offset_angle;	//µç»úÉÏµç×ª×Ó³õÊ¼»úĞµ½Ç¶È
-	int32_t			round_cnt;		//µç»ú×ª×Ó×ª¶¯È¦Êı
-	int32_t			total_angle;	//µç»ú×Ü×ª¶¯È¦Êı
-	uint8_t			msg_cnt;		//CAN½ÓÊÕÊı¾İ´ÎÊı£¨ÓÃÓÚ»ñÈ¡µç»ú×ª×Ó³õÊ¼½Ç¶È£©
+	int16_t 		speed_rpm;		//è½¬å­è½¬é€Ÿ
+	int16_t  		real_current; 	//å®é™…è½¬çŸ©ç”µæµ
+	int16_t  		given_current;	//ç»™å®šè½¬çŸ©ç”µæµ
+	uint8_t  		temperature;	//ç”µæœºæ¸©åº¦
+	uint16_t 		angle;			//è½¬å­æœºæ¢°è§’åº¦abs angle range:[0,8191]
+	uint16_t 		last_angle;		//ä¸Šä¸€æ¬¡è½¬å­æœºæ¢°è§’åº¦
+	uint16_t		offset_angle;	//ç”µæœºä¸Šç”µè½¬å­åˆå§‹æœºæ¢°è§’åº¦
+	int32_t			round_cnt;		//ç”µæœºè½¬å­è½¬åŠ¨åœˆæ•°
+	int32_t			total_angle;	//ç”µæœºæ€»è½¬åŠ¨åœˆæ•°
+	uint8_t			msg_cnt;		//CANæ¥æ”¶æ•°æ®æ¬¡æ•°ï¼ˆç”¨äºè·å–ç”µæœºè½¬å­åˆå§‹è§’åº¦ï¼‰
 
-	float           total_angle_rad ; 			//×Ü½Ç¶È£¬µ¥Î»rad
-	float           speed_rad;        			//×ªËÙ£¬µ¥Î»rad/s
-	float           output_total_angle_rad ; 	//Êä³öÖá×Ü½Ç¶È£¬µ¥Î»rad
-	float           output_speed_rad;        	//Êä³öÖá×ªËÙ£¬µ¥Î»rad/s
-	float		    output_torque;    			//Êä³öÖá×ª¾Ø£¬µ¥Î»N.m
+	float           total_angle_rad ; 			//æ€»è§’åº¦ï¼Œå•ä½rad
+	float           speed_rad;        			//è½¬é€Ÿï¼Œå•ä½rad/s
+	float           output_total_angle_rad ; 	//è¾“å‡ºè½´æ€»è§’åº¦ï¼Œå•ä½rad
+	float           output_speed_rad;        	//è¾“å‡ºè½´è½¬é€Ÿï¼Œå•ä½rad/s
+	float		    output_torque;    			//è¾“å‡ºè½´è½¬çŸ©ï¼Œå•ä½N.m
 	
 }M3508_motor_measure_t;
 
-//¼õËÙÏäµÄ¼õËÙ±ÈÎª3591/187
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ±äÁ¿ÉùÃ÷ -----------------------------------------------*/
+//å‡é€Ÿç®±çš„å‡é€Ÿæ¯”ä¸º3591/187
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„å˜é‡å£°æ˜ -----------------------------------------------*/
 extern M3508_motor_measure_t Wheel_Motor[NUM_OF_Wheel];
 extern M3508_motor_measure_t Track_Motor[NUM_OF_TRACK];
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ×Ô¶¨ÒåÊı¾İÀàĞÍ±äÁ¿ÉùÃ÷ ---------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„è‡ªå®šä¹‰æ•°æ®ç±»å‹å˜é‡å£°æ˜ ---------------------------------*/
 
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ½Ó¿Úº¯ÊıÔ­ĞÍÉùÃ÷ ---------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„æ¥å£å‡½æ•°åŸå‹å£°æ˜ ---------------------------------------*/
 void M3508_Current_Control(CAN_HandleTypeDef * hcan, int16_t canid, int16_t iq1, int16_t iq2, int16_t iq3, int16_t iq4);
 void M3508_Torque_Control(CAN_HandleTypeDef * hcan, int16_t canid, float tq1, float tq2, float tq3, float tq4);
 void M3508_Conversion(M3508_motor_measure_t *ptr,uint8_t CAN_RX_date[]);

@@ -3,13 +3,13 @@
 
 #include "can.h"
 
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄºê¶¨Òå -------------------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„å®å®šä¹‰ -------------------------------------------------*/
 #define CMD_MOTOR_MODE      0x01
 #define CMD_RESET_MODE      0x02
 #define CMD_ZERO_POSITION   0x03
 #define CMD_CLEAR_ERROR     0x04
 
-//µ±Ê¹ÓÃ²»Í¬µÄÄ£Ê½Ê±£¬°ÑCANID¼ÓÉÏ¶ÔÓ¦Ä£Ê½µÄÖµ×÷ÎªÕæÕı·¢ËÍµÄID
+//å½“ä½¿ç”¨ä¸åŒçš„æ¨¡å¼æ—¶ï¼ŒæŠŠCANIDåŠ ä¸Šå¯¹åº”æ¨¡å¼çš„å€¼ä½œä¸ºçœŸæ­£å‘é€çš„ID
 #define MIT_MODE 	0x000
 #define POS_MODE	0x100
 #define SPEED_MODE	0x200
@@ -25,7 +25,7 @@
 #define T_MIN -10.0f
 #define T_MAX 10.0f
 
-// µç»úID
+// ç”µæœºID
 #define LF_JOINT_MOTOR_CANID 0x11
 #define RF_JOINT_MOTOR_CANID 0x12
 #define RR_JOINT_MOTOR_CANID 0x13
@@ -36,7 +36,7 @@
 #define RR_JOINT_MOTOR_MASTERID 0x313
 #define LR_JOINT_MOTOR_MASTERID 0x314
 
-// ¹Ø½Úµç»ú±àºÅ
+// å…³èŠ‚ç”µæœºç¼–å·
 typedef enum
 {
 	LF_JOINT_MOTOR,
@@ -50,23 +50,23 @@ typedef enum
 
 typedef struct
 {
-	uint8_t ID;     //µç»úID£¬È¡CAN_IDµÄµÍ8Î»(¼´Master ID)
-	uint8_t Error;  //¹ÊÕÏÂë£º1¡ª¡ªÕı³££¬8¡ª¡ª³¬Ñ¹£¬9¡ª¡ªÇ·Ñ¹£¬A¡ª¡ª¹ıµçÁ÷£¬B¡ª¡ªMOS ¹ıÎÂ£¬C¡ª¡ªµç»úÏßÈ¦¹ıÎÂ£¬D¡ª¡ªÍ¨Ñ¶¶ªÊ§£¬E¡ª¡ª¹ıÔØ
-	float Pos;      //±íÊ¾µç»úµÄÎ»ÖÃ, µ¥Î»rad (-PI~PI)
-	float Vel;      //±íÊ¾µç»úµÄËÙ¶È, µ¥Î»radÃ¿Ãë
-	float Tor;      //±íÊ¾µç»úµÄÅ¤¾Ø£¬µ¥Î»NM
-	float Tmos;     //±íÊ¾Çı¶¯ÉÏ MOS µÄÆ½¾ùÎÂ¶È£¬µ¥Î»¡æ
-	float Tcoil;    //±íÊ¾µç»úÄÚ²¿ÏßÈ¦µÄÆ½¾ùÎÂ¶È£¬µ¥Î»¡æ
+	uint8_t ID;     //ç”µæœºIDï¼Œå–CAN_IDçš„ä½8ä½(å³Master ID)
+	uint8_t Error;  //æ•…éšœç ï¼š1â€”â€”æ­£å¸¸ï¼Œ8â€”â€”è¶…å‹ï¼Œ9â€”â€”æ¬ å‹ï¼ŒAâ€”â€”è¿‡ç”µæµï¼ŒBâ€”â€”MOS è¿‡æ¸©ï¼ŒCâ€”â€”ç”µæœºçº¿åœˆè¿‡æ¸©ï¼ŒDâ€”â€”é€šè®¯ä¸¢å¤±ï¼ŒEâ€”â€”è¿‡è½½
+	float Pos;      //è¡¨ç¤ºç”µæœºçš„ä½ç½®, å•ä½rad (-PI~PI)
+	float Vel;      //è¡¨ç¤ºç”µæœºçš„é€Ÿåº¦, å•ä½radæ¯ç§’
+	float Tor;      //è¡¨ç¤ºç”µæœºçš„æ‰­çŸ©ï¼Œå•ä½NM
+	float Tmos;     //è¡¨ç¤ºé©±åŠ¨ä¸Š MOS çš„å¹³å‡æ¸©åº¦ï¼Œå•ä½â„ƒ
+	float Tcoil;    //è¡¨ç¤ºç”µæœºå†…éƒ¨çº¿åœˆçš„å¹³å‡æ¸©åº¦ï¼Œå•ä½â„ƒ
 	
 	float Vel_Last;
-	float Pos_Last; //±íÊ¾µç»úµÄÉÏ´ÎÎ»ÖÃ
-	float Pos_Total;//ÉÏµçºóµç»úÏà¶ÔÁãµãËù×ª¶¯¹ıµÄ×Ü½Ç¶È
+	float Pos_Last; //è¡¨ç¤ºç”µæœºçš„ä¸Šæ¬¡ä½ç½®
+	float Pos_Total;//ä¸Šç”µåç”µæœºç›¸å¯¹é›¶ç‚¹æ‰€è½¬åŠ¨è¿‡çš„æ€»è§’åº¦
 	
-	int32_t  cnt;   //×ªÈ¦¼ÆÊı
+	int32_t  cnt;   //è½¬åœˆè®¡æ•°
 	
 }DM4340P_Pack_t;
 
-//Íâ²¿µ÷ÓÃº¯Êı
+//å¤–éƒ¨è°ƒç”¨å‡½æ•°
 void DM4340P_Enable(CAN_HandleTypeDef * hcan,uint16_t CANID);
 void DM4340P_Disable(CAN_HandleTypeDef * hcan,uint16_t CANID);
 void DM4340P_ClearError(CAN_HandleTypeDef * hcan,uint16_t CANID);

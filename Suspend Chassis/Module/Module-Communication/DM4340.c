@@ -1,37 +1,37 @@
 /*******************************************************************************
-                      °æÈ¨ËùÓĞ (C), 2024-NCUROBOT
+                      ç‰ˆæƒæ‰€æœ‰ (C), 2024-NCUROBOT
  *******************************************************************************
-  ÎÄ ¼ş Ãû   : jointMotor_control.c
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : ºú¿¡½Ü
-  Éú³ÉÈÕÆÚ   : 2024.9.20
-  ×î½üĞŞ¸Ä   : 
-  ¹¦ÄÜÃèÊö   : ´ïÃîDM-J4340P-2ECµç»úµÄ¿ØÖÆº¯Êı(ÔİÊ±Ö»°üº¬MITÄ£Ê½,ÒòÎªÓÃ²»µ½Î»ÖÃºÍËÙ¶È¿ØÖÆÄ£Ê½)
-  º¯ÊıÁĞ±í   :  
+  æ–‡ ä»¶ å   : jointMotor_control.c
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : èƒ¡ä¿Šæ°
+  ç”Ÿæˆæ—¥æœŸ   : 2024.9.20
+  æœ€è¿‘ä¿®æ”¹   : 
+  åŠŸèƒ½æè¿°   : è¾¾å¦™DM-J4340P-2ECç”µæœºçš„æ§åˆ¶å‡½æ•°(æš‚æ—¶åªåŒ…å«MITæ¨¡å¼,å› ä¸ºç”¨ä¸åˆ°ä½ç½®å’Œé€Ÿåº¦æ§åˆ¶æ¨¡å¼)
+  å‡½æ•°åˆ—è¡¨   :  
 *******************************************************************************/
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "DM4340.h"
 
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
-#define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))//ÏŞ·ù
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
+#define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))//é™å¹…
 
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
 DM4340P_Pack_t Joint_Motor[NUM_OF_JOINT];
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
 
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
 
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 /**
 ************************************************************************
-* @brief:      	float_to_uint: ¸¡µãÊı×ª»»ÎªÎŞ·ûºÅÕûÊıº¯Êı
-* @param[in]:   x_float:	´ı×ª»»µÄ¸¡µãÊı
-* @param[in]:   x_min:		·¶Î§×îĞ¡Öµ
-* @param[in]:   x_max:		·¶Î§×î´óÖµ
-* @param[in]:   bits: 		Ä¿±êÎŞ·ûºÅÕûÊıµÄÎ»Êı
-* @retval:     	ÎŞ·ûºÅÕûÊı½á¹û
-* @details:    	½«¸ø¶¨µÄ¸¡µãÊı x ÔÚÖ¸¶¨·¶Î§ [x_min, x_max] ÄÚ½øĞĞÏßĞÔÓ³Éä£¬Ó³Éä½á¹ûÎªÒ»¸öÖ¸¶¨Î»ÊıµÄÎŞ·ûºÅÕûÊı
+* @brief:      	float_to_uint: æµ®ç‚¹æ•°è½¬æ¢ä¸ºæ— ç¬¦å·æ•´æ•°å‡½æ•°
+* @param[in]:   x_float:	å¾…è½¬æ¢çš„æµ®ç‚¹æ•°
+* @param[in]:   x_min:		èŒƒå›´æœ€å°å€¼
+* @param[in]:   x_max:		èŒƒå›´æœ€å¤§å€¼
+* @param[in]:   bits: 		ç›®æ ‡æ— ç¬¦å·æ•´æ•°çš„ä½æ•°
+* @retval:     	æ— ç¬¦å·æ•´æ•°ç»“æœ
+* @details:    	å°†ç»™å®šçš„æµ®ç‚¹æ•° x åœ¨æŒ‡å®šèŒƒå›´ [x_min, x_max] å†…è¿›è¡Œçº¿æ€§æ˜ å°„ï¼Œæ˜ å°„ç»“æœä¸ºä¸€ä¸ªæŒ‡å®šä½æ•°çš„æ— ç¬¦å·æ•´æ•°
 ************************************************************************
 **/
 static uint16_t float_to_uint(float x, float x_min, float x_max, uint8_t bits)
@@ -44,13 +44,13 @@ static uint16_t float_to_uint(float x, float x_min, float x_max, uint8_t bits)
 
 /**
 ************************************************************************
-* @brief:      	uint_to_float: ÎŞ·ûºÅÕûÊı×ª»»Îª¸¡µãÊıº¯Êı
-* @param[in]:   x_int: ´ı×ª»»µÄÎŞ·ûºÅÕûÊı
-* @param[in]:   x_min: ·¶Î§×îĞ¡Öµ
-* @param[in]:   x_max: ·¶Î§×î´óÖµ
-* @param[in]:   bits:  ÎŞ·ûºÅÕûÊıµÄÎ»Êı
-* @retval:     	¸¡µãÊı½á¹û
-* @details:    	½«¸ø¶¨µÄÎŞ·ûºÅÕûÊı x_int ÔÚÖ¸¶¨·¶Î§ [x_min, x_max] ÄÚ½øĞĞÏßĞÔÓ³Éä£¬Ó³Éä½á¹ûÎªÒ»¸ö¸¡µãÊı
+* @brief:      	uint_to_float: æ— ç¬¦å·æ•´æ•°è½¬æ¢ä¸ºæµ®ç‚¹æ•°å‡½æ•°
+* @param[in]:   x_int: å¾…è½¬æ¢çš„æ— ç¬¦å·æ•´æ•°
+* @param[in]:   x_min: èŒƒå›´æœ€å°å€¼
+* @param[in]:   x_max: èŒƒå›´æœ€å¤§å€¼
+* @param[in]:   bits:  æ— ç¬¦å·æ•´æ•°çš„ä½æ•°
+* @retval:     	æµ®ç‚¹æ•°ç»“æœ
+* @details:    	å°†ç»™å®šçš„æ— ç¬¦å·æ•´æ•° x_int åœ¨æŒ‡å®šèŒƒå›´ [x_min, x_max] å†…è¿›è¡Œçº¿æ€§æ˜ å°„ï¼Œæ˜ å°„ç»“æœä¸ºä¸€ä¸ªæµ®ç‚¹æ•°
 ************************************************************************
 **/
 static float uint_to_float(int x_int, float x_min, float x_max, uint8_t bits)
@@ -61,17 +61,17 @@ static float uint_to_float(int x_int, float x_min, float x_max, uint8_t bits)
 }
 
 /**
-  * @brief		MITÄ£Ê½ÏÂµÄµç»ú¿ØÖÆº¯Êı
+  * @brief		MITæ¨¡å¼ä¸‹çš„ç”µæœºæ§åˆ¶å‡½æ•°
   * @param[out]	none
-  * @param[in]: CANID:	    µç»úCAN ID£¬Ö¸¶¨Ä¿±êµç»ú
-  * @param[in]: pos:	Î»ÖÃ¸ø¶¨Öµ
-  * @param[in]: vel:	ËÙ¶È¸ø¶¨Öµ
-  * @param[in]: kp:		Î»ÖÃ±ÈÀıÏµÊı
-  * @param[in]: kd:		Î»ÖÃÎ¢·ÖÏµÊı
-  * @param[in]: tor:	×ª¾Ø¸ø¶¨Öµ
+  * @param[in]: CANID:	    ç”µæœºCAN IDï¼ŒæŒ‡å®šç›®æ ‡ç”µæœº
+  * @param[in]: pos:	ä½ç½®ç»™å®šå€¼
+  * @param[in]: vel:	é€Ÿåº¦ç»™å®šå€¼
+  * @param[in]: kp:		ä½ç½®æ¯”ä¾‹ç³»æ•°
+  * @param[in]: kd:		ä½ç½®å¾®åˆ†ç³»æ•°
+  * @param[in]: tor:	è½¬çŸ©ç»™å®šå€¼
   * @retval		none	
-  * @attention  ¿ÉÒÔ´ÖÂÔÀí½âÎªµç»ú×îÖÕÊä³öÁ¦¾Øtor_out = tor + kp*(pos - pos_now) + kd*(vel - vel_now) 
-				×¢ÒâÕâÀïµÄ²ÎÊıÊäÈëµÄ¾ÍÖ±½ÓÊÇÊä³öÖáµÄ²ÎÊı,ÇÒÖ»ÓĞÔÚmodeÎªColsedLoop(±Õ»·ËÅ·ş¿ØÖÆ)Ê±£¬ºó5¸ö²ÎÊı²ÅÓĞ×÷ÓÃ
+  * @attention  å¯ä»¥ç²—ç•¥ç†è§£ä¸ºç”µæœºæœ€ç»ˆè¾“å‡ºåŠ›çŸ©tor_out = tor + kp*(pos - pos_now) + kd*(vel - vel_now) 
+				æ³¨æ„è¿™é‡Œçš„å‚æ•°è¾“å…¥çš„å°±ç›´æ¥æ˜¯è¾“å‡ºè½´çš„å‚æ•°,ä¸”åªæœ‰åœ¨modeä¸ºColsedLoop(é—­ç¯ä¼ºæœæ§åˆ¶)æ—¶ï¼Œå5ä¸ªå‚æ•°æ‰æœ‰ä½œç”¨
 */
 void DM4340P_MIT_Control(CAN_HandleTypeDef * hcan,uint16_t CANID, float pos, float vel, float kp, float kd, float tor)
 {
@@ -83,7 +83,7 @@ void DM4340P_MIT_Control(CAN_HandleTypeDef * hcan,uint16_t CANID, float pos, flo
 	CAN_TxHeader.RTR = CAN_RTR_DATA;
 	CAN_TxHeader.DLC = 0X08;
 	
-	//ÊäÈë²ÎÊıÏŞ·ù
+	//è¾“å…¥å‚æ•°é™å¹…
 	pos=Limit_Range(pos,P_MIN,P_MAX);
 	vel=Limit_Range(vel,V_MIN,V_MAX);
 	kp=Limit_Range(kp,KP_MIN,KP_MAX);
@@ -108,7 +108,7 @@ void DM4340P_MIT_Control(CAN_HandleTypeDef * hcan,uint16_t CANID, float pos, flo
 	DATA[6] =  ((kd_tmp&0xF)<<4)|(tor_tmp>>8);
 	DATA[7] = tor_tmp;
 
-	/* µÈ´ı¿ÕÏĞÓÊÏä£¬±ÜÃâµÚ4Ö¡ÒòÓÊÏäÂú¶ø·¢ËÍÊ§°Ü */
+	/* ç­‰å¾…ç©ºé—²é‚®ç®±ï¼Œé¿å…ç¬¬4å¸§å› é‚®ç®±æ»¡è€Œå‘é€å¤±è´¥ */
     uint32_t timeout = 1000;
     while (HAL_CAN_GetTxMailboxesFreeLevel(hcan) == 0)
     {
@@ -120,20 +120,20 @@ void DM4340P_MIT_Control(CAN_HandleTypeDef * hcan,uint16_t CANID, float pos, flo
 }
 
 ///**
-//  * @brief          DM4340Pµç»úÁ¦¿Ø
+//  * @brief          DM4340Pç”µæœºåŠ›æ§
 //  * @param[out]     none
-//  * @param[in]      ID£ºµç»úID Torque£ºÅ¤¾Ø
+//  * @param[in]      IDï¼šç”µæœºID Torqueï¼šæ‰­çŸ©
 //  * @retval         none
-//  * @attention      Å¤¾Ø»á±»ÏŞÖÆÔÚMAX_DM4340P_TORQUEÄÚ
+//  * @attention      æ‰­çŸ©ä¼šè¢«é™åˆ¶åœ¨MAX_DM4340P_TORQUEå†…
 //*/
 //void DM4340P_Torque_Control(CAN_HandleTypeDef * hcan,uint16_t ID,float Torque)
 //{
 //	DM4340P_MIT_Control(hcan,ID,0.0f,0.0f,0.0f,0.0f,Torque);
 //}
 
-//CMD_MOTOR_MODE     ¿ØÖÆµç»ú(Ïàµ±ÓÚÊ¹ÄÜ)
-//CMD_RESET_MODE     Ë¢ĞÂÄ£Ê½£¨Ïàµ±ÓÚÊ§ÄÜ£©
-//CMD_ZERO_POSITION  ÉèÖÃµ±Ç°Î»ÖÃÎªÁãµã
+//CMD_MOTOR_MODE     æ§åˆ¶ç”µæœº(ç›¸å½“äºä½¿èƒ½)
+//CMD_RESET_MODE     åˆ·æ–°æ¨¡å¼ï¼ˆç›¸å½“äºå¤±èƒ½ï¼‰
+//CMD_ZERO_POSITION  è®¾ç½®å½“å‰ä½ç½®ä¸ºé›¶ç‚¹
 void DM4340P_ControlCmd(CAN_HandleTypeDef * hcan,uint8_t cmd,uint16_t CANID)
 {
 	CAN_TxHeaderTypeDef  CAN_TxHeader;
@@ -159,10 +159,10 @@ void DM4340P_ControlCmd(CAN_HandleTypeDef * hcan,uint8_t cmd,uint16_t CANID)
             buf[7] = 0xFB;
         break;
         default:
-        return; /* Ö±½ÓÍË³öº¯Êı */
+        return; /* ç›´æ¥é€€å‡ºå‡½æ•° */
     }
 
-	/* µÈ´ı¿ÕÏĞÓÊÏä£¬±ÜÃâµÚ4Ö¡ÒòÓÊÏäÂú¶ø·¢ËÍÊ§°Ü */
+	/* ç­‰å¾…ç©ºé—²é‚®ç®±ï¼Œé¿å…ç¬¬4å¸§å› é‚®ç®±æ»¡è€Œå‘é€å¤±è´¥ */
     uint32_t timeout = 1000;
     while (HAL_CAN_GetTxMailboxesFreeLevel(hcan) == 0)
     {
@@ -172,34 +172,34 @@ void DM4340P_ControlCmd(CAN_HandleTypeDef * hcan,uint8_t cmd,uint16_t CANID)
 	HAL_CAN_AddTxMessage(hcan, &CAN_TxHeader, buf, (uint32_t *)CAN_TX_MAILBOX0);	
 }
 
-// ÉèÖÃÁãµã£¨°Ñµ±Ç°Êä³öÖáÎ»ÖÃÉèÎªÁãµã£©
+// è®¾ç½®é›¶ç‚¹ï¼ˆæŠŠå½“å‰è¾“å‡ºè½´ä½ç½®è®¾ä¸ºé›¶ç‚¹ï¼‰
 void DM4340P_SetZeroPosition(CAN_HandleTypeDef * hcan,uint16_t CANID)
 {
 	DM4340P_ControlCmd(hcan,CMD_ZERO_POSITION,CANID);
 }
 
-//µç»úÊ¹ÄÜ
+//ç”µæœºä½¿èƒ½
 void DM4340P_Enable(CAN_HandleTypeDef * hcan,uint16_t CANID)
 {
 	DM4340P_ControlCmd(hcan,CMD_MOTOR_MODE,CANID);
 }
 
-//µç»úÊ§ÄÜ
+//ç”µæœºå¤±èƒ½
 void DM4340P_Disable(CAN_HandleTypeDef * hcan,uint16_t CANID)
 {
 	DM4340P_ControlCmd(hcan,CMD_RESET_MODE,CANID);
 }
 
-//µç»úÇå³ı´íÎó
+//ç”µæœºæ¸…é™¤é”™è¯¯
 void DM4340P_ClearError(CAN_HandleTypeDef * hcan,uint16_t CANID)
 {
 	DM4340P_ControlCmd(hcan,CMD_CLEAR_ERROR,CANID);
 }
 
 /**
-  * @brief          DM4340Pµç»ú½â°ü
-  * @param[out]     Pack£ºÖ¸ÏòDM4340P_Pack_t½á¹¹µÄÖ¸Õë£¬°üº¬µç»úÏà¹ØĞÅÏ¢
-  * @param[out]     data£ºÖ¸Ïò°üº¬·´À¡Êı¾İµÄÊı×éÖ¸Õë
+  * @brief          DM4340Pç”µæœºè§£åŒ…
+  * @param[out]     Packï¼šæŒ‡å‘DM4340P_Pack_tç»“æ„çš„æŒ‡é’ˆï¼ŒåŒ…å«ç”µæœºç›¸å…³ä¿¡æ¯
+  * @param[out]     dataï¼šæŒ‡å‘åŒ…å«åé¦ˆæ•°æ®çš„æ•°ç»„æŒ‡é’ˆ
   * @param[in]      none
   * @retval         none
 */

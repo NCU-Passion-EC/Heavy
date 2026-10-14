@@ -1,36 +1,36 @@
 /*******************************************************************************
-                      °æÈ¨ËùÓĞ (C), 2025-NCUROBOT
+                      ç‰ˆæƒæ‰€æœ‰ (C), 2025-NCUROBOT
  *******************************************************************************
-  ÎÄ ¼ş Ãû   : remote_control.c
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : 
-  Éú³ÉÈÕÆÚ   : 2025.10.20
-  ×î½üĞŞ¸Ä   : 
-  ¹¦ÄÜÃèÊö   : DT7&DR16Ò£¿ØÓëÍ¼´«Á´Â·Ò£¿Ø
-  º¯ÊıÁĞ±í   :  
+  æ–‡ ä»¶ å   : remote_control.c
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : 
+  ç”Ÿæˆæ—¥æœŸ   : 2025.10.20
+  æœ€è¿‘ä¿®æ”¹   : 
+  åŠŸèƒ½æè¿°   : DT7&DR16é¥æ§ä¸å›¾ä¼ é“¾è·¯é¥æ§
+  å‡½æ•°åˆ—è¡¨   :  
 *******************************************************************************/
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "remote_data.h"
 #include "string.h"
 #include "math.h"
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
 Remote_Pack_t Remote_Pack;
 uint8_t DR16_Buffer[DR16_RX_LEN];
 VT13_Rx_Struct VT13_rxdata;
 uint8_t VT13_Buffer[VT13_RX_LEN];
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
 
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
 
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
-/******************************************DT7&DR16Ò£¿ØÊı¾İº¯Êı********************************************/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
+/******************************************DT7&DR16é¥æ§æ•°æ®å‡½æ•°********************************************/
 /**
-  * @brief		Ò£¿ØÆ÷Êı¾İ½âÂëº¯Êı(´®¿Ú)
-  * @param[in]  remote_buf£º  Ö¸ÏòÊı¾İ½ÓÊÕÊı×éµÄÖ¸Õë
-  * @param[out]	Remote_Pack£º Ö¸Ïò´æ´¢Ò£¿ØÆ÷Êı¾İ½á¹¹ÌåµÄÖ¸Õë
+  * @brief		é¥æ§å™¨æ•°æ®è§£ç å‡½æ•°(ä¸²å£)
+  * @param[in]  remote_bufï¼š  æŒ‡å‘æ•°æ®æ¥æ”¶æ•°ç»„çš„æŒ‡é’ˆ
+  * @param[out]	Remote_Packï¼š æŒ‡å‘å­˜å‚¨é¥æ§å™¨æ•°æ®ç»“æ„ä½“çš„æŒ‡é’ˆ
   * @retval		none
 */
 void DR16_Conversion(uint8_t *remote_buf, Remote_Pack_t *Remote_pack)
@@ -40,7 +40,7 @@ void DR16_Conversion(uint8_t *remote_buf, Remote_Pack_t *Remote_pack)
 	Remote_pack->rc.ch2 = ((remote_buf[2] >> 6) | (remote_buf[3] << 2) | (remote_buf[4] << 10)) &0x07ff;//!< Channel 2
 	Remote_pack->rc.ch3 = ((remote_buf[4] >> 1) | (remote_buf[5] << 7)) & 0x07ff; //!< Channel 3
 	
-	//ÉèÖÃËÀÇø£¬ÒòÎªÓĞµÄÒ£¸ËÔÚÖĞ¼äÊ±²»Îª1024£¬»áÆ«²îÒ»µãµã
+	//è®¾ç½®æ­»åŒºï¼Œå› ä¸ºæœ‰çš„é¥æ†åœ¨ä¸­é—´æ—¶ä¸ä¸º1024ï¼Œä¼šåå·®ä¸€ç‚¹ç‚¹
 	if(Remote_pack->rc.ch0-1024 <5 && Remote_pack->rc.ch0-1024 >-5)
 	Remote_pack->rc.ch0=1024;
 	if(Remote_pack->rc.ch1-1024 <5 && Remote_pack->rc.ch1-1024 >-5)
@@ -62,7 +62,7 @@ void DR16_Conversion(uint8_t *remote_buf, Remote_Pack_t *Remote_pack)
 	
 	Remote_pack->key.v = remote_buf[14] | (remote_buf[15] << 8); //!< KeyBoard value	
 	
-	//±ê×¼»¯£¬·¶Î§±äÎª-1~1
+	//æ ‡å‡†åŒ–ï¼ŒèŒƒå›´å˜ä¸º-1~1
 	Remote_pack->rc.std_ch0=(Remote_pack->rc.ch0 - 1024) / 660.0f;
 	Remote_pack->rc.std_ch1=(Remote_pack->rc.ch1 - 1024) / 660.0f;
 	Remote_pack->rc.std_ch2=(Remote_pack->rc.ch2 - 1024) / 660.0f;
@@ -70,11 +70,11 @@ void DR16_Conversion(uint8_t *remote_buf, Remote_Pack_t *Remote_pack)
 }
 
 
-/******************************************Í¼´«Á´Â·Ò£¿ØÊı¾İº¯Êı********************************************/
+/******************************************å›¾ä¼ é“¾è·¯é¥æ§æ•°æ®å‡½æ•°********************************************/
 void VT13_Conversion(uint8_t *buff, VT13_Rx_Struct *Customization,uint8_t rxdata_len)
 {
 	uint16_t  customization_length = 0;
-	//ÅĞ¶Ï³¤¶È
+	//åˆ¤æ–­é•¿åº¦
 	for(uint8_t i=0;i<rxdata_len;i++)
 	{
 		if(buff[i]==0xA9&&buff[i+1]==0x53)
@@ -126,22 +126,22 @@ void VT13_Conversion(uint8_t *buff, VT13_Rx_Struct *Customization,uint8_t rxdata
 				Remote_Pack.mouse.new_press_b = (Remote_Pack.key.v & 0x8000)>>15;
 			}
 		}
-		//ÅĞ¶ÏÖ¡Í·Êı¾İÊÇ·ñÎª0xA5(½ÓÊÕµ½µÄÒ»×éÊı¾İÖĞ°üº¬¶àÖ¡Êı¾İ£¬¹Ê¶ÔÓÚÒ»×éÊı¾İĞèÒªÑ­»·ÅĞ¶Ï)
+		//åˆ¤æ–­å¸§å¤´æ•°æ®æ˜¯å¦ä¸º0xA5(æ¥æ”¶åˆ°çš„ä¸€ç»„æ•°æ®ä¸­åŒ…å«å¤šå¸§æ•°æ®ï¼Œæ•…å¯¹äºä¸€ç»„æ•°æ®éœ€è¦å¾ªç¯åˆ¤æ–­)
 		if(buff[i] == 0xA5)
 		{
 			//memcpy(&Customization->rx, (buff + LEN_HEADER + LEN_CMDID ), 3);
-			//Ğ´ÈëÖ¡Í·Êı¾İ,ÓÃÓÚÅĞ¶ÏÊÇ·ñ¿ªÊ¼´æ´¢²ÃÅĞÊı¾İ
+			//å†™å…¥å¸§å¤´æ•°æ®,ç”¨äºåˆ¤æ–­æ˜¯å¦å¼€å§‹å­˜å‚¨è£åˆ¤æ•°æ®
 			memcpy(&Customization->frame_header, buff + i, LEN_HEADER);
-			//Ğ´ÈëÃüÁîÂëIDÊı¾İ,ÓÃÓÚÅĞ¶ÏÊÇÄÄ¸öÀàĞÍÊı¾İ
+			//å†™å…¥å‘½ä»¤ç IDæ•°æ®,ç”¨äºåˆ¤æ–­æ˜¯å“ªä¸ªç±»å‹æ•°æ®
 			memcpy(&Customization->cmdID, buff + LEN_HEADER + i, LEN_CMDID);
-			//Ò»Ö¡Êı¾İ×Ü³¤¶È£ºÖ¡Í·³¤¶È + ÃüÁîÂëID³¤¶È + Êı¾İ³¤¶È + Ö¡Î²³¤¶È
+			//ä¸€å¸§æ•°æ®æ€»é•¿åº¦ï¼šå¸§å¤´é•¿åº¦ + å‘½ä»¤ç IDé•¿åº¦ + æ•°æ®é•¿åº¦ + å¸§å°¾é•¿åº¦
 			customization_length = LEN_HEADER + LEN_CMDID + Customization->frame_header.DataLength + LEN_TAIL; 
-			//Ö¡Í·CRC8Ğ£Ñé¼°Ö¡Î²CRC16Ğ£Ñé
+			//å¸§å¤´CRC8æ ¡éªŒåŠå¸§å°¾CRC16æ ¡éªŒ
 			if(Verify_CRC16_Check_Sum(&buff[0+i], customization_length) && Verify_CRC8_Check_Sum(&buff[0+i],LEN_HEADER))
 			{
 				switch(Customization->cmdID)
 				{
-					case 0x304://Í¼´«¼üÊóĞÅÏ¢ID!   	
+					case 0x304://å›¾ä¼ é”®é¼ ä¿¡æ¯ID!   	
 					{
 						memcpy(&Customization->mousekey, (buff + LEN_HEADER + LEN_CMDID + i), 12);
 						Customization->mousekey_struct.mouse.x=Customization->mousekey[0] | (Customization->mousekey[1] << 8);
@@ -153,7 +153,7 @@ void VT13_Conversion(uint8_t *buff, VT13_Rx_Struct *Customization,uint8_t rxdata
 
 					}break;
 					
-					case 0x302://×Ô¶¨Òå¿ØÖÆÆ÷ID
+					case 0x302://è‡ªå®šä¹‰æ§åˆ¶å™¨ID
 					{
 						memcpy(&Customization->rx, (buff + LEN_HEADER + LEN_CMDID + i), 30);
 						
@@ -183,15 +183,15 @@ void VT13_Conversion(uint8_t *buff, VT13_Rx_Struct *Customization,uint8_t rxdata
 }
 
 
-/****************************ÒÔÏÂÎªcrcĞ£Ñéº¯Êı**********************************/
-//Ö¡Í·crc8Ğ£Ñé£º(¼ÙÉèÖ¡Í·±£´æÔÚÊı×éframe_header[]ÀïÃæ)
+/****************************ä»¥ä¸‹ä¸ºcrcæ ¡éªŒå‡½æ•°**********************************/
+//å¸§å¤´crc8æ ¡éªŒï¼š(å‡è®¾å¸§å¤´ä¿å­˜åœ¨æ•°ç»„frame_header[]é‡Œé¢)
 unsigned char frame_header[3];//4-Byte
 unsigned int frame_crc_dwLength = 3;//stream length
-//ÏÈ½ÓÊÕÊı¾İµ½Êı×éframe_header[3];//4-Byte
-//È»ºóµ÷ÓÃVerify_CRC8_Check_Sum()£¬·µ»ØTRUE/FAULSE
+//å…ˆæ¥æ”¶æ•°æ®åˆ°æ•°ç»„frame_header[3];//4-Byte
+//ç„¶åè°ƒç”¨Verify_CRC8_Check_Sum()ï¼Œè¿”å›TRUE/FAULSE
 
-/************************************Ö¡Í·CRC8Ğ£Ñé**************************************************************/
-//crc8 generator polynomial:G(x)=x8+x5+x4+1//Éú³É¶àÏîÊ½
+/************************************å¸§å¤´CRC8æ ¡éªŒ**************************************************************/
+//crc8 generator polynomial:G(x)=x8+x5+x4+1//ç”Ÿæˆå¤šé¡¹å¼
 const unsigned char CRC8_INIT = 0xff;
 const unsigned char CRC8_TAB[256] =
 		{
@@ -222,10 +222,10 @@ unsigned char Get_CRC8_Check_Sum(unsigned char *pchMessage,unsigned int dwLength
 		unsigned char ucIndex;
 		while (dwLength--)//Stream length
 		{
-			ucIndex = ucCRC8^(*pchMessage++);//^Î»ÔËËã:Òì»ò
+			ucIndex = ucCRC8^(*pchMessage++);//^ä½è¿ç®—:å¼‚æˆ–
 			ucCRC8 = CRC8_TAB[ucIndex];
 		}
-		return(ucCRC8);//½á¹û
+		return(ucCRC8);//ç»“æœ
 }
 
 /*
@@ -257,7 +257,7 @@ void Append_CRC8_Check_Sum(unsigned char *pchMessage, unsigned int dwLength)
 }
 
 
-/************************************Êı¾İÎ²CRC16Ğ£Ñé**************************************************************/
+/************************************æ•°æ®å°¾CRC16æ ¡éªŒ**************************************************************/
 uint16_t CRC_INIT = 0xffff;
 const uint16_t wCRC_Table[256] =
 		{
