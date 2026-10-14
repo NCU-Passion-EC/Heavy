@@ -21,7 +21,8 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "main.h"
-#include "cmsis_os.h"
+#include "FreeRTOS.h"
+#include "cmsis_os2.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -54,25 +55,25 @@ const osThreadAttr_t defaultTask_attributes = {
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for RemoteTask */
-osThreadId_t RemoteTaskHandle;
-const osThreadAttr_t RemoteTask_attributes = {
-  .name = "RemoteTask",
-  .stack_size = 128 * 4,
+/* Definitions for controltask */
+osThreadId_t controltaskHandle;
+const osThreadAttr_t controltask_attributes = {
+  .name = "controltask",
+  .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for ControlTask */
-osThreadId_t ControlTaskHandle;
-const osThreadAttr_t ControlTask_attributes = {
-  .name = "ControlTask",
-  .stack_size = 128 * 4,
+/* Definitions for remotetask */
+osThreadId_t remotetaskHandle;
+const osThreadAttr_t remotetask_attributes = {
+  .name = "remotetask",
+  .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for ModeTask */
-osThreadId_t ModeTaskHandle;
-const osThreadAttr_t ModeTask_attributes = {
-  .name = "ModeTask",
-  .stack_size = 128 * 4,
+/* Definitions for modetask */
+osThreadId_t modetaskHandle;
+const osThreadAttr_t modetask_attributes = {
+  .name = "modetask",
+  .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
 
@@ -82,9 +83,9 @@ const osThreadAttr_t ModeTask_attributes = {
 /* USER CODE END FunctionPrototypes */
 
 void StartDefaultTask(void *argument);
-void Remote_Task(void *argument);
-void Control_Task(void *argument);
-void Mode_Task(void *argument);
+extern void Control_Task(void *argument);
+extern void Remote_Task(void *argument);
+extern void Mode_Task(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
@@ -118,14 +119,14 @@ void MX_FREERTOS_Init(void) {
   /* creation of defaultTask */
   defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
-  /* creation of RemoteTask */
-  RemoteTaskHandle = osThreadNew(Remote_Task, NULL, &RemoteTask_attributes);
+  /* creation of controltask */
+  controltaskHandle = osThreadNew(Control_Task, NULL, &controltask_attributes);
 
-  /* creation of ControlTask */
-  ControlTaskHandle = osThreadNew(Control_Task, NULL, &ControlTask_attributes);
+  /* creation of remotetask */
+  remotetaskHandle = osThreadNew(Remote_Task, NULL, &remotetask_attributes);
 
-  /* creation of ModeTask */
-  ModeTaskHandle = osThreadNew(Mode_Task, NULL, &ModeTask_attributes);
+  /* creation of modetask */
+  modetaskHandle = osThreadNew(Mode_Task, NULL, &modetask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -153,60 +154,6 @@ void StartDefaultTask(void *argument)
     osDelay(1);
   }
   /* USER CODE END StartDefaultTask */
-}
-
-/* USER CODE BEGIN Header_Remote_Task */
-/**
-* @brief Function implementing the RemoteTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_Remote_Task */
-__weak void Remote_Task(void *argument)
-{
-  /* USER CODE BEGIN Remote_Task */
-  /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
-  }
-  /* USER CODE END Remote_Task */
-}
-
-/* USER CODE BEGIN Header_Control_Task */
-/**
-* @brief Function implementing the ControlTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_Control_Task */
-__weak void Control_Task(void *argument)
-{
-  /* USER CODE BEGIN Control_Task */
-  /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
-  }
-  /* USER CODE END Control_Task */
-}
-
-/* USER CODE BEGIN Header_Mode_Task */
-/**
-* @brief Function implementing the ModeTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_Mode_Task */
-__weak void Mode_Task(void *argument)
-{
-  /* USER CODE BEGIN Mode_Task */
-  /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
-  }
-  /* USER CODE END Mode_Task */
 }
 
 /* Private application code --------------------------------------------------*/
