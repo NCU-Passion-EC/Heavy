@@ -21,6 +21,8 @@ jobs:
         board:
           - name: Gimbal
             project: Gimbal/MDK-ARM/Gimbal.uvprojx
+	  - name: Custom Controller
+            project: Custom Controller/MDK-ARM/Custom Controller.uvprojx
     steps:
       - uses: actions/checkout@v4
         with:
