@@ -1711,7 +1711,12 @@
             <File>
               <FileName>remote_data.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-Communication\remote_data.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\remote_data.c</FilePath>
+            </File>
+            <File>
+              <FileName>crc_check.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\external\rm-common\utils\crc_check.c</FilePath>
             </File>
             <File>
               <FileName>DM4340.c</FileName>

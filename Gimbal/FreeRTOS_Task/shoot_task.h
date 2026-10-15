@@ -1,100 +1,101 @@
 #ifndef __SHOOT_TASK_H
 #define __SHOOT_TASK_H
-/* °üº¬Í·ÎÄ¼ş ---------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ---------------------------------------------------------------*/
 #include "FreeRTOS.h"
 #include "task.h"
 #include "main.h"
 #include "pid.h"
 #include "can.h"
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄºê¶¨Òå -------------------------------------------------*/
-/* ¿ª¹Ø */
-#define SHOOT_HEAT_CONTROL_SWITCH        ON  //ÈÈÁ¿¿ØÖÆ¿ª¹Ø
-#define BULLET_SPEED_CLOSED_LOOP_SWITCH  OFF  //µ¯ËÙ±Õ»·¿ª¹Ø
-#define VTRTUAL_HEAT_SWITCH        OFF  //ĞéÄâÈÈÁ¿¿ª¹Ø
-#define SLOW_DIAL_SWITCH        OFF     //ÂıËÙ²¦µ¯¿ª¹Ø
+#include "motor_def.h"
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„å®å®šä¹‰ -------------------------------------------------*/
+/* å¼€å…³ */
+#define SHOOT_HEAT_CONTROL_SWITCH        ON  //çƒ­é‡æ§åˆ¶å¼€å…³
+#define BULLET_SPEED_CLOSED_LOOP_SWITCH  OFF  //å¼¹é€Ÿé—­ç¯å¼€å…³
+#define VTRTUAL_HEAT_SWITCH        OFF  //è™šæ‹Ÿçƒ­é‡å¼€å…³
+#define SLOW_DIAL_SWITCH        OFF     //æ…¢é€Ÿæ‹¨å¼¹å¼€å…³
 
-//#define HEAT_CONTROL_RATE   0.9f//Ç°À¡ÈÈÁ¿¿ØÖÆµÄ¸ßËÙºÍµÍËÙÁ¬·¢×´,¸ø1ÔòÊÇÍêÃÀÇé¿öÏÂ
+//#define HEAT_CONTROL_RATE   0.9f//å‰é¦ˆçƒ­é‡æ§åˆ¶çš„é«˜é€Ÿå’Œä½é€Ÿè¿å‘çŠ¶,ç»™1åˆ™æ˜¯å®Œç¾æƒ…å†µä¸‹
 
-/* µ¯ËÙ £¨Ä¦²ÁÂÖ£©*/
-#define BULLET_SPEED_TARGET       11.3f    //Ä¿±êµ¯ËÙ£¬µ¥Î»m/s£¨Ò»°ã±Èµ±Äê¹æÔòÏŞÖÆµÄ×î´óµ¯ËÙµÍÒ»µã£©
-#define FRICTION_SPEED_DEFAULT 	  4420.0f  //Ä¬ÈÏÄ¦²ÁÂÖÄ¿±ê×ªËÙ£¬µ¥Î»rpm£¨Ä¦²ÁÂÖ×ªËÙÓëÊµ¼Êµ¯ËÙ³ÊÕıÏà¹Ø¹ØÏµ£¬µ«²»³ÉÕı±È¹ØÏµ£¬Êµ¼Êµ¯ËÙ»¹»áÊÜ»·¾³ÎÂ¶È±ä»¯¡¢Ä¦²ÁÂÖÄ¥ËğÀÏ»¯µÈÓ°Ïì£©
-/* ÉäÆµ £¨²¦ÅÌ£©*/
+/* å¼¹é€Ÿ ï¼ˆæ‘©æ“¦è½®ï¼‰*/
+#define BULLET_SPEED_TARGET       11.3f    //ç›®æ ‡å¼¹é€Ÿï¼Œå•ä½m/sï¼ˆä¸€èˆ¬æ¯”å½“å¹´è§„åˆ™é™åˆ¶çš„æœ€å¤§å¼¹é€Ÿä½ä¸€ç‚¹ï¼‰
+#define FRICTION_SPEED_DEFAULT 	  4420.0f  //é»˜è®¤æ‘©æ“¦è½®ç›®æ ‡è½¬é€Ÿï¼Œå•ä½rpmï¼ˆæ‘©æ“¦è½®è½¬é€Ÿä¸å®é™…å¼¹é€Ÿå‘ˆæ­£ç›¸å…³å…³ç³»ï¼Œä½†ä¸æˆæ­£æ¯”å…³ç³»ï¼Œå®é™…å¼¹é€Ÿè¿˜ä¼šå—ç¯å¢ƒæ¸©åº¦å˜åŒ–ã€æ‘©æ“¦è½®ç£¨æŸè€åŒ–ç­‰å½±å“ï¼‰
+/* å°„é¢‘ ï¼ˆæ‹¨ç›˜ï¼‰*/
 
-#define DIAL_MAGAZINE_POS 			1.93768692f     //²¦ÅÌµÄÒ»¸öµ¯²ÛÎ»ÖÃ£¨ÈÎÒâÒ»¸ö¾ÍĞĞ£©
-#define DIAL_REVERSE_TIME 			600               //²¦ÅÌ¶Â×ªºóµÄ·´×ªÊ±¼ä£¬µ¥Î»ms
-#define DIAL_STALL_TIME  		1000				   //¶Â×ªÅĞ¾öÊ±¼ä£¬µ¥Î»ms£¨²¦ÅÌ³¬¹ıÕâ¸öÊ±¼ä»ù±¾²»¶¯ÔòÈÏÎª¶Â×ª£©
-#define DIAL_REDUCTION_RATIO    1     //²¦ÅÌÓë²¦ÅÌµç»úÊä³öÖáµÄ¼õËÙ±È£¬Ïàµ±ÓÚ²¦ÅÌ×ªÒ»È¦²¦ÅÌµç»úÊä³öÖá×ª¼¸È¦
-#define DIAL_CAPACITY           6                 //²¦ÅÌ×ªÒ»È¦ËÍµÄµ¯ÍèÊı
-#define DIAL_REVERSE_POS				(2*DIAL_SINGLE_SHOOT_ADD_POS)    //²¦ÅÌ·´×ª½Ç¶È,µ¥Î»rad
-#define DIAL_SINGLE_SHOOT_ADD_POS     (2*3.1415926/DIAL_REDUCTION_RATIO/DIAL_CAPACITY)//²¦ÅÌµ¥·¢µç»ú×ª¶¯½Ç¶ÈÖµ£¬rad
-#define DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME    200    //µ¥·¢¼äµÄ×îĞ¡Ê±¼ä¼ä¸ô£¬·ÀÖ¹Îó´¥µ¥Î»ms
-#define MAX_SHOOT_FREQUNCY    5//×î´óÉäÆµ£¬µ¥Î»·¢/Ãë 
+#define DIAL_MAGAZINE_POS 			1.93768692f     //æ‹¨ç›˜çš„ä¸€ä¸ªå¼¹æ§½ä½ç½®ï¼ˆä»»æ„ä¸€ä¸ªå°±è¡Œï¼‰
+#define DIAL_REVERSE_TIME 			600               //æ‹¨ç›˜å µè½¬åçš„åè½¬æ—¶é—´ï¼Œå•ä½ms
+#define DIAL_STALL_TIME  		1000				   //å µè½¬åˆ¤å†³æ—¶é—´ï¼Œå•ä½msï¼ˆæ‹¨ç›˜è¶…è¿‡è¿™ä¸ªæ—¶é—´åŸºæœ¬ä¸åŠ¨åˆ™è®¤ä¸ºå µè½¬ï¼‰
+#define DIAL_REDUCTION_RATIO    1     //æ‹¨ç›˜ä¸æ‹¨ç›˜ç”µæœºè¾“å‡ºè½´çš„å‡é€Ÿæ¯”ï¼Œç›¸å½“äºæ‹¨ç›˜è½¬ä¸€åœˆæ‹¨ç›˜ç”µæœºè¾“å‡ºè½´è½¬å‡ åœˆ
+#define DIAL_CAPACITY           6                 //æ‹¨ç›˜è½¬ä¸€åœˆé€çš„å¼¹ä¸¸æ•°
+#define DIAL_REVERSE_POS				(2*DIAL_SINGLE_SHOOT_ADD_POS)    //æ‹¨ç›˜åè½¬è§’åº¦,å•ä½rad
+#define DIAL_SINGLE_SHOOT_ADD_POS     (2*3.1415926/DIAL_REDUCTION_RATIO/DIAL_CAPACITY)//æ‹¨ç›˜å•å‘ç”µæœºè½¬åŠ¨è§’åº¦å€¼ï¼Œrad
+#define DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME    200    //å•å‘é—´çš„æœ€å°æ—¶é—´é—´éš”ï¼Œé˜²æ­¢è¯¯è§¦å•ä½ms
+#define MAX_SHOOT_FREQUNCY    5//æœ€å¤§å°„é¢‘ï¼Œå•ä½å‘/ç§’ 
 
 
 
-//ÔÆÌ¨Ä¦²ÁÂÖ£¬²¦ÅÌµç»úµçÁ÷¿ØÖÆº¯Êı¡¢²¦ÅÌÎ»ÖÃÓë×ªËÙ£¨ÎªÁË±ãÓÚÒÆÖ²ÓëĞŞ¸Ä£¬ÕâÀïÊ¹ÓÃºêº¯Êı£©
-#define Gimbal_Friction_Current_Control(x,y,z)    M3508_Current_Control(&hcan1,0,Switch_Var.Friction_Motor*x,Switch_Var.Friction_Motor*z,Switch_Var.Friction_Motor*y)//xÊÇ×óÄ¦²ÁÂÖ£¬yÊÇÓÒÄ¦²ÁÂÖ   
-#define Gimbal_Dial_Current_Control(x)           DM4310P_Torque_Damp_Control(&hcan2,DIAL_MOTOR_CAN_ID,Switch_Var.Dial_Motor*x,Switch_Var.Dial_Motor*0.5f)
+//äº‘å°æ‘©æ“¦è½®ï¼Œæ‹¨ç›˜ç”µæœºç”µæµæ§åˆ¶å‡½æ•°ã€æ‹¨ç›˜ä½ç½®ä¸è½¬é€Ÿï¼ˆä¸ºäº†ä¾¿äºç§»æ¤ä¸ä¿®æ”¹ï¼Œè¿™é‡Œä½¿ç”¨å®å‡½æ•°ï¼‰
+#define Gimbal_Friction_Current_Control(x,y,z)    M3508_Current_Control(&hcan1,M3508_CANID,0,Switch_Var.Friction_Motor*x,Switch_Var.Friction_Motor*z,Switch_Var.Friction_Motor*y)//xæ˜¯å·¦æ‘©æ“¦è½®ï¼Œyæ˜¯å³æ‘©æ“¦è½®   
+#define Gimbal_Dial_Current_Control(x)           DM4310_Torque_Damp_Control(&hcan2,DIAL_MOTOR_CAN_ID,Switch_Var.Dial_Motor*x,Switch_Var.Dial_Motor*0.5f)
 
 #define Dial_Motor_Get_Pos           Dial_Motor.Pos_Total//rad
-#define Dial_Motor_Get_Speed         Dial_Motor.Vel  //µ¥Î»rad/s
-#define Friction_Motor_L_Get_Speed   Friction_Motor_L.speed_rpm//µ¥Î»×ªÃ¿·Ö
-#define Friction_Motor_R_Get_Speed   Friction_Motor_R.speed_rpm//µ¥Î»×ªÃ¿·Ö
-#define Friction_Motor_M_Get_Speed   Friction_Motor_M.speed_rpm//µ¥Î»×ªÃ¿·Ö
-//ÈÎÎñÖÜÆÚ
+#define Dial_Motor_Get_Speed         Dial_Motor.Vel  //å•ä½rad/s
+#define Friction_Motor_L_Get_Speed   Friction_Motor_L.speed_rpm//å•ä½è½¬æ¯åˆ†
+#define Friction_Motor_R_Get_Speed   Friction_Motor_R.speed_rpm//å•ä½è½¬æ¯åˆ†
+#define Friction_Motor_M_Get_Speed   Friction_Motor_M.speed_rpm//å•ä½è½¬æ¯åˆ†
+//ä»»åŠ¡å‘¨æœŸ
 #define SHOOT_TASK_PERIOD 5
 
 
 
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ½á¹¹Ìå/Ã¶¾Ù¶¨Òå ----------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„ç»“æ„ä½“/æšä¸¾å®šä¹‰ ----------------------------------------*/
 typedef enum
 {
-	STOP_FIRE_MODE,          //Í£Ö¹¿ª»ğ
-	CONTINUOUS_FIRE_MODE,    //³ÖĞø¿ª»ğ
-	SINGLE_FIRE_MODE,         //µ¥·¢¿ª»ğ
-	REVERSE_MODE,       //·´×ª¶Â×ª
-}Shoot_Mode_enum;      //ÔÆÌ¨·¢ÉäÄ£Ê½
+	STOP_FIRE_MODE,          //åœæ­¢å¼€ç«
+	CONTINUOUS_FIRE_MODE,    //æŒç»­å¼€ç«
+	SINGLE_FIRE_MODE,         //å•å‘å¼€ç«
+	REVERSE_MODE,       //åè½¬å µè½¬
+}Shoot_Mode_enum;      //äº‘å°å‘å°„æ¨¡å¼
 	
 typedef struct
 {
-	//²ÃÅĞÏµÍ³»ñÈ¡
-    uint16_t shooter_heat_limit;     			//µ±Ç°»úÆ÷ÈËµÄÈÈÁ¿×î´óÏŞÖÆ
-    uint16_t shooter_heat;         				//µ±Ç°»úÆ÷ÈËµÄÊµÊ±ÈÈÁ¿
-	uint16_t shooter_barrel_cooling_value ;     //Ã¿ÃëÀäÈ´µÄÈÈÁ¿
-	uint16_t one_bullet_consume  ;              //Ò»·¢µ¯ÍèÏûºÄµÄÈÈÁ¿
-	//×Ô¼º¼ÆËã
-	int16_t heat_remaining ;  				    //Ê£ÓàÈÈÁ¿£¬¿ÉÄÜÊÇ¸ºÊı
-	int16_t safe_heat_remaining ;  				    //°²È«Ê£ÓàÈÈÁ¿,¿ÉÄÜÊÇ¸ºÊı
+	//è£åˆ¤ç³»ç»Ÿè·å–
+    uint16_t shooter_heat_limit;     			//å½“å‰æœºå™¨äººçš„çƒ­é‡æœ€å¤§é™åˆ¶
+    uint16_t shooter_heat;         				//å½“å‰æœºå™¨äººçš„å®æ—¶çƒ­é‡
+	uint16_t shooter_barrel_cooling_value ;     //æ¯ç§’å†·å´çš„çƒ­é‡
+	uint16_t one_bullet_consume  ;              //ä¸€å‘å¼¹ä¸¸æ¶ˆè€—çš„çƒ­é‡
+	//è‡ªå·±è®¡ç®—
+	int16_t heat_remaining ;  				    //å‰©ä½™çƒ­é‡ï¼Œå¯èƒ½æ˜¯è´Ÿæ•°
+	int16_t safe_heat_remaining ;  				    //å®‰å…¨å‰©ä½™çƒ­é‡,å¯èƒ½æ˜¯è´Ÿæ•°
 	
 	
-	uint32_t shoot_time ;    //µ±Ç°Ê±¼ä£¬µ¥Î»ms
-	uint32_t max_shoot_time ;//Ç°À¡¼ÆËãÊ±¼ä£¬µ¥Î»ms
+	uint32_t shoot_time ;    //å½“å‰æ—¶é—´ï¼Œå•ä½ms
+	uint32_t max_shoot_time ;//å‰é¦ˆè®¡ç®—æ—¶é—´ï¼Œå•ä½ms
 
-	uint8_t state_flag;//Á¬ĞøÉä»÷Ç°À¡ÈÈÁ¿¿ØÖÆ±êÖ¾Î»
+	uint8_t state_flag;//è¿ç»­å°„å‡»å‰é¦ˆçƒ­é‡æ§åˆ¶æ ‡å¿—ä½
 	
 	
-	float shoot_freq;           //Ä¿±êÁ¬·¢ÉäÆµ
-	float max_shoot_freq;       //È«ËÙÁ¬·¢ÉäÆµ
+	float shoot_freq;           //ç›®æ ‡è¿å‘å°„é¢‘
+	float max_shoot_freq;       //å…¨é€Ÿè¿å‘å°„é¢‘
 	
 	
-	//Éä»÷³öµÄ×Üµ¯ÍèÊı
-	int32_t bullet_num;  //¸ù¾İÕâ¸öÀ´ÅĞ¶ÏºÍ¼ÇÂ¼²¦ÅÌ×ªÁË¼¸¸ö²Û£¬ÒòÎª¿ÉÄÜµ¹×Å×ªËùÒÔÓÃint²»ÓÃuint
+	//å°„å‡»å‡ºçš„æ€»å¼¹ä¸¸æ•°
+	int32_t bullet_num;  //æ ¹æ®è¿™ä¸ªæ¥åˆ¤æ–­å’Œè®°å½•æ‹¨ç›˜è½¬äº†å‡ ä¸ªæ§½ï¼Œå› ä¸ºå¯èƒ½å€’ç€è½¬æ‰€ä»¥ç”¨intä¸ç”¨uint
 	
 	
 	
 }Shoot_Heat_Data_t; 
 
 
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ×Ô¶¨ÒåÊı¾İÀàĞÍ±äÁ¿ÉùÃ÷ ---------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„è‡ªå®šä¹‰æ•°æ®ç±»å‹å˜é‡å£°æ˜ ---------------------------------*/
 extern pid_t Friction_Motor_L_Speed_PID,Friction_Motor_R_Speed_PID;
-extern uint8_t Friction_Flag;//Ä¦²ÁÂÖÊÇ·ñÒª¿ªÆô±êÖ¾Î»
-extern uint8_t Dial_Flag;//²¦ÅÌÊÇ·ñÒª¿ªÆô±êÖ¾Î»
+extern uint8_t Friction_Flag;//æ‘©æ“¦è½®æ˜¯å¦è¦å¼€å¯æ ‡å¿—ä½
+extern uint8_t Dial_Flag;//æ‹¨ç›˜æ˜¯å¦è¦å¼€å¯æ ‡å¿—ä½
 extern uint8_t Fire_Remote_Flag;
-extern float Friction_Target_Speed;//Ä¦²ÁÂÖ×ªËÙ
+extern float Friction_Target_Speed;//æ‘©æ“¦è½®è½¬é€Ÿ
 extern float Friction_Target_Speed_User;
 extern Shoot_Heat_Data_t Shoot_Heat_Data;
 extern uint8_t Dial_Choose_Flag;
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ½Ó¿Úº¯ÊıÔ­ĞÍÉùÃ÷ ---------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„æ¥å£å‡½æ•°åŸå‹å£°æ˜ ---------------------------------------*/
 void Shoot_Mode_Change(uint8_t Mode);
 uint8_t Shoot_Mode_Get(void);
 #endif

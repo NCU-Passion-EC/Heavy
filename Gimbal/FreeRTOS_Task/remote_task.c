@@ -1,33 +1,34 @@
 /*******************************************************************************
-                      °æÈ¨ËùÓĞ (C), 2025-NCUROBOT
+                      ç‰ˆæƒæ‰€æœ‰ (C), 2025-NCUROBOT
  *******************************************************************************
-  ÎÄ ¼ş Ãû   : remote_task.c
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : ºú¿¡½Ü
-  Éú³ÉÈÕÆÚ   : 2025.9.20
-  ×î½üĞŞ¸Ä   : 
-  ¹¦ÄÜÃèÊö   : 
+  æ–‡ ä»¶ å   : remote_task.c
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : èƒ¡ä¿Šæ°
+  ç”Ÿæˆæ—¥æœŸ   : 2025.9.20
+  æœ€è¿‘ä¿®æ”¹   : 
+  åŠŸèƒ½æè¿°   : 
 *******************************************************************************/
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "remote_task.h"
-#include "remote_control.h"
+#include "bsp_usart.h"
 #include "overall_task.h"
 #include "shoot_task.h"
 #include "auto_aim.h"
+#include "motor_def.h"
 
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
 
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
 void Remote_Control(void);
 void Shoot_Control(void);
 void MouseKey_Control(void);
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 /**
-  * @brief		Ò£¿ØÈÎÎñ
+  * @brief		é¥æ§ä»»åŠ¡
   * @param[out]	none
   * @param[in]	none
   * @retval		none
@@ -62,7 +63,7 @@ void Remote_Task(void *argument)
 
 void Remote_Control(void)
 {
-	  //Í£Ö¹Éä»÷
+	  //åœæ­¢å°„å‡»
       Shoot_Mode_Change(STOP_FIRE_MODE);
 	  if(Remote_Pack.rc.s2 == SW_DOWN)
 	  {
@@ -73,7 +74,7 @@ void Remote_Control(void)
 	  else if(Remote_Pack.rc.s2 == SW_MID)
 	  {
 		  Gimbal_Mode_Change(FOLLOW_MODE);	//AUTO_AIM_ARMOR_MODE
-		  if(minipc_rx.state_flag==0)//Èç¹ûÃ»ÓĞÊ¶±ğµ½¾Í¿ÉÒÔÒ£¿Ø¿ØÖÆ½Ç¶È
+		  if(minipc_rx.state_flag==0)//å¦‚æœæ²¡æœ‰è¯†åˆ«åˆ°å°±å¯ä»¥é¥æ§æ§åˆ¶è§’åº¦
 		  {
 			*pGimbal_Yaw_Target_Angle   -= Remote_Pack.rc.std_ch2*0.001*REMOTE_TASK_PERIOD*6.28;
 			*pGimbal_Pitch_Target_Angle -= Remote_Pack.rc.std_ch3*0.001*REMOTE_TASK_PERIOD*4.28;
@@ -104,9 +105,9 @@ void Shoot_Control(void)
 	{
 		Shoot_Mode_Change(SINGLE_FIRE_MODE);
 		Friction_Flag = ON;
-		if(new_rc_ctrl.rc.trigger_button==1 && trigger_button_last==0)	// °´Ò»´Î°â»ú¿ªÒ»´Î»ğ
+		if(Remote_Pack.rc.trigger_button==1 && trigger_button_last==0)	// æŒ‰ä¸€æ¬¡æ‰³æœºå¼€ä¸€æ¬¡ç«
 			Fire_Remote_Flag=ON;
-		trigger_button_last = new_rc_ctrl.rc.trigger_button;
+		trigger_button_last = Remote_Pack.rc.trigger_button;
 	}
 	
 	*pGimbal_Yaw_Target_Angle-=Remote_Pack.rc.std_ch2*0.001*REMOTE_TASK_PERIOD*6.28;
@@ -116,7 +117,7 @@ void Shoot_Control(void)
 **
 	*	@brief	MouseKey_Control
 	*	@param
-	*	@supplement	¶Ô¼üÊóµÄÊı¾İ½øĞĞ´¦Àí
+	*	@supplement	å¯¹é”®é¼ çš„æ•°æ®è¿›è¡Œå¤„ç†
 	*	@retval	
 ****************************************************************************************/
 static uint8_t fri_cnt;
@@ -127,67 +128,67 @@ void MouseKey_Control(void)
 		Friction_Flag = ON;
 		fri_cnt++;
 	}
-	/***********************************************************ÔË¶¯Ä£Ê½********************************************************************/
-	if(new_rc_ctrl.mouse.new_press_f) 		//F¼ü ¸úËæ
+	/***********************************************************è¿åŠ¨æ¨¡å¼********************************************************************/
+	if(Remote_Pack.mouse.new_press_f) 		//Fé”® è·Ÿéš
 	{   
 		  PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,        6.9,   0.2f,  2700.0f, 120,  0.02f,  5.5);
 		Gimbal_Mode_Change(FOLLOW_MODE);
 	}	
-	if(!new_rc_ctrl.mouse.new_press_ctrl && new_rc_ctrl.mouse.new_press_g) 		//G¼ü ³õÊ¼»¯£¬ÈÃÕÒÔÆÌ¨×Ô¶¯ÕÒµ½ÕıÇ°·½
+	if(!Remote_Pack.mouse.new_press_ctrl && Remote_Pack.mouse.new_press_g) 		//Gé”® åˆå§‹åŒ–ï¼Œè®©æ‰¾äº‘å°è‡ªåŠ¨æ‰¾åˆ°æ­£å‰æ–¹
 	{   
 		Yaw_Motor.cnt=0;
 		Gimbal_Mode_Change(INIT_MODE);
 	}		
-	if(new_rc_ctrl.mouse.new_press_x)
+	if(Remote_Pack.mouse.new_press_x)
 	{  
 		Gimbal_Mode_Change(FOLLOW_MODE);
 	}																														
-    if(new_rc_ctrl.mouse.new_press_r)	//r¼ü ·ÖÀë
+    if(Remote_Pack.mouse.new_press_r)	//ré”® åˆ†ç¦»
 	{  
 		Gimbal_Mode_Change(SEPARATION_MODE);
 	}	
-	if(new_rc_ctrl.mouse.new_press_b)	//B¼ü Í£Ö¹Ä£Ê½
+	if(Remote_Pack.mouse.new_press_b)	//Bé”® åœæ­¢æ¨¡å¼
 	{  
 		Gimbal_Mode_Change(STOP_MODE);
 		Shoot_Mode_Change(STOP_FIRE_MODE);
 	}	
-    if(new_rc_ctrl.mouse.new_press_b && new_rc_ctrl.mouse.new_press_ctrl)//ctrl + B ÖØÆô
+    if(Remote_Pack.mouse.new_press_b && Remote_Pack.mouse.new_press_ctrl)//ctrl + B é‡å¯
 	{
 		vTaskDelay(1000);
 		HAL_NVIC_SystemReset();
 		return;
 	}
-	if(new_rc_ctrl.mouse.new_press_q)
+	if(Remote_Pack.mouse.new_press_q)
 	{
 		Friction_Flag = OFF;
 	}
 	
 	
 	
-	if(new_rc_ctrl.mouse.new_press_c)	//C¼ü  Ğ¡ÍÓÂİÄ£Ê½
+	if(Remote_Pack.mouse.new_press_c)	//Cé”®  å°é™€èºæ¨¡å¼
 	{    
 		  PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,        6.9,   2.2f,  2700.0f, 120,  0.02f,  5.5);
 		//rotation_flag=1;
-		//·ÀÖ¹Ğ¡ÍÓÂİµÄ¾²²î
+		//é˜²æ­¢å°é™€èºçš„é™å·®
 		Gimbal_Mode_Change(FOLLOW_MODE); 
 	}
-	if(new_rc_ctrl.mouse.new_press_z)	//Z¼ü  ¿ªÄ¦²ÁÂÖ3508			
+	if(Remote_Pack.mouse.new_press_z)	//Zé”®  å¼€æ‘©æ“¦è½®3508			
 	{
 		Friction_Flag = ON;
 	}
-	if(new_rc_ctrl.mouse.new_press_ctrl && new_rc_ctrl.mouse.new_press_z)//CTRL+Z¼ü  ¹ØÄ¦²ÁÂÖ3508
+	if(Remote_Pack.mouse.new_press_ctrl && Remote_Pack.mouse.new_press_z)//CTRL+Zé”®  å…³æ‘©æ“¦è½®3508
 	{
 		Friction_Flag = OFF;
 	}
 	
-	//Ä¦²ÁÂÖ×ªËÙÍ¨¹ıÊó±ê¹öÂÖµ÷½Ú
+	//æ‘©æ“¦è½®è½¬é€Ÿé€šè¿‡é¼ æ ‡æ»šè½®è°ƒèŠ‚
 	
-	Friction_Target_Speed_User += new_rc_ctrl.mouse.z/100;
-	Friction_Target_Speed_User = Limit_Range(Friction_Target_Speed_User,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//ÏŞ·ù
+	Friction_Target_Speed_User += Remote_Pack.mouse.z/100;
+	Friction_Target_Speed_User = Limit_Range(Friction_Target_Speed_User,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//é™å¹…
 
 	
-	//ÓÒ¼ü°´×¡¿ªÆô×ÔÃé,ËÉ¿ª¹Ø±Õ
-	if(new_rc_ctrl.mouse.press_r)
+	//å³é”®æŒ‰ä½å¼€å¯è‡ªç„,æ¾å¼€å…³é—­
+	if(Remote_Pack.mouse.press_r)
 	{
 		Gimbal_Mode_Change(AUTO_AIM_ARMOR_MODE);
 	}
@@ -201,8 +202,8 @@ void MouseKey_Control(void)
 				Gimbal_Mode_Change(FOLLOW_MODE);
 		}
 	}
-	//×ó¼ü°´×¡¿ªÆôÉä»÷,ËÉ¿ª¹Ø±Õ
-	if(new_rc_ctrl.mouse.press_l)
+	//å·¦é”®æŒ‰ä½å¼€å¯å°„å‡»,æ¾å¼€å…³é—­
+	if(Remote_Pack.mouse.press_l)
 	{
 		
 		Friction_Flag    = ON;
@@ -212,26 +213,26 @@ void MouseKey_Control(void)
 	{
 		Fire_Remote_Flag = OFF;
 	}
-    //ÔÆÌ¨Ä¿±ê½Ç¶ÈÔÚ×ÔÃéÎ´Ê¶±ğµ½²Å¿ÉÒÔĞŞ¸Ä
+    //äº‘å°ç›®æ ‡è§’åº¦åœ¨è‡ªç„æœªè¯†åˆ«åˆ°æ‰å¯ä»¥ä¿®æ”¹
 	if(!(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE && minipc_rx.state_flag==1))
 	{
 		if(Gimbal_Mode_Get() == SEPARATION_MODE)
 		{
-			*pGimbal_Yaw_Target_Angle   -= new_rc_ctrl.mouse.x / 2500.0f;
-			*pGimbal_Pitch_Target_Angle -= new_rc_ctrl.mouse.y / 2500.0f;
-			if(new_rc_ctrl.mouse.new_press_w)
+			*pGimbal_Yaw_Target_Angle   -= Remote_Pack.mouse.x / 2500.0f;
+			*pGimbal_Pitch_Target_Angle -= Remote_Pack.mouse.y / 2500.0f;
+			if(Remote_Pack.mouse.new_press_w)
 				*pGimbal_Pitch_Target_Angle -= 0.00005;
-			if(new_rc_ctrl.mouse.new_press_s)
+			if(Remote_Pack.mouse.new_press_s)
 				*pGimbal_Pitch_Target_Angle += 0.00005;
-			if(new_rc_ctrl.mouse.new_press_a)
+			if(Remote_Pack.mouse.new_press_a)
 				*pGimbal_Yaw_Target_Angle += 0.00005;
-			if(new_rc_ctrl.mouse.new_press_d)
+			if(Remote_Pack.mouse.new_press_d)
 				*pGimbal_Yaw_Target_Angle -= 0.00005;
 		}
 		else
 		{
-			*pGimbal_Yaw_Target_Angle   -= new_rc_ctrl.mouse.x/ 2500.0f;	
-			*pGimbal_Pitch_Target_Angle -= new_rc_ctrl.mouse.y / 2500.0f;
+			*pGimbal_Yaw_Target_Angle   -= Remote_Pack.mouse.x/ 2500.0f;	
+			*pGimbal_Pitch_Target_Angle -= Remote_Pack.mouse.y / 2500.0f;
 		}
 	}
 }

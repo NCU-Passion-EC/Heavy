@@ -1,30 +1,30 @@
 /*******************************************************************************
-                      °æÈ¨ËùÓĞ (C), 2025-NCUROBOT
+                      ç‰ˆæƒæ‰€æœ‰ (C), 2025-NCUROBOT
  *******************************************************************************
-  ÎÄ ¼ş Ãû   : 
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : ºú¿¡½Ü
-  Éú³ÉÈÕÆÚ   : 2025.9.20
-  ×î½üĞŞ¸Ä   : 
-  ¹¦ÄÜÃèÊö   :  
+  æ–‡ ä»¶ å   : 
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : èƒ¡ä¿Šæ°
+  ç”Ÿæˆæ—¥æœŸ   : 2025.9.20
+  æœ€è¿‘ä¿®æ”¹   : 
+  åŠŸèƒ½æè¿°   :  
 *******************************************************************************/
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "mode_task.h"
 #include "imu_task.h"
 #include "overall_task.h"
 #include "detection_task.h"
 #include "auto_aim.h"
-#include "M3508.h"
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+#include "motor_def.h"
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
 Switch_Var_t Switch_Var;
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
-//ÔÆÌ¨µ±Ç°Ä£Ê½£¬ÉÏÒ»´ÎµÄÔÆÌ¨Ä£Ê½,ÉÏÉÏÒ»´ÎµÄÔÆÌ¨Ä£Ê½£¨³ıÁËÒ»¿ªÊ¼¶şÕß¶¼ÊÇSTOP_MODEÍâ£¬ÆäËûÊ±ºò¶şÕßÒ»¶¨²»Í¬£©,ĞŞ¸ÄºÍ»ñÈ¡ÔÆÌ¨Ä£Ê½¶¼Í¨¹ıº¯ÊıÀ´¼ä½ÓÊµÏÖ£¬ÕâÑù¿ÉÒÔ·ÀÖ¹×Ô¼ºÓĞÊ±ºò·¸´ÀÖ±½ÓĞŞ¸Ä±äÁ¿¶øµ¼ÖÂÉÏÒ»´ÎµÄÔÆÌ¨Ä£Ê½»ñÈ¡³ö´í
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
+//äº‘å°å½“å‰æ¨¡å¼ï¼Œä¸Šä¸€æ¬¡çš„äº‘å°æ¨¡å¼,ä¸Šä¸Šä¸€æ¬¡çš„äº‘å°æ¨¡å¼ï¼ˆé™¤äº†ä¸€å¼€å§‹äºŒè€…éƒ½æ˜¯STOP_MODEå¤–ï¼Œå…¶ä»–æ—¶å€™äºŒè€…ä¸€å®šä¸åŒï¼‰,ä¿®æ”¹å’Œè·å–äº‘å°æ¨¡å¼éƒ½é€šè¿‡å‡½æ•°æ¥é—´æ¥å®ç°ï¼Œè¿™æ ·å¯ä»¥é˜²æ­¢è‡ªå·±æœ‰æ—¶å€™çŠ¯è ¢ç›´æ¥ä¿®æ”¹å˜é‡è€Œå¯¼è‡´ä¸Šä¸€æ¬¡çš„äº‘å°æ¨¡å¼è·å–å‡ºé”™
 static uint8_t Gimbal_Mode,Gimbal_Mode_Last,Gimbal_Mode_LLast;
  
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
 void Gimbal_StopMode_Set(void);
 void Gimbal_InitMode_Set(void);
 void Gimbal_SeparationMode_Set(void);
@@ -34,12 +34,12 @@ void Gimbal_AutoAimMode_Set(void);
 void Shoot_Motor_Switch(uint8_t Friction_Motor_Switch,uint8_t Dial_Motor_Switch);
 void Move_Motor_Switch(uint8_t Yaw_Motor_Switch,uint8_t Pitch_Motor_Switch);
 
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 /**
-  * @brief		Ä£Ê½ÈÎÎñ
+  * @brief		æ¨¡å¼ä»»åŠ¡
   * @param[in]	none
   * @retval		none
-  * @attention  Ä£Ê½µÄ×Ô¶¯ÇĞ»»Âß¼­
+  * @attention  æ¨¡å¼çš„è‡ªåŠ¨åˆ‡æ¢é€»è¾‘
                 
 */
 void Mode_Task(void *argument)
@@ -52,25 +52,25 @@ void Mode_Task(void *argument)
   {
 	  switch(Gimbal_Mode_Get())
 	  {
-		  case STOP_MODE://Í£Ö¹Ä£Ê½
+		  case STOP_MODE://åœæ­¢æ¨¡å¼
 			  Gimbal_StopMode_Set();
 		  break;
-		  case INIT_MODE://³õÊ¼»¯Ä£Ê½
+		  case INIT_MODE://åˆå§‹åŒ–æ¨¡å¼
 			  Gimbal_InitMode_Set();
 		  break;
-		  case SEPARATION_MODE://·ÖÀëÄ£Ê½
+		  case SEPARATION_MODE://åˆ†ç¦»æ¨¡å¼
 			  Gimbal_SeparationMode_Set();
 		  break;
-		  case FOLLOW_MODE://¸úËæÄ£Ê½
+		  case FOLLOW_MODE://è·Ÿéšæ¨¡å¼
 			  Gimbal_FollowMode_Set();
 		  break;
-		  case AUTO_AIM_ARMOR_MODE://×ÔÃé´ò×°¼×°åÄ£Ê½
+		  case AUTO_AIM_ARMOR_MODE://è‡ªç„æ‰“è£…ç”²æ¿æ¨¡å¼
 			  Gimbal_AutoAimMode_Set();
 		  break;
-		  case AUTO_AIM_SMALL_BUFF_MODE://×ÔÃé´òĞ¡·ûÄ£Ê½
+		  case AUTO_AIM_SMALL_BUFF_MODE://è‡ªç„æ‰“å°ç¬¦æ¨¡å¼
 			  Gimbal_AutoAimMode_Set();
 		  break;
-		   case AUTO_AIM_BIG_BUFF_MODE://×ÔÃé´ò´ó·ûÄ£Ê½
+		   case AUTO_AIM_BIG_BUFF_MODE://è‡ªç„æ‰“å¤§ç¬¦æ¨¡å¼
 			  Gimbal_AutoAimMode_Set();
 		  break;
 	      default :
@@ -82,9 +82,9 @@ void Mode_Task(void *argument)
   }
   /* USER CODE END Mode_Task */
 }
-/******************************************Ä£Ê½ÉèÖÃ***************************************************/
+/******************************************æ¨¡å¼è®¾ç½®***************************************************/
 /**
-  * @brief		Í£Ö¹Ä£Ê½ÉèÖÃ
+  * @brief		åœæ­¢æ¨¡å¼è®¾ç½®
   * @param[out]	none
   * @param[in]	none
   * @retval		none
@@ -92,11 +92,11 @@ void Mode_Task(void *argument)
 */
 void Gimbal_StopMode_Set(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Move_Motor_Switch(0,0);
 	Shoot_Motor_Switch(0,0);
-	//Âß¼­
-//	if(Gimbal_Mode_Last == STOP_MODE)//Ö»ÓĞÔÚ³ÌĞòÒ»¿ªÊ¼ÔËĞĞÊ±Gimbal_Mode_LastºÍGimbal_Mode_²Å»áÍ¬Ê±ÎªSTOP_MODE
+	//é€»è¾‘
+//	if(Gimbal_Mode_Last == STOP_MODE)//åªæœ‰åœ¨ç¨‹åºä¸€å¼€å§‹è¿è¡Œæ—¶Gimbal_Mode_Lastå’ŒGimbal_Mode_æ‰ä¼šåŒæ—¶ä¸ºSTOP_MODE
 //	{
 //		Gimbal_Mode_Change(INIT_MODE);
 //	}
@@ -104,7 +104,7 @@ void Gimbal_StopMode_Set(void)
 }
 
 /**
-  * @brief		³õÊ¼»¯Ä£Ê½ÉèÖÃ
+  * @brief		åˆå§‹åŒ–æ¨¡å¼è®¾ç½®
   * @param[out]	none
   * @param[in]	none
   * @retval		none
@@ -112,20 +112,20 @@ void Gimbal_StopMode_Set(void)
 */
 void Gimbal_InitMode_Set(void)
 {
-	//ÓÃÓÚ³¬Ê±ÍË³öµÄ¼ÆÊı
+	//ç”¨äºè¶…æ—¶é€€å‡ºçš„è®¡æ•°
 	static uint32_t Init_Cnt=0;
 	Init_Cnt++;
-	//Èç¹ûµç»úÃ»ÓĞ»ØÓ¦£¬¼´µç»úÃ»ÉÏµç»òÎŞ·¨Í¨ĞÅÔòÒ»Ö±²»½øĞĞ³õÊ¼»¯²¢³¬Ê±¼ÆÊıÇåÁã
+	//å¦‚æœç”µæœºæ²¡æœ‰å›åº”ï¼Œå³ç”µæœºæ²¡ä¸Šç”µæˆ–æ— æ³•é€šä¿¡åˆ™ä¸€ç›´ä¸è¿›è¡Œåˆå§‹åŒ–å¹¶è¶…æ—¶è®¡æ•°æ¸…é›¶
 	if(!Detection_Flag.Motor_Answer)
 	{
 		Init_Cnt=0;
 		return;
 	}
-	//¿ª¹Ø
+	//å¼€å…³
 	Move_Motor_Switch(1,1);
 	Shoot_Motor_Switch(0,0);
-	//Âß¼­
-	if((Init_Cnt > 2500) || Detection_Flag.Gimbal_Init)//Èô¼ÆÊıÖµ³¬¹ı5000»òµ½´ï³õÊ¼»¯Î»ÖÃÔòÖ±½ÓÇ¿ÖÆÇĞ»»µ½µ½·ÖÀëÄ£Ê½£¬·ÀÖ¹Ò»Ö±¿¨ËÀÔÚ³õÊ¼»¯
+	//é€»è¾‘
+	if((Init_Cnt > 2500) || Detection_Flag.Gimbal_Init)//è‹¥è®¡æ•°å€¼è¶…è¿‡5000æˆ–åˆ°è¾¾åˆå§‹åŒ–ä½ç½®åˆ™ç›´æ¥å¼ºåˆ¶åˆ‡æ¢åˆ°åˆ°åˆ†ç¦»æ¨¡å¼ï¼Œé˜²æ­¢ä¸€ç›´å¡æ­»åœ¨åˆå§‹åŒ–
 	{
 		//Gimbal_Mode_Change(STOP_MODE);
 		if(Gimbal_Mode_Last_Get()==FOLLOW_MODE)
@@ -135,106 +135,106 @@ void Gimbal_InitMode_Set(void)
 		return;
 	}
 	
-	//Ö¸ÏòÕıÇ°Ãæ
+	//æŒ‡å‘æ­£å‰é¢
 	Gimbal_Target_Angle.separation_pitch=GIMBAL_PITCH_MIDDLE_ANGLE;
 	Gimbal_Target_Angle.separation_yaw  =GIMBAL_YAW_MIDDLE_ANGLE;
-	//ÇĞ»»PID¿ØÖÆ½á¹¹Ìå
+	//åˆ‡æ¢PIDæ§åˆ¶ç»“æ„ä½“
 	pGimbal_Yaw_PID = &Gimbal_InitMode_Yaw_PID;
 	pGimbal_Pitch_PID = &Gimbal_InitMode_Pitch_PID;
-	//Ä¿±êyaw,pitchÎª·ÖÀëµÄ
+	//ç›®æ ‡yaw,pitchä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_Target_Angle = &Gimbal_Target_Angle.separation_yaw;
 	pGimbal_Pitch_Target_Angle = &Gimbal_Target_Angle.separation_pitch;
-	//»ñÈ¡yaw,pitchÎª·ÖÀëµÄ
+	//è·å–yaw,pitchä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_Get_Angle = &Gimbal_Get_Angle.separation_yaw;
 	pGimbal_Pitch_Get_Angle= &Gimbal_Get_Angle.separation_pitch;
-	//»ñÈ¡yaw,pitch½ÇËÙ¶ÈÎª·ÖÀëµÄ
+	//è·å–yaw,pitchè§’é€Ÿåº¦ä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_Get_Angle_Velocity = &Gimbal_Get_Angle.separation_yaw_velocity;
 	pGimbal_Pitch_Get_Angle_Velocity = &Gimbal_Get_Angle.separation_pitch_velocity;
 }
 
 /**
-  * @brief		·ÖÀëÄ£Ê½ÉèÖÃ
+  * @brief		åˆ†ç¦»æ¨¡å¼è®¾ç½®
   * @param[in]	none
   * @retval		none
   * @attention               
 */
 void Gimbal_SeparationMode_Set(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Move_Motor_Switch(1,1);
 	//
-	//Âß¼­
+	//é€»è¾‘
 	
-	//ÇĞ»»PID¿ØÖÆ½á¹¹ÌåÎª·ÖÀëµÄ
+	//åˆ‡æ¢PIDæ§åˆ¶ç»“æ„ä½“ä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_PID = &Gimbal_SeparationMode_Yaw_PID;
 	pGimbal_Pitch_PID = &Gimbal_SeparationMode_Pitch_PID;
-	//Ä¿±êyaw,pitchÎª·ÖÀëµÄ
+	//ç›®æ ‡yaw,pitchä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_Target_Angle = &Gimbal_Target_Angle.separation_yaw;
 	pGimbal_Pitch_Target_Angle = &Gimbal_Target_Angle.separation_pitch;
-	//»ñÈ¡yaw,pitchÎª·ÖÀëµÄ
+	//è·å–yaw,pitchä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_Get_Angle = &Gimbal_Get_Angle.separation_yaw;
 	pGimbal_Pitch_Get_Angle = &Gimbal_Get_Angle.separation_pitch;
-	//»ñÈ¡yaw,pitch½ÇËÙ¶ÈÎª·ÖÀëµÄ
+	//è·å–yaw,pitchè§’é€Ÿåº¦ä¸ºåˆ†ç¦»çš„
 	pGimbal_Yaw_Get_Angle_Velocity = &Gimbal_Get_Angle.separation_yaw_velocity;
 	pGimbal_Pitch_Get_Angle_Velocity = &Gimbal_Get_Angle.separation_pitch_velocity;
 }
 
 /**
-  * @brief		¸úËæÄ£Ê½ÉèÖÃ
+  * @brief		è·Ÿéšæ¨¡å¼è®¾ç½®
   * @param[in]	none
   * @retval		none
   * @attention               
 */
 void Gimbal_FollowMode_Set(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Move_Motor_Switch(1,1);
 	//
-	//Âß¼­
+	//é€»è¾‘
 	
-	//ÇĞ»»PID¿ØÖÆ½á¹¹Ìå
+	//åˆ‡æ¢PIDæ§åˆ¶ç»“æ„ä½“
 	pGimbal_Yaw_PID = &Gimbal_FollowMode_Yaw_PID;
 	pGimbal_Pitch_PID = &Gimbal_FollowMode_Pitch_PID;
-	//Ä¿±êyaw,pitchÎª¸úËæµÄ
+	//ç›®æ ‡yaw,pitchä¸ºè·Ÿéšçš„
 	pGimbal_Yaw_Target_Angle = &Gimbal_Target_Angle.follow_yaw;
 	pGimbal_Pitch_Target_Angle = &Gimbal_Target_Angle.follow_pitch;
-	//»ñÈ¡yaw,pitchÎª¸úËæµÄ
+	//è·å–yaw,pitchä¸ºè·Ÿéšçš„
 	pGimbal_Yaw_Get_Angle = &Gimbal_Get_Angle.follow_yaw;
 	pGimbal_Pitch_Get_Angle = &Gimbal_Get_Angle.follow_pitch;
-	//»ñÈ¡yaw,pitch½ÇËÙ¶ÈÎª¸úËæµÄ
+	//è·å–yaw,pitchè§’é€Ÿåº¦ä¸ºè·Ÿéšçš„
 	pGimbal_Yaw_Get_Angle_Velocity = &Gimbal_Get_Angle.follow_yaw_velocity;
 	pGimbal_Pitch_Get_Angle_Velocity = &Gimbal_Get_Angle.follow_pitch_velocity;
 }
 
 /**
-  * @brief		×ÔÃéÄ£Ê½ÉèÖÃ(×ÔÃé´ò×°¼×°å£¬ÄÜÁ¿»ú¹Ø¶¼ÓÃÕâ¸ö)
+  * @brief		è‡ªç„æ¨¡å¼è®¾ç½®(è‡ªç„æ‰“è£…ç”²æ¿ï¼Œèƒ½é‡æœºå…³éƒ½ç”¨è¿™ä¸ª)
   * @param[in]	none
   * @retval		none
   * @attention               
 */
 void Gimbal_AutoAimMode_Set(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Move_Motor_Switch(1,1);
 	//
-	//Âß¼­
+	//é€»è¾‘
 	
-	//ÇĞ»»PID¿ØÖÆ½á¹¹Ìå
+	//åˆ‡æ¢PIDæ§åˆ¶ç»“æ„ä½“
 	pGimbal_Yaw_PID = &Gimbal_AutoAimMode_Yaw_PID;
 	pGimbal_Pitch_PID = &Gimbal_AutoAimMode_Pitch_PID;
-	//Ä¿±êyaw,pitchÎª¸úËæµÄ
+	//ç›®æ ‡yaw,pitchä¸ºè·Ÿéšçš„
 	pGimbal_Yaw_Target_Angle   = &Gimbal_Target_Angle.follow_yaw;
 	pGimbal_Pitch_Target_Angle = &Gimbal_Target_Angle.follow_pitch;
-	//»ñÈ¡yaw,pitchÎª¸úËæµÄ
+	//è·å–yaw,pitchä¸ºè·Ÿéšçš„
 	pGimbal_Yaw_Get_Angle = &Gimbal_Get_Angle.follow_yaw;
 	pGimbal_Pitch_Get_Angle = &Gimbal_Get_Angle.follow_pitch;
-	//»ñÈ¡yaw,pitch½ÇËÙ¶ÈÎª¸úËæµÄ
+	//è·å–yaw,pitchè§’é€Ÿåº¦ä¸ºè·Ÿéšçš„
 	pGimbal_Yaw_Get_Angle_Velocity = &Gimbal_Get_Angle.follow_yaw_velocity;
 	pGimbal_Pitch_Get_Angle_Velocity = &Gimbal_Get_Angle.follow_pitch_velocity;
 }
-/********************************************ÔÆÌ¨Ä£Ê½ĞŞ¸ÄÓë»ñÈ¡*****************************************************/
+/********************************************äº‘å°æ¨¡å¼ä¿®æ”¹ä¸è·å–*****************************************************/
 /**
-  * @brief		 »ñÈ¡µ±Ç°ÔÆÌ¨Ä£Ê½
+  * @brief		 è·å–å½“å‰äº‘å°æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -246,7 +246,7 @@ uint8_t Gimbal_Mode_Get(void)
 }
 
 /**
-  * @brief		 »ñÈ¡ÉÏ´ÎµÄÔÆÌ¨Ä£Ê½
+  * @brief		 è·å–ä¸Šæ¬¡çš„äº‘å°æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -257,7 +257,7 @@ uint8_t Gimbal_Mode_Last_Get(void)
 	return Gimbal_Mode_Last;
 }
 /**
-  * @brief		 »ñÈ¡ÉÏÉÏ´ÎµÄÔÆÌ¨Ä£Ê½
+  * @brief		 è·å–ä¸Šä¸Šæ¬¡çš„äº‘å°æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -270,7 +270,7 @@ uint8_t Gimbal_Mode_LLast_Get(void)
 
 
 /**
-  * @brief		 Çå³ıÔÆÌ¨¸÷Ä£Ê½±êÖ¾Î»
+  * @brief		 æ¸…é™¤äº‘å°å„æ¨¡å¼æ ‡å¿—ä½
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -281,35 +281,35 @@ void Gimbal_Mode_FLAG_Clear(void)
 	
 }
 /**
-  * @brief		 ¸Ä±äÔÆÌ¨Ä£Ê½
+  * @brief		 æ”¹å˜äº‘å°æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
-  * @attention   Ñ¡ÔñÔÆÌ¨Ä£Ê½Ê±²»ÄÜÖ±½ÓÁî Gimbal_Mode = ***;
-                 ¶øÊÇÒªÍ¨¹ı±¾º¯ÊıÀ´Ñ¡Ôñ£¬ÒòÎª²»Í¬Ä£Ê½Ö®¼ä´æÔÚ×Å²»Í¬µÄÁªÏµ¹ØÏµ£¬²¢ÇÒĞèÒª¼ÇÂ¼ÇĞ»»³Éµ±Ç°Ä£Ê½Ç°µÄÉÏÒ»¸öÄ£Ê½
+  * @attention   é€‰æ‹©äº‘å°æ¨¡å¼æ—¶ä¸èƒ½ç›´æ¥ä»¤ Gimbal_Mode = ***;
+                 è€Œæ˜¯è¦é€šè¿‡æœ¬å‡½æ•°æ¥é€‰æ‹©ï¼Œå› ä¸ºä¸åŒæ¨¡å¼ä¹‹é—´å­˜åœ¨ç€ä¸åŒçš„è”ç³»å…³ç³»ï¼Œå¹¶ä¸”éœ€è¦è®°å½•åˆ‡æ¢æˆå½“å‰æ¨¡å¼å‰çš„ä¸Šä¸€ä¸ªæ¨¡å¼
 */
 void Gimbal_Mode_Change(uint8_t Mode)
 {
-//	if(Gimbal_Mode==INIT_MODE && Gimbal_Mode==STOP_MODE)//³õÊ¼»¯Ä£Ê½Ê±²»ÔÊĞíĞŞ¸ÄÄ£Ê½
+//	if(Gimbal_Mode==INIT_MODE && Gimbal_Mode==STOP_MODE)//åˆå§‹åŒ–æ¨¡å¼æ—¶ä¸å…è®¸ä¿®æ”¹æ¨¡å¼
 //		return;
-	if(Gimbal_Mode != Mode)//Èôµ±Ç°ÔÆÌ¨Ä£Ê½±ä»¯ÁËÔò¼ÇÂ¼±ä»¯Ç°Ò»¿ÌµÄÄ£Ê½
+	if(Gimbal_Mode != Mode)//è‹¥å½“å‰äº‘å°æ¨¡å¼å˜åŒ–äº†åˆ™è®°å½•å˜åŒ–å‰ä¸€åˆ»çš„æ¨¡å¼
 	{
-		Gimbal_Mode_Last = Gimbal_Mode;  //¸øÔÆÌ¨ÉÏÒ»´ÎÄ£Ê½¸³Öµ
+		Gimbal_Mode_Last = Gimbal_Mode;  //ç»™äº‘å°ä¸Šä¸€æ¬¡æ¨¡å¼èµ‹å€¼
 		Gimbal_Mode_LLast = Gimbal_Mode_Last;
 		
-		Gimbal_Mode_FLAG_Clear();        //Çå³ıÔÆÌ¨±êÖ¾Î»
+		Gimbal_Mode_FLAG_Clear();        //æ¸…é™¤äº‘å°æ ‡å¿—ä½
 	}
 	Gimbal_Mode = Mode;
 }
 
-/********************************************¿ª¹Ø*****************************************************/
+/********************************************å¼€å…³*****************************************************/
 
 /**
-  * @brief		  Éä»÷µç»ú¿ª¹Ø
+  * @brief		  å°„å‡»ç”µæœºå¼€å…³
   * @param[out]	  none
-  * @param[in]	  Frition_Motor_Switch Ä¦²ÁÂÖµç»ú¿ª¹Ø Dial_Motor_Switch ²¦ÅÌµç»ú¿ª¹Ø
+  * @param[in]	  Frition_Motor_Switch æ‘©æ“¦è½®ç”µæœºå¼€å…³ Dial_Motor_Switch æ‹¨ç›˜ç”µæœºå¼€å…³
   * @retval		  none	
-  * @attention    ¿ª¹Ø±äÁ¿ OFF/0Îª¹Ø ON/1Îª¿ª,¹Ø±ÕÔò·¢Á¦¾Ø/µçÁ÷Îª0
+  * @attention    å¼€å…³å˜é‡ OFF/0ä¸ºå…³ ON/1ä¸ºå¼€,å…³é—­åˆ™å‘åŠ›çŸ©/ç”µæµä¸º0
 */
 void Shoot_Motor_Switch(uint8_t Friction_Motor_Switch,uint8_t Dial_Motor_Switch)
 {
@@ -317,11 +317,11 @@ void Shoot_Motor_Switch(uint8_t Friction_Motor_Switch,uint8_t Dial_Motor_Switch)
 	Switch_Var.Dial_Motor = Dial_Motor_Switch;
 }
 /**
-  * @brief		  ÔË¶¯µç»ú¿ª¹Ø
+  * @brief		  è¿åŠ¨ç”µæœºå¼€å…³
   * @param[out]	  none
-  * @param[in]	  Yaw_Motor_Switch yawÖáµç»ú¿ª¹Ø   Pitch_Motor_Switch pitchÖáµç»ú¿ª¹Ø
+  * @param[in]	  Yaw_Motor_Switch yawè½´ç”µæœºå¼€å…³   Pitch_Motor_Switch pitchè½´ç”µæœºå¼€å…³
   * @retval		  none	
-  * @attention    ¿ª¹Ø±äÁ¿ OFF/0Îª¹Ø ON/1Îª¿ª,¹Ø±ÕÔò·¢Á¦¾Ø/µçÁ÷Îª0
+  * @attention    å¼€å…³å˜é‡ OFF/0ä¸ºå…³ ON/1ä¸ºå¼€,å…³é—­åˆ™å‘åŠ›çŸ©/ç”µæµä¸º0
 */
 void Move_Motor_Switch(uint8_t Yaw_Motor_Switch,uint8_t Pitch_Motor_Switch)
 {

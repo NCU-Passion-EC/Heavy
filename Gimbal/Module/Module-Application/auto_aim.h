@@ -1,68 +1,68 @@
 /*******************************************************************************
-  ÎÄ ¼ş Ãû   : auto_aim.h
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : ºú¿¡½Ü
-  Éú³ÉÈÕÆÚ   : 2025.10.20
-  ×î½üĞŞ¸Ä   : 
-  ¹¦ÄÜÃèÊö   : ½â°üÓë·¢°ü
+  æ–‡ ä»¶ å   : auto_aim.h
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : èƒ¡ä¿Šæ°
+  ç”Ÿæˆæ—¥æœŸ   : 2025.10.20
+  æœ€è¿‘ä¿®æ”¹   : 
+  åŠŸèƒ½æè¿°   : è§£åŒ…ä¸å‘åŒ…
 *******************************************************************************/
 #ifndef __AUTO_AIM_H
 #define __AUTO_AIM_H
-/* °üº¬Í·ÎÄ¼ş ---------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ---------------------------------------------------------------*/
 #include "main.h"
 #include "usbd_cdc_if.h"
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄºê¶¨Òå -------------------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„å®å®šä¹‰ -------------------------------------------------*/
 #define MINIPC_HUART  huart6    
 
 
-#define VISION_RX_BUFFER_SIZE  24 	//½ÓÊÕÊÓ¾õÊı¾İÊ±Ìá¹©µÄÊı×é´óĞ¡
-#define MINIPC_RX_LEN 14			//ÊÓ¾õ´«ÊäÊı¾İµÄÊµ¼Ê³¤¶È
+#define VISION_RX_BUFFER_SIZE  24 	//æ¥æ”¶è§†è§‰æ•°æ®æ—¶æä¾›çš„æ•°ç»„å¤§å°
+#define MINIPC_RX_LEN 14			//è§†è§‰ä¼ è¾“æ•°æ®çš„å®é™…é•¿åº¦
 
 #define VISION_OK  		2
 #define VISION_BLOCK 	1
 #define VISION_ERROR 	0
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ½á¹¹Ìå/Ã¶¾Ù¶¨Òå ----------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„ç»“æ„ä½“/æšä¸¾å®šä¹‰ ----------------------------------------*/
 typedef struct
 {
-	uint8_t 		frame_header; 		    //Ö¡Í·0xFF
-	uint8_t 		state_flag;     		//µ±Ç°×´Ì¬£º¡¾0 Î´Ãé×¼Ä¿±ê ¡¿¡¾ 1Ê¶±ğµ½Ä¿±ê¡¿
-	uint8_t 		frame_tail; 	  	    //Ö¡Î²0xFE
-	uint8_t			vision_block_flag;		//ÊÓ¾õ¿¨ËÀ±êÖ¾
-	uint8_t			Identification_status;	//ÊÓ¾õÊ¶±ğ×´Ì¬
+	uint8_t 		frame_header; 		    //å¸§å¤´0xFF
+	uint8_t 		state_flag;     		//å½“å‰çŠ¶æ€ï¼šã€0 æœªç„å‡†ç›®æ ‡ ã€‘ã€ 1è¯†åˆ«åˆ°ç›®æ ‡ã€‘
+	uint8_t 		frame_tail; 	  	    //å¸§å°¾0xFE
+	uint8_t			vision_block_flag;		//è§†è§‰å¡æ­»æ ‡å¿—
+	uint8_t			Identification_status;	//è§†è§‰è¯†åˆ«çŠ¶æ€
 	
-	uint8_t			fire_status;            //¿ª»ğĞí¿É
-	uint8_t 		rotate_flag;            //Ğ¡ÍÓÂİ
-	uint8_t  		aimcenter_flag;         //´òÖĞĞÄ±êÖ¾Î»£¨Ò»°ã²»ÓÃ¹Ü£©
-	uint8_t        direction;               //·½Ïò£¨Ò»°ã²»ÓÃ¹Ü£©
+	uint8_t			fire_status;            //å¼€ç«è®¸å¯
+	uint8_t 		rotate_flag;            //å°é™€èº
+	uint8_t  		aimcenter_flag;         //æ‰“ä¸­å¿ƒæ ‡å¿—ä½ï¼ˆä¸€èˆ¬ä¸ç”¨ç®¡ï¼‰
+	uint8_t        direction;               //æ–¹å‘ï¼ˆä¸€èˆ¬ä¸ç”¨ç®¡ï¼‰
 	uint8_t num;
 	
 	
 	
 	float 			yaw_vision_angle;       //yaw
 	float			pitch_vision_angle;     //pitch
-	float			roll_vision_angle;      //roll£¨Ò»°ãÔÆÌ¨ÓÃµÄÊÇ¶şÖáµÄ£¬Ã»ÓĞroll£¬¹ÊÕâ¸ö±äÁ¿»ù±¾¶¼ÊÇ0£¬Ò»°ã²»ÓÃ¹Ü£©
+	float			roll_vision_angle;      //rollï¼ˆä¸€èˆ¬äº‘å°ç”¨çš„æ˜¯äºŒè½´çš„ï¼Œæ²¡æœ‰rollï¼Œæ•…è¿™ä¸ªå˜é‡åŸºæœ¬éƒ½æ˜¯0ï¼Œä¸€èˆ¬ä¸ç”¨ç®¡ï¼‰
 	
 }Minipc_Rx_Struct;
 
 typedef struct {
-	uint8_t 		frame_header; 		  //Ö¡Í·0xFF
+	uint8_t 		frame_header; 		  //å¸§å¤´0xFF
 	uint8_t 		mode;								//mode
-	uint8_t		    shoot_speed;				//shoot_speed,µ¯ËÙ
+	uint8_t		    shoot_speed;				//shoot_speed,å¼¹é€Ÿ
 	uint8_t 		cmd1;     					//cmd1
 	uint8_t 		cmd2;     					//cmd2 
 	uint8_t 		cmd3;     					//cmd1
 	uint8_t  		cmd4;     					//cmd2 	
 	uint8_t 		aim_status;
-	uint8_t 		frame_tail; 	  	  //Ö¡Î²0xFE
+	uint8_t 		frame_tail; 	  	  //å¸§å°¾0xFE
 }__attribute__((packed))Minipc_Tx_Struct;
 
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ×Ô¶¨ÒåÊı¾İÀàĞÍ±äÁ¿ÉùÃ÷ ---------------------------------*/
-extern Minipc_Rx_Struct minipc_rx, last_minipc_rx; //½ÓÊÕÀ´×ÔminipcµÄÊı¾İ
-extern Minipc_Tx_Struct minipc_tx; //·¢ËÍ¸øminipcµÄÊı¾İ
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„è‡ªå®šä¹‰æ•°æ®ç±»å‹å˜é‡å£°æ˜ ---------------------------------*/
+extern Minipc_Rx_Struct minipc_rx, last_minipc_rx; //æ¥æ”¶æ¥è‡ªminipcçš„æ•°æ®
+extern Minipc_Tx_Struct minipc_tx; //å‘é€ç»™minipcçš„æ•°æ®
 extern uint8_t minipc_tx_mode;
 
 extern uint8_t Minipc_Rx_Buffer[MINIPC_RX_LEN];
-/* ±¾Ä£¿éÏòÍâ²¿Ìá¹©µÄ½Ó¿Úº¯ÊıÔ­ĞÍÉùÃ÷ ---------------------------------------*/
+/* æœ¬æ¨¡å—å‘å¤–éƒ¨æä¾›çš„æ¥å£å‡½æ•°åŸå‹å£°æ˜ ---------------------------------------*/
 
 
 void Gimbal_MiniPC_Data_Send(void);

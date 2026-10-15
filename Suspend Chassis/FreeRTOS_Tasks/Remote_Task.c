@@ -3,7 +3,6 @@
 #include "task.h"
 #include "bsp_can.h"
 #include "bsp_usart.h"
-#include "remote_data.h"
 #include "Wheel_Control.h"
 #include "Joint_Control.h"
 #include "Mode_Task.h"

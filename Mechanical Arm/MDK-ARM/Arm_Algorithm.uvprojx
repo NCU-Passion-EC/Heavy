@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_PWR_LDO_SUPPLY,USE_HAL_DRIVER,STM32H723xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/RTOS2/Include;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../App_Task;../Board_BSP;../Module/Application;../Module/Communication;..\..\external\rm-common\algo;..\..\external\rm-common\devices;..\..\external\rm-common\interfaces</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/RTOS2/Include;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../App_Task;../Board_BSP;../Module/Application;../Module/Communication;..\..\external\rm-common\algo;..\..\external\rm-common\devices;..\..\external\rm-common\interfaces;..\..\external\rm-common\utils</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -751,9 +751,19 @@
               <FilePath>..\Module\Communication\referee.c</FilePath>
             </File>
             <File>
-              <FileName>Remote_Data.c</FileName>
+              <FileName>remote_data.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Communication\Remote_Data.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\remote_data.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Utils</GroupName>
+          <Files>
+            <File>
+              <FileName>crc_check.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\external\rm-common\utils\crc_check.c</FilePath>
             </File>
           </Files>
         </Group>

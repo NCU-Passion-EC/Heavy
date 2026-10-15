@@ -1,67 +1,69 @@
 /*******************************************************************************
-                      °æÈ¨ËùÓĞ (C), 2020-,NCUROBOT
+                      ç‰ˆæƒæ‰€æœ‰ (C), 2020-,NCUROBOT
  *******************************************************************************
-  ÎÄ ¼ş Ãû   : bsp_can.c
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : ºú¿¡½Ü
-  Éú³ÉÈÕÆÚ   : 2025.1.21
-  ×î½üĞŞ¸Ä   :
-  ¹¦ÄÜÃèÊö   : 
-  º¯ÊıÁĞ±í   : 
+  æ–‡ ä»¶ å   : bsp_can.c
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : èƒ¡ä¿Šæ°
+  ç”Ÿæˆæ—¥æœŸ   : 2025.1.21
+  æœ€è¿‘ä¿®æ”¹   :
+  åŠŸèƒ½æè¿°   : 
+  å‡½æ•°åˆ—è¡¨   : 
 *******************************************************************************/
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "bsp_can.h"
-#include "DM4310.h" 
-#include "M3508.h"
+#include "can_port.h"
+#include "motor_def.h"
 #include "chassis_comm.h"
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
+DM4310_Pack_t Yaw_Motor,Pitch_Motor,Dial_Motor;
+M3508_motor_measure_t Friction_Motor_L,Friction_Motor_R,Friction_Motor_M;
 
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
 CAN_RxHeaderTypeDef  CAN1_Rx_Header;
 CAN_RxHeaderTypeDef  CAN2_Rx_Header;
 uint8_t CAN1_RX_Data[8];
 uint8_t CAN2_RX_Data[8];
 
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
 
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 /**
-  * @brief		 CAN³õÊ¼»¯º¯Êı
+  * @brief		 CANåˆå§‹åŒ–å‡½æ•°
   * @param[out]	 none	
   * @param[in]   none
   * @retval		 none
-  * @attention  ½«¹ıÂËÆ÷ÉèÖÃÎª¡°ÑÚÂëÄ£Ê½¡±£¬²¢°ÑÑÚÂëÖµÉèÎª0£¬ÕâÒâÎ¶×Å¹ıÂËÆ÷²»¼ì²é±¨ÎÄµÄÈÎºÎ±êÊ¶·ûÎ»£¬´Ó¶øÈÃËùÓĞ±¨ÎÄÍ¨¹ı¡£
-  Í¬Ê±CAN1ºÍCAN2½ÓÊÕµ½µÄ±¨ÎÄ¶¼´æ·ÅÔÚFIFO0ÖĞ
+  * @attention  å°†è¿‡æ»¤å™¨è®¾ç½®ä¸ºâ€œæ©ç æ¨¡å¼â€ï¼Œå¹¶æŠŠæ©ç å€¼è®¾ä¸º0ï¼Œè¿™æ„å‘³ç€è¿‡æ»¤å™¨ä¸æ£€æŸ¥æŠ¥æ–‡çš„ä»»ä½•æ ‡è¯†ç¬¦ä½ï¼Œä»è€Œè®©æ‰€æœ‰æŠ¥æ–‡é€šè¿‡ã€‚
+  åŒæ—¶CAN1å’ŒCAN2æ¥æ”¶åˆ°çš„æŠ¥æ–‡éƒ½å­˜æ”¾åœ¨FIFO0ä¸­
 */
 void BSP_CAN_Init(void)    
 {
 	CAN_FilterTypeDef canFilter;
-	/*CAN¹ıÂËÆ÷ÅäÖÃ*/	
-	canFilter.FilterIdHigh=0;											//ID¸ß16Î»
-	canFilter.FilterIdLow=0;  											//ID¸ß16Î»
-	canFilter.FilterMaskIdHigh=0; 										//ÑÚÂë¸ß16Î»Îª0£¬²»¼ì²é
-	canFilter.FilterMaskIdLow=0;										//ÑÚÂëµÍ16Î»Îª0£¬²»¼ì²é
-	canFilter.FilterMode=CAN_FILTERMODE_IDMASK;  						//ÑÚÂëÄ£Ê½
-	canFilter.FilterActivation=CAN_FILTER_ENABLE;						//Ê¹ÄÜ¹ıÂËÆ÷
-	canFilter.FilterScale=CAN_FILTERSCALE_32BIT; 						//32Î»Ä£Ê½
-	canFilter.FilterFIFOAssignment=CAN_FILTER_FIFO0; 					//Ö¸¶¨±¨ÎÄ´æ·Åµ½FIFO0
+	/*CANè¿‡æ»¤å™¨é…ç½®*/	
+	canFilter.FilterIdHigh=0;											//IDé«˜16ä½
+	canFilter.FilterIdLow=0;  											//IDé«˜16ä½
+	canFilter.FilterMaskIdHigh=0; 										//æ©ç é«˜16ä½ä¸º0ï¼Œä¸æ£€æŸ¥
+	canFilter.FilterMaskIdLow=0;										//æ©ç ä½16ä½ä¸º0ï¼Œä¸æ£€æŸ¥
+	canFilter.FilterMode=CAN_FILTERMODE_IDMASK;  						//æ©ç æ¨¡å¼
+	canFilter.FilterActivation=CAN_FILTER_ENABLE;						//ä½¿èƒ½è¿‡æ»¤å™¨
+	canFilter.FilterScale=CAN_FILTERSCALE_32BIT; 						//32ä½æ¨¡å¼
+	canFilter.FilterFIFOAssignment=CAN_FILTER_FIFO0; 					//æŒ‡å®šæŠ¥æ–‡å­˜æ”¾åˆ°FIFO0
     /*CAN1*/	
-	canFilter.FilterBank = 0;                                           //ÎªCAN1·ÖÅäÒ»¸ö¶ÀÁ¢µÄ¹ıÂËÆ÷×é
-	HAL_CAN_ConfigFilter(&hcan1,&canFilter);					        //ÅäÖÃ¹ıÂËÆ÷
-	HAL_CAN_Start(&hcan1);					                            //Æô¶¯CAN1
-	HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);  //CAN1 FIFO0 ½ÓÊÕÖĞ¶Ï
+	canFilter.FilterBank = 0;                                           //ä¸ºCAN1åˆ†é…ä¸€ä¸ªç‹¬ç«‹çš„è¿‡æ»¤å™¨ç»„
+	HAL_CAN_ConfigFilter(&hcan1,&canFilter);					        //é…ç½®è¿‡æ»¤å™¨
+	HAL_CAN_Start(&hcan1);					                            //å¯åŠ¨CAN1
+	HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);  //CAN1 FIFO0 æ¥æ”¶ä¸­æ–­
 	/*CAN2*/	
-	canFilter.FilterBank = 14;											//ÎªCAN2·ÖÅäÒ»¸ö¶ÀÁ¢µÄ¹ıÂËÆ÷×é
-	HAL_CAN_ConfigFilter(&hcan2,&canFilter);					        //ÅäÖÃ¹ıÂËÆ÷
-	HAL_CAN_Start(&hcan2);					                            //Æô¶¯CAN1
-	HAL_CAN_ActivateNotification(&hcan2, CAN_IT_RX_FIFO0_MSG_PENDING);  //CAN2 FIFO0 ½ÓÊÕÖĞ¶Ï
+	canFilter.FilterBank = 14;											//ä¸ºCAN2åˆ†é…ä¸€ä¸ªç‹¬ç«‹çš„è¿‡æ»¤å™¨ç»„
+	HAL_CAN_ConfigFilter(&hcan2,&canFilter);					        //é…ç½®è¿‡æ»¤å™¨
+	HAL_CAN_Start(&hcan2);					                            //å¯åŠ¨CAN1
+	HAL_CAN_ActivateNotification(&hcan2, CAN_IT_RX_FIFO0_MSG_PENDING);  //CAN2 FIFO0 æ¥æ”¶ä¸­æ–­
 }
 
 /**
-  * @brief			CAN»Øµ÷º¯Êı
-  * @param[out]		CAN¾ä±úÖ¸Õë£ºhcan
+  * @brief			CANå›è°ƒå‡½æ•°
+  * @param[out]		CANå¥æŸ„æŒ‡é’ˆï¼šhcan
   * @param[in]		none
   * @retval			none
 */
@@ -74,17 +76,17 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 			
 		switch(CAN1_Rx_Header.StdId)
 		{
-			case PITCH_MOTOR_MST_ID://Pitchµç»ú
-				 DM4310P_Conversion(&Pitch_Motor ,CAN1_RX_Data);
+			case PITCH_MOTOR_MST_ID://Pitchç”µæœº
+				 DM4310_Conversion(&Pitch_Motor ,CAN1_RX_Data);
 			break;
-			case Friction_Motor_L_CAN_ID://×óÄ¦²ÁÂÖ
-				 Get_Moto_Measure_M3508(&Friction_Motor_L ,CAN1_RX_Data);
+			case Friction_Motor_L_MASTERID://å·¦æ‘©æ“¦è½®
+				 M3508_Conversion(&Friction_Motor_L ,CAN1_RX_Data);
 			break;
-			case Friction_Motor_R_CAN_ID://ÓÒÄ¦²ÁÂÖ
-				 Get_Moto_Measure_M3508(&Friction_Motor_R ,CAN1_RX_Data);
+			case Friction_Motor_R_MASTERID://å³æ‘©æ“¦è½®
+				 M3508_Conversion(&Friction_Motor_R ,CAN1_RX_Data);
 			break;
-			case Friction_Motor_M_CAN_ID://ÓÒÄ¦²ÁÂÖ
-				 Get_Moto_Measure_M3508(&Friction_Motor_M ,CAN1_RX_Data);
+			case Friction_Motor_M_MASTERID://å³æ‘©æ“¦è½®
+				 M3508_Conversion(&Friction_Motor_M ,CAN1_RX_Data);
 			break;
 			default: 
 			break;
@@ -96,14 +98,14 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &CAN2_Rx_Header, CAN2_RX_Data);
 		switch(CAN2_Rx_Header.StdId)
 		{
-			case YAW_MOTOR_MST_ID://Yawµç»ú
-				 DM4310P_Conversion(&Yaw_Motor ,CAN2_RX_Data);
+			case YAW_MOTOR_MST_ID://Yawç”µæœº
+				 DM4310_Conversion(&Yaw_Motor ,CAN2_RX_Data);
 			break;
-			case REFEREE_DATA_CAN_ID://µ×ÅÌ·¢ËÍµÄ²ÃÅĞÏµÍ³Êı¾İ
+			case REFEREE_DATA_CAN_ID://åº•ç›˜å‘é€çš„è£åˆ¤ç³»ç»Ÿæ•°æ®
 				 Referee_Data_Conversion(CAN2_RX_Data);
 			break;
-			case DIAL_MOTOR_MST_ID://²¦ÅÌµç»úÊı¾İ
-				 DM4310P_Conversion(&Dial_Motor ,CAN2_RX_Data);
+			case DIAL_MOTOR_MST_ID://æ‹¨ç›˜ç”µæœºæ•°æ®
+				 DM4310_Conversion(&Dial_Motor ,CAN2_RX_Data);
 			break;
 			default: 
 			break;
@@ -111,5 +113,26 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 	}
 }
 
+/**
+  * @brief		 ç»Ÿä¸€æ€»çº¿å‘é€æ¥å£çš„CANå®ç°
+  * @param[out]	 none
+  * @param[in]    handle: CANå¥æŸ„ (CAN_HandleTypeDef*)
+  * @param[in]    std_id: æ ‡å‡†å¸§æ ‡è¯†ç¬¦
+  * @param[in]    data: 8 å­—èŠ‚æ•°æ®
+  * @retval		 0 æˆåŠŸ, é 0 å¤±è´¥
+  * @attention  å…¬å…±ä»“ç”µæœºåè®®é€šè¿‡æœ¬æ¥å£å‘é€, ä¸å…·ä½“å¤–è®¾è§£è€¦
+*/
+int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
+{
+	CAN_TxHeaderTypeDef tx_header;
+	uint32_t tx_mailbox;
 
+	tx_header.StdId = std_id;
+	tx_header.IDE = CAN_ID_STD;
+	tx_header.RTR = CAN_RTR_DATA;
+	tx_header.DLC = 8;
+
+	return (HAL_CAN_AddTxMessage((CAN_HandleTypeDef *)handle, &tx_header,
+	                             (uint8_t *)data, &tx_mailbox) == HAL_OK) ? 0 : -1;
+}
 

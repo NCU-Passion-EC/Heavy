@@ -1,7 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "bsp_usart.h"
 #include "usart.h"
-#include "remote_data.h"
 #include "referee.h"
 
 /* 内部宏定义 ----------------------------------------------------------------*/
@@ -9,6 +8,11 @@
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
 
 /* 内部变量 ------------------------------------------------------------------*/
+/* 装配层实例：遥控器解码输出、串口接收缓冲区与图传工作区 */
+Remote_Pack_t  Remote_Pack;
+uint8_t        DR16_Buffer[DR16_RX_LEN];
+VT13_Rx_Struct VT13_rxdata;
+uint8_t        VT13_Buffer[VT13_RX_LEN];
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 
@@ -45,7 +49,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
         }
 //        else if (huart == &VT13_HUART)
 //        {
-//            VT13_Conversion(VT13_Buffer, &VT13_rxdata, VT13_RX_LEN);
+//            VT13_Conversion(VT13_Buffer, &VT13_rxdata, VT13_RX_LEN, &Remote_Pack);
 //            HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART, VT13_Buffer, VT13_RX_LEN);
 //        }
 //        else if (huart == &RD_huart)

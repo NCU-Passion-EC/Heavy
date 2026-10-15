@@ -1,67 +1,66 @@
 /*******************************************************************************
-                      °æÈ¨ËùÓĞ (C), 2025-NCUROBOT
+                      ç‰ˆæƒæ‰€æœ‰ (C), 2025-NCUROBOT
  *******************************************************************************
-  ÎÄ ¼ş Ãû   : shoot_task.c
-  °æ ±¾ ºÅ   : V1.0
-  ×÷    Õß   : ºú¿¡½Ü
-  Éú³ÉÈÕÆÚ   : 2025.9.20
-  ×î½üĞŞ¸Ä   : 
-  ¹¦ÄÜÃèÊö   : Ä¦²ÁÂÖ¡¢²¦ÅÌ£¬ÈÈÁ¿ÏŞÖÆ£¬¶Â×ª£¬µ¥·¢£¬µ¯ËÙ
+  æ–‡ ä»¶ å   : shoot_task.c
+  ç‰ˆ æœ¬ å·   : V1.0
+  ä½œ    è€…   : èƒ¡ä¿Šæ°
+  ç”Ÿæˆæ—¥æœŸ   : 2025.9.20
+  æœ€è¿‘ä¿®æ”¹   : 
+  åŠŸèƒ½æè¿°   : æ‘©æ“¦è½®ã€æ‹¨ç›˜ï¼Œçƒ­é‡é™åˆ¶ï¼Œå µè½¬ï¼Œå•å‘ï¼Œå¼¹é€Ÿ
 *******************************************************************************/
-/* °üº¬Í·ÎÄ¼ş ----------------------------------------------------------------*/
+/* åŒ…å«å¤´æ–‡ä»¶ ----------------------------------------------------------------*/
 #include "shoot_task.h"
 #include "mode_task.h"
 #include "chassis_comm.h"
 #include "auto_aim.h"
 #include "pid.h"
-#include "M3508.h"
 #include "mode_task.h"
 #include "detection_task.h"
-#include "DM4310.h"
-/* ÄÚ²¿ºê¶¨Òå ----------------------------------------------------------------*/
+#include "math.h"
+/* å†…éƒ¨å®å®šä¹‰ ----------------------------------------------------------------*/
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
-/* ÄÚ²¿×Ô¶¨ÒåÊı¾İÀàĞÍµÄ±äÁ¿ --------------------------------------------------*/
-pid_t Friction_Motor_L_Speed_PID,Friction_Motor_R_Speed_PID,Friction_Motor_M_Speed_PID;//Ä¦²ÁÂÖPID
-pid_t Dial_Motor_Pos_PID;//²¦ÅÌPID
-Shoot_Heat_Data_t Shoot_Heat_Data;//Éä»÷ÈÈÁ¿Ïà¹ØÊı¾İ
-/* ÄÚ²¿±äÁ¿ ------------------------------------------------------------------*/
-float Shoot_Freq;  //ÉäÆµ,µ¥Î»Hz
-float Bullet_Speed;//µ¯ËÙ,µ¥Î»m/s
+/* å†…éƒ¨è‡ªå®šä¹‰æ•°æ®ç±»å‹çš„å˜é‡ --------------------------------------------------*/
+pid_t Friction_Motor_L_Speed_PID,Friction_Motor_R_Speed_PID,Friction_Motor_M_Speed_PID;//æ‘©æ“¦è½®PID
+pid_t Dial_Motor_Pos_PID;//æ‹¨ç›˜PID
+Shoot_Heat_Data_t Shoot_Heat_Data;//å°„å‡»çƒ­é‡ç›¸å…³æ•°æ®
+/* å†…éƒ¨å˜é‡ ------------------------------------------------------------------*/
+float Shoot_Freq;  //å°„é¢‘,å•ä½Hz
+float Bullet_Speed;//å¼¹é€Ÿ,å•ä½m/s
 
-float Bullet_Speed_Error;//µ¯ËÙÎó²î£¬µ¥Î»m/s
-//µ±Ç°ÓëÉÏ´Î·¢ÉäÄ£Ê½
-static uint8_t Shoot_Mode,Shoot_Mode_Last;//ĞŞ¸ÄºÍ»ñÈ¡Ä£Ê½Ê±ÒªÊ¹ÓÃº¯Êı¶ø²»ÊÇÖ±½ÓĞŞ¸Ä»òÕß¶Á±äÁ¿
-//Ä¦²ÁÂÖµÄÄ¿±ê×ªËÙ
-float Friction_Target_Speed;//Ä¦²ÁÂÖÄ¿±ê×ªËÙ£¬µ¥Î»rpm
-float Friction_Target_Speed_ClosedLoop;//Ä¦²ÁÂÖ±Õ»·Ä¿±ê×ªËÙ£¬µ¥Î»rpm
-float Friction_Target_Speed_User;//¼üÊó¿ØÖÆµÄÄ¦²ÁÂÖÄ¿±ê×ªËÙ£¬µ¥Î»rpm
-//²¦ÅÌÄ¿±ê×ªËÙ¡¢Î»ÖÃ
-float Dial_Target_Speed;//²¦ÅÌËÙ¶È£¬ÓÃÓÚÁ¬·¢¿ØÖÆ,µ¥Î»rad/s
-double Dial_Target_Pos;//²¦ÅÌÎ»ÖÃ£¬ÓÃÓÚµ¥·¢¿ØÖÆ,µ¥Î»rad
-//µç»úÊä³öµçÁ÷
-float Dial_Motor_Current;//²¦ÅÌµç»úÊä³öµçÁ÷
+float Bullet_Speed_Error;//å¼¹é€Ÿè¯¯å·®ï¼Œå•ä½m/s
+//å½“å‰ä¸ä¸Šæ¬¡å‘å°„æ¨¡å¼
+static uint8_t Shoot_Mode,Shoot_Mode_Last;//ä¿®æ”¹å’Œè·å–æ¨¡å¼æ—¶è¦ä½¿ç”¨å‡½æ•°è€Œä¸æ˜¯ç›´æ¥ä¿®æ”¹æˆ–è€…è¯»å˜é‡
+//æ‘©æ“¦è½®çš„ç›®æ ‡è½¬é€Ÿ
+float Friction_Target_Speed;//æ‘©æ“¦è½®ç›®æ ‡è½¬é€Ÿï¼Œå•ä½rpm
+float Friction_Target_Speed_ClosedLoop;//æ‘©æ“¦è½®é—­ç¯ç›®æ ‡è½¬é€Ÿï¼Œå•ä½rpm
+float Friction_Target_Speed_User;//é”®é¼ æ§åˆ¶çš„æ‘©æ“¦è½®ç›®æ ‡è½¬é€Ÿï¼Œå•ä½rpm
+//æ‹¨ç›˜ç›®æ ‡è½¬é€Ÿã€ä½ç½®
+float Dial_Target_Speed;//æ‹¨ç›˜é€Ÿåº¦ï¼Œç”¨äºè¿å‘æ§åˆ¶,å•ä½rad/s
+double Dial_Target_Pos;//æ‹¨ç›˜ä½ç½®ï¼Œç”¨äºå•å‘æ§åˆ¶,å•ä½rad
+//ç”µæœºè¾“å‡ºç”µæµ
+float Dial_Motor_Current;//æ‹¨ç›˜ç”µæœºè¾“å‡ºç”µæµ
 
-float Friction_Motor_L_Current;//Ä¦²ÁÂÖ×óµç»úÊä³öµçÁ÷
-float Friction_Motor_R_Current;//Ä¦²ÁÂÖÓÒµç»úÊä³öµçÁ÷
-float Friction_Motor_M_Current;//Ä¦²ÁÂÖÖĞµç»úÊä³öµçÁ÷
-//ĞéÄâÈÈÁ¿
+float Friction_Motor_L_Current;//æ‘©æ“¦è½®å·¦ç”µæœºè¾“å‡ºç”µæµ
+float Friction_Motor_R_Current;//æ‘©æ“¦è½®å³ç”µæœºè¾“å‡ºç”µæµ
+float Friction_Motor_M_Current;//æ‘©æ“¦è½®ä¸­ç”µæœºè¾“å‡ºç”µæµ
+//è™šæ‹Ÿçƒ­é‡
 float Virtual_Heat;
-//²¦ÅÌ³õÊ¼Î»ÖÃ
+//æ‹¨ç›˜åˆå§‹ä½ç½®
 float Dial_Magazine_Init_Pos;
 float Dial_Motor_Get_Pos_Deal;
-//±êÖ¾Î»
-uint8_t Friction_Flag;   //Ä¦²ÁÂÖÊÇ·ñÒª¿ªÆô±êÖ¾Î»
-uint8_t Dial_Flag;       //²¦ÅÌÊÇ·ñÒª¿ªÆô±êÖ¾Î»
-uint8_t Dial_Heat_Flag;  //ÈÈÁ¿¿ØÖÆÊÇ·ñÔÊĞí²¦ÅÌ¶¯µÄ±êÖ¾Î»
-uint8_t Fire_Remote_Flag;//Ò£¿Ø¿ª»ğ±êÖ¾Î»£¨Î´¿ªÆô×ÔÃéÊ±£¬Dial_Flag=Fire_Remote_Flag,¿ªÆô×ÔÃéÊ±£¬Dial_Flag=Fire_Remote_Flag && minipc_rx.fire_status£©
-uint8_t Dial_Choose_Flag;//²¦ÅÌÎ»ÖÃÑ¡ÔñÔ½½ç±êÖ¾Î»
-uint32_t Single_Fire_Cnt;//µ¥·¢¼ä¸ôÊ±¼ä¼ÆÊı
-uint32_t Reverse_Cnt;    //·´×ªÊ±¼ä¼ÆÊı
+//æ ‡å¿—ä½
+uint8_t Friction_Flag;   //æ‘©æ“¦è½®æ˜¯å¦è¦å¼€å¯æ ‡å¿—ä½
+uint8_t Dial_Flag;       //æ‹¨ç›˜æ˜¯å¦è¦å¼€å¯æ ‡å¿—ä½
+uint8_t Dial_Heat_Flag;  //çƒ­é‡æ§åˆ¶æ˜¯å¦å…è®¸æ‹¨ç›˜åŠ¨çš„æ ‡å¿—ä½
+uint8_t Fire_Remote_Flag;//é¥æ§å¼€ç«æ ‡å¿—ä½ï¼ˆæœªå¼€å¯è‡ªç„æ—¶ï¼ŒDial_Flag=Fire_Remote_Flag,å¼€å¯è‡ªç„æ—¶ï¼ŒDial_Flag=Fire_Remote_Flag && minipc_rx.fire_statusï¼‰
+uint8_t Dial_Choose_Flag;//æ‹¨ç›˜ä½ç½®é€‰æ‹©è¶Šç•Œæ ‡å¿—ä½
+uint32_t Single_Fire_Cnt;//å•å‘é—´éš”æ—¶é—´è®¡æ•°
+uint32_t Reverse_Cnt;    //åè½¬æ—¶é—´è®¡æ•°
 
-/* ÄÚ²¿º¯ÊıÔ­ĞÍÉùÃ÷ ----------------------------------------------------------*/
-void Shoot_Freq_Control(void);//ÉäÆµ¿ØÖÆ
-void Bullet_Speed_Control(void);//µ¯ËÙ¿ØÖÆ
-void Shoot_Motor_PID_Init(void);//pid³õÊ¼»¯
+/* å†…éƒ¨å‡½æ•°åŸå‹å£°æ˜ ----------------------------------------------------------*/
+void Shoot_Freq_Control(void);//å°„é¢‘æ§åˆ¶
+void Bullet_Speed_Control(void);//å¼¹é€Ÿæ§åˆ¶
+void Shoot_Motor_PID_Init(void);//pidåˆå§‹åŒ–
 void Shoot_Continuous_Fire_Control(void);
 void Shoot_Single_Fire_Control(void);
 void Shoot_Stop_Fire_Control(void);
@@ -80,19 +79,19 @@ void Shoot_Data_Init(void);
 
 static float angleNormalize(float ang);
 
-void Dial_Magazine_Pos_Get(uint16_t n, float x, float* outArr);//ÕÒµ¯Íè²ÛÎ»ÖÃ
+void Dial_Magazine_Pos_Get(uint16_t n, float x, float* outArr);//æ‰¾å¼¹ä¸¸æ§½ä½ç½®
 void Dial_Magazine_Init_Pos_Choose(uint16_t n,float x,float* arr);
 void Dial_Magazine_Init_Pos_Comfirm(void);
 
 
-float Dial_Magazine_Pos[DIAL_CAPACITY];//²¦ÅÌµ¯²ÛÎ»ÖÃ
+float Dial_Magazine_Pos[DIAL_CAPACITY];//æ‹¨ç›˜å¼¹æ§½ä½ç½®
 
 void Dial_Magazine_Init_Pos_Get(void);
 
 
-/* º¯ÊıÖ÷Ìå²¿·Ö --------------------------------------------------------------*/
+/* å‡½æ•°ä¸»ä½“éƒ¨åˆ† --------------------------------------------------------------*/
 /**
-  * @brief		·¢ÉäÈÎÎñº¯Êı
+  * @brief		å‘å°„ä»»åŠ¡å‡½æ•°
   * @param[out]	none
   * @param[in]	none
   * @retval		none
@@ -109,28 +108,28 @@ void Shoot_Task(void *argument)
   /* Infinite loop */
   for(;;)
   {
-	  //È·±£µç»úÊ±¿ÌÊÇÊ¹ÄÜµÄ
+	  //ç¡®ä¿ç”µæœºæ—¶åˆ»æ˜¯ä½¿èƒ½çš„
 	  Shoot_Motor_Enable();
-	  Shoot_Heat_Control();//ÈÈÁ¿¿ØÖÆ
-	  Virtual_Heat_Caculate();//ĞéÄâÈÈÁ¿¼ÆËã
-	  Shoot_Dial_Stall_Flag_Deal();//¶Â×ª±êÖ¾Î»´¦Àí
-	  Dial_Magazine_Init_Pos_Get();//²¦ÅÌ³õÊ¼Î»ÖÃÉèÖÃ
-	  //Éä»÷Ä£Ê½ÅĞ¶ÏÓë¿ØÖÆ
+	  Shoot_Heat_Control();//çƒ­é‡æ§åˆ¶
+	  Virtual_Heat_Caculate();//è™šæ‹Ÿçƒ­é‡è®¡ç®—
+	  Shoot_Dial_Stall_Flag_Deal();//å µè½¬æ ‡å¿—ä½å¤„ç†
+	  Dial_Magazine_Init_Pos_Get();//æ‹¨ç›˜åˆå§‹ä½ç½®è®¾ç½®
+	  //å°„å‡»æ¨¡å¼åˆ¤æ–­ä¸æ§åˆ¶
 	  switch(Shoot_Mode_Get())
 	  {
-		  //Í£Ö¹¿ª»ğ£¬Ä¦²ÁÂÖ£¬²¦ÅÌÎ»¿ØÍ£×ª
+		  //åœæ­¢å¼€ç«ï¼Œæ‘©æ“¦è½®ï¼Œæ‹¨ç›˜ä½æ§åœè½¬
 		  case STOP_FIRE_MODE:
 		       Shoot_Stop_Fire_Control();
 		  break;
-		  //µ¥·¢£¬Ä¦²ÁÂÖËÙ¿Ø£¬²¦ÅÌÎ»¿Ø
+		  //å•å‘ï¼Œæ‘©æ“¦è½®é€Ÿæ§ï¼Œæ‹¨ç›˜ä½æ§
 		  case SINGLE_FIRE_MODE:
 			   Shoot_Single_Fire_Control();
 		  break;
-		  //Á¬·¢£¬Ä¦²ÁÂÖËÙ¿Ø£¬²¦ÅÌÎ»¿Ø
+		  //è¿å‘ï¼Œæ‘©æ“¦è½®é€Ÿæ§ï¼Œæ‹¨ç›˜ä½æ§
 		  case CONTINUOUS_FIRE_MODE:
 			   Shoot_Continuous_Fire_Control();		  
 		  break;
-		  //¶Â×ªºó£¬Ä¦²ÁÂÖËÙ¿Ø£¬²¦ÅÌÎ»¿Ø·´×ª
+		  //å µè½¬åï¼Œæ‘©æ“¦è½®é€Ÿæ§ï¼Œæ‹¨ç›˜ä½æ§åè½¬
 		  case REVERSE_MODE:
 			   Shoot_Reverse_Control();
 		  break;
@@ -138,10 +137,10 @@ void Shoot_Task(void *argument)
 			   Shoot_Stop_Fire_Control();
 		  break;
 	  }
-//	  Dial_Magazine_Init_Pos_Comfirm();//²¦ÅÌÈ·¶¨ÒÑ¾­¼ÆËã»ñÈ¡µ½³õÊ¼Î»ÖÃ
-	  //µç»úÍ¨ĞÅ
-	  Gimbal_Friction_Current_Control(Friction_Motor_L_Current,Friction_Motor_R_Current,Friction_Motor_M_Current);//Èı¸öÄ¦²ÁÂÖµç»ú
-	  Gimbal_Dial_Current_Control(Dial_Motor_Current);//²¦ÅÌµç»ú 
+//	  Dial_Magazine_Init_Pos_Comfirm();//æ‹¨ç›˜ç¡®å®šå·²ç»è®¡ç®—è·å–åˆ°åˆå§‹ä½ç½®
+	  //ç”µæœºé€šä¿¡
+	  Gimbal_Friction_Current_Control(Friction_Motor_L_Current,Friction_Motor_R_Current,Friction_Motor_M_Current);//ä¸‰ä¸ªæ‘©æ“¦è½®ç”µæœº
+	  Gimbal_Dial_Current_Control(Dial_Motor_Current);//æ‹¨ç›˜ç”µæœº 
 	  
      vTaskDelayUntil(&previousWakeTime,SHOOT_TASK_PERIOD);                              
   }
@@ -161,7 +160,7 @@ void Shoot_Motor_Enable(void)
 		else
 	    {
 		   cnt3=0;
-		   DM4310P_Enable(&hcan2,DIAL_MOTOR_CAN_ID);
+		   DM4310_Enable(&hcan2,DIAL_MOTOR_CAN_ID);
 	    }
 	}
 	else
@@ -173,10 +172,10 @@ void Shoot_Motor_Enable(void)
 
 
 /**
-  * @brief		Êı¾İ³õÊ¼»¯
+  * @brief		æ•°æ®åˆå§‹åŒ–
   * @param[in]	none
   * @retval		none
-  * @attention  ¸øÒ»Ğ©Êı¾İ¸³Óè³õÊ¼Öµ             
+  * @attention  ç»™ä¸€äº›æ•°æ®èµ‹äºˆåˆå§‹å€¼             
 */
 void Shoot_Data_Init(void)
 {
@@ -187,12 +186,12 @@ void Shoot_Data_Init(void)
 
 void Dial_Magazine_Init_Pos_Get(void)
 {
-	//±£Ö¤Ö»ÔÚµç»úÉÏµçºó¼ÇÂ¼Ò»´Î
+	//ä¿è¯åªåœ¨ç”µæœºä¸Šç”µåè®°å½•ä¸€æ¬¡
 	static uint8_t last_ID=0;
 	if(last_ID==0 && Dial_Motor.ID!=0)
 	{
-		Dial_Magazine_Pos_Get(DIAL_CAPACITY,DIAL_MAGAZINE_POS,Dial_Magazine_Pos);//»ñÈ¡Ã¿¸öµ¯²ÛµÄÎ»ÖÃ
-	    Dial_Magazine_Init_Pos_Choose(DIAL_CAPACITY,Dial_Motor_Get_Pos,Dial_Magazine_Pos);//Ñ¡ÔñĞ¡ÓÚµ±Ç°½Ç¶È£¬²¢ÇÒÀëµÃ×î½üµÄµ¯²ÛÎ»ÖÃ×÷Îª³õÊ¼Î»ÖÃ
+		Dial_Magazine_Pos_Get(DIAL_CAPACITY,DIAL_MAGAZINE_POS,Dial_Magazine_Pos);//è·å–æ¯ä¸ªå¼¹æ§½çš„ä½ç½®
+	    Dial_Magazine_Init_Pos_Choose(DIAL_CAPACITY,Dial_Motor_Get_Pos,Dial_Magazine_Pos);//é€‰æ‹©å°äºå½“å‰è§’åº¦ï¼Œå¹¶ä¸”ç¦»å¾—æœ€è¿‘çš„å¼¹æ§½ä½ç½®ä½œä¸ºåˆå§‹ä½ç½®
 	}
     if(Dial_Motor.ID==0)
 	{
@@ -201,33 +200,33 @@ void Dial_Magazine_Init_Pos_Get(void)
 	last_ID = Dial_Motor.ID;
 }
 
-//È·¶¨ÒÑ¾­¼ÆËã²¦ÅÌ³õÊ¼Î»ÖÃºóÔÙÔÊĞí²¦ÅÌ×ª¶¯
+//ç¡®å®šå·²ç»è®¡ç®—æ‹¨ç›˜åˆå§‹ä½ç½®åå†å…è®¸æ‹¨ç›˜è½¬åŠ¨
 void Dial_Magazine_Init_Pos_Comfirm(void)
 {
 	Dial_Motor_Get_Pos_Deal = Dial_Motor_Get_Pos;
-	if(Dial_Choose_Flag == 0 && Dial_Motor_Get_Pos != 0) // ÉÏµçÁË²»¿ÉÄÜ¸ÕºÃÎª0
+	if(Dial_Choose_Flag == 0 && Dial_Motor_Get_Pos != 0) // ä¸Šç”µäº†ä¸å¯èƒ½åˆšå¥½ä¸º0
 	{
 		if(Dial_Motor_Get_Pos_Deal > -3.14159265358979323846f && Dial_Motor_Get_Pos_Deal < 0)
 		{
 			Dial_Motor_Get_Pos_Deal += 2.0f * (float)3.14159265358979323846;
 		}
-		// ÓĞÊ±ºò¹ıÁã´¦Àí²»ÉúĞ§£¬µ«Dial_Motor_Get_Pos_DealÒÔ¼°ºóĞø²¦µ¯¼ÆËãÓÃµÄ¶¼ÊÇtotalµÄÖµ
-		// ÒòÎª»¹Ã»ÕÒ³öÔ­Òò£¬ËùÒÔÏÈÖ±½ÓÈ¥´¦Àítotal
+		// æœ‰æ—¶å€™è¿‡é›¶å¤„ç†ä¸ç”Ÿæ•ˆï¼Œä½†Dial_Motor_Get_Pos_Dealä»¥åŠåç»­æ‹¨å¼¹è®¡ç®—ç”¨çš„éƒ½æ˜¯totalçš„å€¼
+		// å› ä¸ºè¿˜æ²¡æ‰¾å‡ºåŸå› ï¼Œæ‰€ä»¥å…ˆç›´æ¥å»å¤„ç†total
 		if(Dial_Motor_Get_Pos_Deal > 0)
 		{
 			Dial_Choose_Flag = 1;
 		}
 	}
-	// ×öÒ»²ã±£ÏÕ
+	// åšä¸€å±‚ä¿é™©
 	if(Dial_Motor_Get_Pos_Deal > 2.0f * 3.14159265358979323846f)
 	{
 		Dial_Motor_Get_Pos_Deal -= 2.0f * (float)3.14159265358979323846;
 	}
 }
 
-/********************************************Éä»÷Ä£Ê½ĞŞ¸ÄÓë»ñÈ¡*****************************************************/
+/********************************************å°„å‡»æ¨¡å¼ä¿®æ”¹ä¸è·å–*****************************************************/
 /**
-  * @brief		 »ñÈ¡µ±Ç°Éä»÷Ä£Ê½
+  * @brief		 è·å–å½“å‰å°„å‡»æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -239,7 +238,7 @@ uint8_t Shoot_Mode_Get(void)
 }
 
 /**
-  * @brief		 »ñÈ¡ÉÏ´ÎµÄÉä»÷Ä£Ê½
+  * @brief		 è·å–ä¸Šæ¬¡çš„å°„å‡»æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -251,7 +250,7 @@ uint8_t Shoot_Mode_Last_Get(void)
 }
 
 /**
-  * @brief		 ÔÚÕæÕıÇĞ»»Ä£Ê½Ê±Çå³ıÉä»÷¸÷Ä£Ê½±êÖ¾Î»µÈÊı¾İ
+  * @brief		 åœ¨çœŸæ­£åˆ‡æ¢æ¨¡å¼æ—¶æ¸…é™¤å°„å‡»å„æ¨¡å¼æ ‡å¿—ä½ç­‰æ•°æ®
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
@@ -261,34 +260,34 @@ void Shoot_Mode_Change_Clear(void)
 {
 	Single_Fire_Cnt=0;
 	Reverse_Cnt=0;
-	//Dial_Target_Pos = Dial_Motor_Get_Pos;//Áî²¦ÅÌÄ¿±êÎ»ÖÃµÈÓÚµ±Ç°Î»ÖÃ£¬·ÀÖ¹ÔÚÇĞ»»ÎªÁ¬Ğø/µ¥´ÎÉä»÷Ê±²¦ÅÌÄ¿±êÎ»ÖÃ±Èµ±Ç°Î»ÖÃ²»Ò»ÖÂ¶ø²¦ÅÌÖ±½Ó×ª¶¯Éä»÷
+	//Dial_Target_Pos = Dial_Motor_Get_Pos;//ä»¤æ‹¨ç›˜ç›®æ ‡ä½ç½®ç­‰äºå½“å‰ä½ç½®ï¼Œé˜²æ­¢åœ¨åˆ‡æ¢ä¸ºè¿ç»­/å•æ¬¡å°„å‡»æ—¶æ‹¨ç›˜ç›®æ ‡ä½ç½®æ¯”å½“å‰ä½ç½®ä¸ä¸€è‡´è€Œæ‹¨ç›˜ç›´æ¥è½¬åŠ¨å°„å‡»
 }
 /**
-  * @brief		 ¸Ä±äÉä»÷Ä£Ê½
+  * @brief		 æ”¹å˜å°„å‡»æ¨¡å¼
   * @param[out]	 none	
   * @param[in]	 none
   * @retval		 none
-  * @attention   Ñ¡ÔñÉä»÷Ä£Ê½Ê±²»ÄÜÖ±½ÓÁî Shoot_Mode = ***;
-                 ¶øÊÇÒªÍ¨¹ı±¾º¯ÊıÀ´Ñ¡Ôñ£¬ÒòÎª²»Í¬Ä£Ê½Ö®¼ä´æÔÚ×Å²»Í¬µÄÁªÏµ¹ØÏµ£¬²¢ÇÒĞèÒª¼ÇÂ¼ÇĞ»»³Éµ±Ç°Ä£Ê½Ç°µÄÉÏÒ»¸öÄ£Ê½
-				 µ±Éä»÷Ä£Ê½ÕæµÄÇĞ»»Ê±»áË³´øÇå³ıÉä»÷Ïà¹ØµÄ±êÖ¾Î»
+  * @attention   é€‰æ‹©å°„å‡»æ¨¡å¼æ—¶ä¸èƒ½ç›´æ¥ä»¤ Shoot_Mode = ***;
+                 è€Œæ˜¯è¦é€šè¿‡æœ¬å‡½æ•°æ¥é€‰æ‹©ï¼Œå› ä¸ºä¸åŒæ¨¡å¼ä¹‹é—´å­˜åœ¨ç€ä¸åŒçš„è”ç³»å…³ç³»ï¼Œå¹¶ä¸”éœ€è¦è®°å½•åˆ‡æ¢æˆå½“å‰æ¨¡å¼å‰çš„ä¸Šä¸€ä¸ªæ¨¡å¼
+				 å½“å°„å‡»æ¨¡å¼çœŸçš„åˆ‡æ¢æ—¶ä¼šé¡ºå¸¦æ¸…é™¤å°„å‡»ç›¸å…³çš„æ ‡å¿—ä½
 */
 void Shoot_Mode_Change(uint8_t Mode)
 {
-	if(Shoot_Mode_Get() == REVERSE_MODE )//Èç¹ûµ±Ç°Õı´¦ÓÚ·´×ªÄ£Ê½ÇÒÒªÇĞ»»µÄÄ£Ê½²»ÊÇÍ£Ö¹Ä£Ê½ÔòÖ±½Ó·µ»Ø£¬²»ÈÃÇĞ»»Ä£Ê½
+	if(Shoot_Mode_Get() == REVERSE_MODE )//å¦‚æœå½“å‰æ­£å¤„äºåè½¬æ¨¡å¼ä¸”è¦åˆ‡æ¢çš„æ¨¡å¼ä¸æ˜¯åœæ­¢æ¨¡å¼åˆ™ç›´æ¥è¿”å›ï¼Œä¸è®©åˆ‡æ¢æ¨¡å¼
 		return;
-	if(Shoot_Mode != Mode)//Èôµ±Ç°ÔÆÌ¨Ä£Ê½±ä»¯ÁËÔò¼ÇÂ¼±ä»¯Ç°Ò»¿ÌµÄÄ£Ê½
+	if(Shoot_Mode != Mode)//è‹¥å½“å‰äº‘å°æ¨¡å¼å˜åŒ–äº†åˆ™è®°å½•å˜åŒ–å‰ä¸€åˆ»çš„æ¨¡å¼
 	{
-		Shoot_Mode_Last = Shoot_Mode;  //¸øÔÆÌ¨ÉÏÒ»´ÎÄ£Ê½¸³Öµ
-		Shoot_Mode_Change_Clear();     //Çå³ıÉä»÷Ïà¹ØµÄ±êÖ¾Î»
+		Shoot_Mode_Last = Shoot_Mode;  //ç»™äº‘å°ä¸Šä¸€æ¬¡æ¨¡å¼èµ‹å€¼
+		Shoot_Mode_Change_Clear();     //æ¸…é™¤å°„å‡»ç›¸å…³çš„æ ‡å¿—ä½
 	}
 	Shoot_Mode = Mode;
 }	
 
-/********************************************Éä»÷Ä£Ê½¿ØÖÆ*****************************************************/
+/********************************************å°„å‡»æ¨¡å¼æ§åˆ¶*****************************************************/
 
 
 /**
-  * @brief		Ä¦²ÁÂÖºÍ²¦ÅÌµç»úµÄPID³õÊ¼»¯
+  * @brief		æ‘©æ“¦è½®å’Œæ‹¨ç›˜ç”µæœºçš„PIDåˆå§‹åŒ–
   * @param[out] none
   * @param[in]	none
   * @retval		none
@@ -297,17 +296,17 @@ void Shoot_Mode_Change(uint8_t Mode)
 */
 void Shoot_Motor_PID_Init(void)
 {
-	 //Ä¦²ÁÂÖµç»úPID³õÊ¼»¯
+	 //æ‘©æ“¦è½®ç”µæœºPIDåˆå§‹åŒ–
 	 PID_Param_Init(&Friction_Motor_L_Speed_PID,POSITION_PID,16384,1200,13,0,0);	
      PID_Param_Init(&Friction_Motor_R_Speed_PID,POSITION_PID,16384,1200,13,0,0);
 	 PID_Param_Init(&Friction_Motor_M_Speed_PID,POSITION_PID,16384,1200,13,0,0);
-     //²¦ÅÌµç»úPID³õÊ¼»¯	
+     //æ‹¨ç›˜ç”µæœºPIDåˆå§‹åŒ–	
 	// PID_Improve_Param_Init(&Dial_Motor_Pos_PID,        7.0,    1.0f,  0.0f,  30,  0.1f,  0.1);
 	 PID_Improve_Param_Init(&Dial_Motor_Pos_PID,        7.0f,    1.0f,  0.0f,  30,  0,  0.05);
 }
 
 /**
-  * @brief		Í£Ö¹·¢ÉäÄ£Ê½
+  * @brief		åœæ­¢å‘å°„æ¨¡å¼
   * @param[out] none
   * @param[in]	none
   * @retval		none
@@ -315,11 +314,11 @@ void Shoot_Motor_PID_Init(void)
 */
 void Shoot_Stop_Fire_Control(void)
 {
-	 //¿ª¹Ø
+	 //å¼€å…³
 	Shoot_Motor_Switch(ON,ON);
-	//²¦ÅÌ¡¢Ä¦²ÁÂÖ±êÖ¾Î»ÖÃOFF
+	//æ‹¨ç›˜ã€æ‘©æ“¦è½®æ ‡å¿—ä½ç½®OFF
 	Friction_Flag = Dial_Flag = OFF;
-	//Ä¦²ÁÂÖÖ±½ÓÊ§Á¦²»¶Ïµç»¹»á×ª°ëÌì£¬¹ÊĞèÒªµç»úÖ÷¶¯»ºÂıÍ£ÏÂ
+	//æ‘©æ“¦è½®ç›´æ¥å¤±åŠ›ä¸æ–­ç”µè¿˜ä¼šè½¬åŠå¤©ï¼Œæ•…éœ€è¦ç”µæœºä¸»åŠ¨ç¼“æ…¢åœä¸‹
 	if(Friction_Target_Speed<1000)
 	{
 		Friction_Target_Speed=0;
@@ -328,12 +327,12 @@ void Shoot_Stop_Fire_Control(void)
 	{
 		Friction_Target_Speed-=10;
 	}
-	Dial_Target_Speed=0;//²¦ÅÌ×ªËÙ±äÎª0
-	//Ä¦²ÁÂÖ×ªËÙ¿ØÖÆµçÁ÷
-	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//×ó±ßÄ¦²ÁÂÖËÙ¶È
-	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//ÓÒ±ßÄ¦²ÁÂÖËÙ¶È	
-    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ÖĞ¼äÄ¦²ÁÂÖËÙ¶È		
-	//²¦ÅÌ¿ØÖÆµçÁ÷
+	Dial_Target_Speed=0;//æ‹¨ç›˜è½¬é€Ÿå˜ä¸º0
+	//æ‘©æ“¦è½®è½¬é€Ÿæ§åˆ¶ç”µæµ
+	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//å·¦è¾¹æ‘©æ“¦è½®é€Ÿåº¦
+	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//å³è¾¹æ‘©æ“¦è½®é€Ÿåº¦	
+    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ä¸­é—´æ‘©æ“¦è½®é€Ÿåº¦		
+	//æ‹¨ç›˜æ§åˆ¶ç”µæµ
 	Dial_Magazine_Init_Pos_Comfirm();
 	Dial_Motor_Current = PID_Improve_Calc(&Dial_Motor_Pos_PID, Dial_Motor_Get_Pos_Deal,Dial_Motor_Get_Speed, Dial_Target_Pos);
 	
@@ -348,7 +347,7 @@ void Shoot_Stop_Fire_Control(void)
 }
 
 /**
-  * @brief		Á¬Ğø·¢ÉäÄ£Ê½
+  * @brief		è¿ç»­å‘å°„æ¨¡å¼
   * @param[out] none
   * @param[in]	none
   * @retval		none
@@ -356,19 +355,19 @@ void Shoot_Stop_Fire_Control(void)
 */
 void Shoot_Continuous_Fire_Control(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Shoot_Motor_Switch(ON,ON);
-	//¿ª»ğÅĞ¶Ï
-	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE)//Èç¹ûÊÇ×ÔÃéÄ£Ê½ÇÒÊ¶±ğµ½ÁËÄ¿±ê¿ª»ğ±êÖ¾Dial_FlagÓÉÒ£¿ØºÍminiPC¹²Í¬¾ö¶¨
+	//å¼€ç«åˆ¤æ–­
+	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE)//å¦‚æœæ˜¯è‡ªç„æ¨¡å¼ä¸”è¯†åˆ«åˆ°äº†ç›®æ ‡å¼€ç«æ ‡å¿—Dial_Flagç”±é¥æ§å’ŒminiPCå…±åŒå†³å®š
 		Dial_Flag = minipc_rx.fire_status && Fire_Remote_Flag;//
-	else//·ñÔò¾ÍÓÉÒ£¿Øµ¥¶À¾ö¶¨
+	else//å¦åˆ™å°±ç”±é¥æ§å•ç‹¬å†³å®š
 		Dial_Flag = Fire_Remote_Flag;
 	
-	//¼ì²é·¢ÉäÇ°Ä¦²ÁÂÖÊÇ·ñÒÑ¾­Æô¶¯ÁË
+	//æ£€æŸ¥å‘å°„å‰æ‘©æ“¦è½®æ˜¯å¦å·²ç»å¯åŠ¨äº†
 	if(Dial_Flag==ON)
 	{
-		Friction_Flag=ON;//Èç¹ûÄ¦²ÁÂÖÍü¿ªÁË»¹¿ª»ğ£¬ÔòÆô¶¯Ä¦²ÁÂÖ
-	    if(Detection_Flag.Friction_Speed)//Ä¦²ÁÂÖ»ù±¾´ïµ½Ä¿±ê×ªËÙÊ±²¦ÅÌÔÙ¶¯
+		Friction_Flag=ON;//å¦‚æœæ‘©æ“¦è½®å¿˜å¼€äº†è¿˜å¼€ç«ï¼Œåˆ™å¯åŠ¨æ‘©æ“¦è½®
+	    if(Detection_Flag.Friction_Speed)//æ‘©æ“¦è½®åŸºæœ¬è¾¾åˆ°ç›®æ ‡è½¬é€Ÿæ—¶æ‹¨ç›˜å†åŠ¨
 		{
 			Dial_Flag=ON;
 		}
@@ -377,23 +376,23 @@ void Shoot_Continuous_Fire_Control(void)
 			Dial_Flag=OFF;
 		}
 	}
-	//ÉäÆµ¿ØÖÆ
+	//å°„é¢‘æ§åˆ¶
 	Shoot_Freq_Control();
-	//²¦ÅÌÄ¿±êÎ»ÖÃ°´ÕÕÄ¿±êËÙ¶ÈÔö¼Ó
+	//æ‹¨ç›˜ç›®æ ‡ä½ç½®æŒ‰ç…§ç›®æ ‡é€Ÿåº¦å¢åŠ 
 	Dial_Target_Pos += Dial_Target_Speed/1000.0*SHOOT_TASK_PERIOD;
 	
-	//µ¯ËÙ¿ØÖÆ
+	//å¼¹é€Ÿæ§åˆ¶
 	Bullet_Speed_Control();
-	//Ä¦²ÁÂÖµç»ú¿ØÖÆµçÁ÷PID¼ÆËã
-	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//×ó±ßÄ¦²ÁÂÖËÙ¶È
-	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//ÓÒ±ßÄ¦²ÁÂÖËÙ¶È	
-    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ÖĞ¼äÄ¦²ÁÂÖËÙ¶È		
-	//²¦ÅÌµç»ú¿ØÖÆµçÁ÷PID¼ÆËã
+	//æ‘©æ“¦è½®ç”µæœºæ§åˆ¶ç”µæµPIDè®¡ç®—
+	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//å·¦è¾¹æ‘©æ“¦è½®é€Ÿåº¦
+	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//å³è¾¹æ‘©æ“¦è½®é€Ÿåº¦	
+    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ä¸­é—´æ‘©æ“¦è½®é€Ÿåº¦		
+	//æ‹¨ç›˜ç”µæœºæ§åˆ¶ç”µæµPIDè®¡ç®—
 	Dial_Motor_Current =  PID_Improve_Calc(&Dial_Motor_Pos_PID, Dial_Motor_Get_Pos,Dial_Motor_Get_Speed, Dial_Target_Pos);
 }
 
 /**
-  * @brief		µ¥·¢Ä£Ê½
+  * @brief		å•å‘æ¨¡å¼
   * @param[out] none
   * @param[in]	none
   * @retval		none
@@ -401,22 +400,22 @@ void Shoot_Continuous_Fire_Control(void)
 */
 void Shoot_Single_Fire_Control(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Shoot_Motor_Switch(ON,ON);
 //	Shoot_Motor_Switch(OFF,ON);
-	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE )//Èç¹ûÊÇ×ÔÃéÄ£Ê½¿ª»ğ±êÖ¾Dial_FlagÓÉÒ£¿ØºÍminiPC¹²Í¬¾ö¶¨
+	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE )//å¦‚æœæ˜¯è‡ªç„æ¨¡å¼å¼€ç«æ ‡å¿—Dial_Flagç”±é¥æ§å’ŒminiPCå…±åŒå†³å®š
 		Dial_Flag = minipc_rx.fire_status && Fire_Remote_Flag;//
-	else//·ñÔò¾ÍÓÉÒ£¿Ø¾ö¶¨
+	else//å¦åˆ™å°±ç”±é¥æ§å†³å®š
 		Dial_Flag = Fire_Remote_Flag;
 	
 	if(Dial_Heat_Flag==0)
 		Dial_Flag=Fire_Remote_Flag=0;
 	
-	//¼ì²é·¢ÉäÇ°Ä¦²ÁÂÖÊÇ·ñÒÑ¾­Æô¶¯ÁË
+	//æ£€æŸ¥å‘å°„å‰æ‘©æ“¦è½®æ˜¯å¦å·²ç»å¯åŠ¨äº†
 	if(Dial_Flag==ON)
 	  {
-		 Friction_Flag=ON;//Èç¹ûÄ¦²ÁÂÖÍü¿ªÁË»¹¿ª»ğ£¬ÔòÆô¶¯Ä¦²ÁÂÖ
-	     if(Detection_Flag.Friction_Speed)//Ä¦²ÁÂÖ»ù±¾´ïµ½Ä¿±ê×ªËÙÊ±²¦ÅÌÔÙ¶¯
+		 Friction_Flag=ON;//å¦‚æœæ‘©æ“¦è½®å¿˜å¼€äº†è¿˜å¼€ç«ï¼Œåˆ™å¯åŠ¨æ‘©æ“¦è½®
+	     if(Detection_Flag.Friction_Speed)//æ‘©æ“¦è½®åŸºæœ¬è¾¾åˆ°ç›®æ ‡è½¬é€Ÿæ—¶æ‹¨ç›˜å†åŠ¨
 		 {
 			Dial_Flag=ON;
 		 }
@@ -426,31 +425,31 @@ void Shoot_Single_Fire_Control(void)
 		 }
 	  }
 	
-	//Ã¿´Îµ¥·¢ÖÁÉÙ»áÓĞDIAL_SINGLE_SHOOT_MIN_INTERVAL_TIMEµÄÊ±¼ä¼ä¸ô
+	//æ¯æ¬¡å•å‘è‡³å°‘ä¼šæœ‰DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIMEçš„æ—¶é—´é—´éš”
 	if(Single_Fire_Cnt>0)
 		Single_Fire_Cnt--;
 	if(Dial_Flag==ON && Single_Fire_Cnt==0)
 	{
-		Shoot_Heat_Data.bullet_num++;//Éä³öµ¯Íè¼ÆÊı¼ÓÒ»
+		Shoot_Heat_Data.bullet_num++;//å°„å‡ºå¼¹ä¸¸è®¡æ•°åŠ ä¸€
 		
-		//·ÀÖ¹¶Â×ªµÈÇé¿öÔì³ÉÓ°Ïì
+		//é˜²æ­¢å µè½¬ç­‰æƒ…å†µé€ æˆå½±å“
 		Shoot_Heat_Data.bullet_num=Limit_Range(Shoot_Heat_Data.bullet_num,(Dial_Motor_Get_Pos+0.5f*DIAL_SINGLE_SHOOT_ADD_POS-Dial_Magazine_Init_Pos)/DIAL_SINGLE_SHOOT_ADD_POS,(Dial_Motor_Get_Pos+0.5f*DIAL_SINGLE_SHOOT_ADD_POS-Dial_Magazine_Init_Pos)/DIAL_SINGLE_SHOOT_ADD_POS+1);
 		
-		Dial_Flag=Fire_Remote_Flag=OFF;//²¦ÅÌ±êÖ¾Î»ÔÙÇåÁã
-		Virtual_Heat +=  Shoot_Heat_Data.one_bullet_consume;//ĞéÄâÈÈÁ¿Ôö¼Ó
+		Dial_Flag=Fire_Remote_Flag=OFF;//æ‹¨ç›˜æ ‡å¿—ä½å†æ¸…é›¶
+		Virtual_Heat +=  Shoot_Heat_Data.one_bullet_consume;//è™šæ‹Ÿçƒ­é‡å¢åŠ 
 		Single_Fire_Cnt =  DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME/SHOOT_TASK_PERIOD;
 		Dial_Target_Pos = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num*DIAL_SINGLE_SHOOT_ADD_POS;		
 	}
 
-	//µ¯ËÙ¿ØÖÆ
+	//å¼¹é€Ÿæ§åˆ¶
 	Bullet_Speed_Control();
 	
-	//Ä¦²ÁÂÖµç»ú¿ØÖÆµçÁ÷PID¼ÆËã
-	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//×ó±ßÄ¦²ÁÂÖËÙ¶È
-	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//ÓÒ±ßÄ¦²ÁÂÖËÙ¶È	
-    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ÖĞ¼äÄ¦²ÁÂÖËÙ¶È				
+	//æ‘©æ“¦è½®ç”µæœºæ§åˆ¶ç”µæµPIDè®¡ç®—
+	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//å·¦è¾¹æ‘©æ“¦è½®é€Ÿåº¦
+	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//å³è¾¹æ‘©æ“¦è½®é€Ÿåº¦	
+    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ä¸­é—´æ‘©æ“¦è½®é€Ÿåº¦				
 
-	//ÊÇ·ñÂıËÙ²¦²¦ÅÌ
+	//æ˜¯å¦æ…¢é€Ÿæ‹¨æ‹¨ç›˜
 	static float Dial_Target_Pos_Give=0;
 
 	if(fabs(Dial_Target_Pos_Give-Dial_Target_Pos)<0.01)
@@ -465,7 +464,7 @@ void Shoot_Single_Fire_Control(void)
 }
 
 /**
-  * @brief		·´×ªÄ£Ê½
+  * @brief		åè½¬æ¨¡å¼
   * @param[out] none
   * @param[in]	none
   * @retval		none
@@ -473,7 +472,7 @@ void Shoot_Single_Fire_Control(void)
 */
 void Shoot_Reverse_Control(void)
 {
-	//¿ª¹Ø
+	//å¼€å…³
 	Shoot_Motor_Switch(ON,ON);
 	
 	if(Reverse_Cnt==0)
@@ -486,20 +485,20 @@ void Shoot_Reverse_Control(void)
 	if(Reverse_Cnt>=DIAL_REVERSE_TIME/SHOOT_TASK_PERIOD)
 	{
 		Reverse_Cnt=0;
-		Detection_Flag.Dial_Stall=0;//Çå³ı¶Â×ª¼ì²â±êÖ¾Î»
+		Detection_Flag.Dial_Stall=0;//æ¸…é™¤å µè½¬æ£€æµ‹æ ‡å¿—ä½
 	    Shoot_Heat_Data.bullet_num+=1;
-		Shoot_Mode=Shoot_Mode_Last_Get();//ÇĞ»»»ØÉÏÒ»¸öÄ£Ê½
+		Shoot_Mode=Shoot_Mode_Last_Get();//åˆ‡æ¢å›ä¸Šä¸€ä¸ªæ¨¡å¼
 	}
-	//Ä¦²ÁÂÖµç»ú¿ØÖÆµçÁ÷PID¼ÆËã
-   	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//×ó±ßÄ¦²ÁÂÖËÙ¶È
-	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//ÓÒ±ßÄ¦²ÁÂÖËÙ¶È	
-    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ÖĞ¼äÄ¦²ÁÂÖËÙ¶È			
-	//²¦ÅÌµç»ú¿ØÖÆµçÁ÷PID¼ÆËã
+	//æ‘©æ“¦è½®ç”µæœºæ§åˆ¶ç”µæµPIDè®¡ç®—
+   	Friction_Motor_L_Current = PID_Calc(&Friction_Motor_L_Speed_PID, Friction_Motor_L_Get_Speed , -Friction_Target_Speed);//å·¦è¾¹æ‘©æ“¦è½®é€Ÿåº¦
+	Friction_Motor_R_Current = PID_Calc(&Friction_Motor_R_Speed_PID, Friction_Motor_R_Get_Speed , Friction_Target_Speed);//å³è¾¹æ‘©æ“¦è½®é€Ÿåº¦	
+    Friction_Motor_M_Current = PID_Calc(&Friction_Motor_M_Speed_PID, Friction_Motor_M_Get_Speed , -Friction_Target_Speed);//ä¸­é—´æ‘©æ“¦è½®é€Ÿåº¦			
+	//æ‹¨ç›˜ç”µæœºæ§åˆ¶ç”µæµPIDè®¡ç®—
 	Dial_Motor_Current =  PID_Improve_Calc(&Dial_Motor_Pos_PID, Dial_Motor_Get_Pos,Dial_Motor_Get_Speed, Dial_Target_Pos);
 }
 
 /**
-  * @brief		¶Â×ª±êÖ¾Î»´¦Àí
+  * @brief		å µè½¬æ ‡å¿—ä½å¤„ç†
   * @param[in]		
   * @param[out]		
   * @retval				
@@ -508,12 +507,12 @@ void Shoot_Dial_Stall_Flag_Deal(void)
 {
 	if(Detection_Flag.Dial_Stall==1)
 	{
-		Shoot_Mode_Change(REVERSE_MODE);//ÇĞ»»Îª·´×ªÄ£Ê½
+		Shoot_Mode_Change(REVERSE_MODE);//åˆ‡æ¢ä¸ºåè½¬æ¨¡å¼
 	}
 }
-/********************************************ÉäÆµ£¬µ¯ËÙ¿ØÖÆ*****************************************************/
+/********************************************å°„é¢‘ï¼Œå¼¹é€Ÿæ§åˆ¶*****************************************************/
 /**
-  * @brief		ÉäÆµ¿ØÖÆº¯Êı
+  * @brief		å°„é¢‘æ§åˆ¶å‡½æ•°
   * @param[out] none
   * @param[in]	none
   * @retval		none
@@ -521,35 +520,35 @@ void Shoot_Dial_Stall_Flag_Deal(void)
 */
 void Shoot_Freq_Control(void)
 {
-	if(Dial_Flag==OFF)//Èç¹û²¦ÅÌ±êÖ¾Î»Îª0Ôò²¦ÅÌÄ¿±ê×ªËÙÎª0
+	if(Dial_Flag==OFF)//å¦‚æœæ‹¨ç›˜æ ‡å¿—ä½ä¸º0åˆ™æ‹¨ç›˜ç›®æ ‡è½¬é€Ÿä¸º0
 	{
 		Dial_Target_Speed=0;
 	}
-	else//Èç¹û²¦ÅÌ±êÖ¾Î»ÎªON,Ôò¸ù¾İÈÈÁ¿ÀäÈ´µÈÊı¾İ¼ÆËã²¦ÅÌ×ªËÙ
+	else//å¦‚æœæ‹¨ç›˜æ ‡å¿—ä½ä¸ºON,åˆ™æ ¹æ®çƒ­é‡å†·å´ç­‰æ•°æ®è®¡ç®—æ‹¨ç›˜è½¬é€Ÿ
 	{
-	    //¸ù¾İÉäÆµ¼ÆËã³ö²¦ÅÌµç»ú×ª×ÓµÄ×ªËÙ£¨rpm£©
+	    //æ ¹æ®å°„é¢‘è®¡ç®—å‡ºæ‹¨ç›˜ç”µæœºè½¬å­çš„è½¬é€Ÿï¼ˆrpmï¼‰
 		Dial_Target_Speed = Shoot_Heat_Data.shoot_freq/DIAL_CAPACITY*DIAL_REDUCTION_RATIO*36*60;
 	}
 }
 
 /**
-  * @brief		µ¯ËÙ¿ØÖÆº¯Êı
+  * @brief		å¼¹é€Ÿæ§åˆ¶å‡½æ•°
   * @param[out] none
   * @param[in]	none
   * @retval		none
-  * @attention  ¿ØÖÆÄ¦²ÁÂÖµÄ×ªËÙFriction_Speed       
+  * @attention  æ§åˆ¶æ‘©æ“¦è½®çš„è½¬é€ŸFriction_Speed       
 */
 void Bullet_Speed_Control(void)
 {
 	if(Friction_Flag==ON)
 	{
-		if(BULLET_SPEED_CLOSED_LOOP_SWITCH)//Èç¹ûµ¯ËÙ±Õ»·¿ªÆôÔòÀûÓÃ²ÃÅĞÏµÍ³´«»ØÊı¾İ¶Ôµ¯ËÙ½øĞĞ±Õ»·¿ØÖÆ
+		if(BULLET_SPEED_CLOSED_LOOP_SWITCH)//å¦‚æœå¼¹é€Ÿé—­ç¯å¼€å¯åˆ™åˆ©ç”¨è£åˆ¤ç³»ç»Ÿä¼ å›æ•°æ®å¯¹å¼¹é€Ÿè¿›è¡Œé—­ç¯æ§åˆ¶
 		{
 			if((Referee_Data.shooter_initial_speed_last ==Referee_Data.shooter_initial_speed) ||\
 			(Referee_Data.shooter_initial_speed>(BULLET_SPEED_TARGET-0.15) && Referee_Data.shooter_initial_speed<(BULLET_SPEED_TARGET+0.15)) \
 			|| (Referee_Data.shooter_initial_speed<9.0f) || (Referee_Data.shooter_initial_speed>15.0f))
 			{
-				//Èç¹û²ÃÅĞÏµÍ³·´À¡ÉäËÙÔÚÒ»¸öºÜ½Ó½üÄ¿±êËÙ¶ÈµÄºÏÀí·¶Î§,»ò²ÃÅĞÏµÍ³ÉäËÙ²»±äÊ±,»òÕß´«»ØÊı¾İÃ÷ÏÔÓĞ´íÊ±Ôò²»×öÈÎºÎ´¦Àí
+				//å¦‚æœè£åˆ¤ç³»ç»Ÿåé¦ˆå°„é€Ÿåœ¨ä¸€ä¸ªå¾ˆæ¥è¿‘ç›®æ ‡é€Ÿåº¦çš„åˆç†èŒƒå›´,æˆ–è£åˆ¤ç³»ç»Ÿå°„é€Ÿä¸å˜æ—¶,æˆ–è€…ä¼ å›æ•°æ®æ˜æ˜¾æœ‰é”™æ—¶åˆ™ä¸åšä»»ä½•å¤„ç†
 				return ;
 			}
 			else 
@@ -557,13 +556,13 @@ void Bullet_Speed_Control(void)
 				Bullet_Speed_Error=3*(Referee_Data.shooter_initial_speed-BULLET_SPEED_TARGET);
 				Friction_Target_Speed_ClosedLoop+=-(Bullet_Speed_Error<-6?-6:(Bullet_Speed_Error>6?6:Bullet_Speed_Error));
 			}
-			Friction_Target_Speed_ClosedLoop=Limit_Range(Friction_Target_Speed_ClosedLoop,FRICTION_SPEED_DEFAULT-300,FRICTION_SPEED_DEFAULT+300);//ÏŞ·ù
+			Friction_Target_Speed_ClosedLoop=Limit_Range(Friction_Target_Speed_ClosedLoop,FRICTION_SPEED_DEFAULT-300,FRICTION_SPEED_DEFAULT+300);//é™å¹…
 			Friction_Target_Speed = Friction_Target_Speed_ClosedLoop;
 		}
-		else//Èç¹ûµ¯ËÙ±Õ»·¹Ø±ÕµÄ»°ÔòÓÃÓÃ»§ÊÖ¶¯µ÷µÄÖµ
+		else//å¦‚æœå¼¹é€Ÿé—­ç¯å…³é—­çš„è¯åˆ™ç”¨ç”¨æˆ·æ‰‹åŠ¨è°ƒçš„å€¼
 		{
 			Friction_Target_Speed = Friction_Target_Speed_User;
-			Friction_Target_Speed = Limit_Range(Friction_Target_Speed,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//ÏŞ·ù
+			Friction_Target_Speed = Limit_Range(Friction_Target_Speed,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//é™å¹…
 		}
 	}
 	else
@@ -579,16 +578,16 @@ void Bullet_Speed_Control(void)
 		
 	}
 }
-/********************************************ÈÈÁ¿¿ØÖÆ*****************************************************/
+/********************************************çƒ­é‡æ§åˆ¶*****************************************************/
 /**
-  * @brief		ÈÈÁ¿¿ØÖÆ³õÊ¼»¯
+  * @brief		çƒ­é‡æ§åˆ¶åˆå§‹åŒ–
   * @param[in]		
   * @param[out]		
   * @retval				
 */
 void Shoot_Heat_Control_Init(void)
 {
-	//ÁªÃËÈü±¬·¢ÓÅÏÈ
+	//è”ç›Ÿèµ›çˆ†å‘ä¼˜å…ˆ
 	Shoot_Heat_Data.one_bullet_consume = 100;
 	Shoot_Heat_Data.safe_heat_remaining = 1*Shoot_Heat_Data.one_bullet_consume;
 	Referee_Data.shooter_barrel_cooling_val = Referee_Data.shooter_barrel_cooling_val;
@@ -599,51 +598,51 @@ void Shoot_Heat_Control_Init(void)
 
 
 /**
-  * @brief		ÈÈÁ¿¿ØÖÆ
+  * @brief		çƒ­é‡æ§åˆ¶
   * @param[in]	none
   * @param[out]	none
-  * @retval		µ¥·¢Éä»÷£¬Ê£ÓàÈÈÁ¿Ğ¡ÓÚ°²È«ÖµÔò²»ÈÃÉä
+  * @retval		å•å‘å°„å‡»ï¼Œå‰©ä½™çƒ­é‡å°äºå®‰å…¨å€¼åˆ™ä¸è®©å°„
 */
 void Shoot_Heat_Control(void)
 {
-	//Èô²»ĞèÒªÈÈÁ¿¿ØÖÆÍË³öº¯Êı
+	//è‹¥ä¸éœ€è¦çƒ­é‡æ§åˆ¶é€€å‡ºå‡½æ•°
     if(SHOOT_HEAT_CONTROL_SWITCH != ON)
 	{
 		Dial_Heat_Flag=ON;
 		return;
 	}
-	//¸üĞÂÈÈÁ¿Ïà¹ØÊı¾İ
-	Shoot_Heat_Data.shooter_barrel_cooling_value = Referee_Data.shooter_barrel_cooling_val;//Ã¿ÃëÀäÈ´
-	Shoot_Heat_Data.shooter_heat_limit           = Referee_Data.shooter_heat_limit;//×î´óÈÈÁ¿ÏŞÖÆ
+	//æ›´æ–°çƒ­é‡ç›¸å…³æ•°æ®
+	Shoot_Heat_Data.shooter_barrel_cooling_value = Referee_Data.shooter_barrel_cooling_val;//æ¯ç§’å†·å´
+	Shoot_Heat_Data.shooter_heat_limit           = Referee_Data.shooter_heat_limit;//æœ€å¤§çƒ­é‡é™åˆ¶
 
 	if(VTRTUAL_HEAT_SWITCH)
-	    Shoot_Heat_Data.shooter_heat = Virtual_Heat;//Ê¹ÓÃĞéÄâÈÈÁ¿×÷Îªµ±Ç°ÈÈÁ¿
+	    Shoot_Heat_Data.shooter_heat = Virtual_Heat;//ä½¿ç”¨è™šæ‹Ÿçƒ­é‡ä½œä¸ºå½“å‰çƒ­é‡
 	else
-	    Shoot_Heat_Data.shooter_heat = Referee_Data.shooter_heat ;//Ê¹ÓÃ²ÃÅĞÏµÍ³ÈÈÁ¿×÷Îªµ±Ç°ÈÈÁ¿
+	    Shoot_Heat_Data.shooter_heat = Referee_Data.shooter_heat ;//ä½¿ç”¨è£åˆ¤ç³»ç»Ÿçƒ­é‡ä½œä¸ºå½“å‰çƒ­é‡
 			
-	Shoot_Heat_Data.heat_remaining = Shoot_Heat_Data.shooter_heat_limit - Shoot_Heat_Data.shooter_heat;//¼ÆËãÊ£ÓàÈÈÁ¿
+	Shoot_Heat_Data.heat_remaining = Shoot_Heat_Data.shooter_heat_limit - Shoot_Heat_Data.shooter_heat;//è®¡ç®—å‰©ä½™çƒ­é‡
     
-	if(Shoot_Heat_Data.heat_remaining<Shoot_Heat_Data.safe_heat_remaining)//Ê£ÓàÈÈÁ¿Ğ¡ÓÚ°²È«ÖµÔò²»ÈÃÉä
+	if(Shoot_Heat_Data.heat_remaining<Shoot_Heat_Data.safe_heat_remaining)//å‰©ä½™çƒ­é‡å°äºå®‰å…¨å€¼åˆ™ä¸è®©å°„
 		Dial_Heat_Flag=OFF;
 	else
 		Dial_Heat_Flag=ON;
 }
 
-//ĞéÄâÈÈÁ¿¼ÆËã£¬±ÜÃâ²ÃÅĞÏµÍ³ÈÈÁ¿·´À¡²»¼°Ê±
+//è™šæ‹Ÿçƒ­é‡è®¡ç®—ï¼Œé¿å…è£åˆ¤ç³»ç»Ÿçƒ­é‡åé¦ˆä¸åŠæ—¶
 void Virtual_Heat_Caculate(void)
 {
-//	//ĞéÄâÈÈÁ¿¼ÆËã
-//	if(Dial_Flag)//Èç¹ûÔÚ¿ª»ğÔòĞéÄâÈÈÁ¿¸ù¾İÉäÆµÔö¼Ó
+//	//è™šæ‹Ÿçƒ­é‡è®¡ç®—
+//	if(Dial_Flag)//å¦‚æœåœ¨å¼€ç«åˆ™è™šæ‹Ÿçƒ­é‡æ ¹æ®å°„é¢‘å¢åŠ 
 //	{
 //		Virtual_Heat+=100*Shoot_Heat_Data.shoot_freq/1000.0f*SHOOT_TASK_PERIOD;
 //	}
 //	
 //	
-//	if(    Dial_Flag)//Èç¹ûÔÚ¿ª»ğÔòĞéÄâÈÈÁ¿¸ù¾İÉäÆµÔö¼Ó
+//	if(    Dial_Flag)//å¦‚æœåœ¨å¼€ç«åˆ™è™šæ‹Ÿçƒ­é‡æ ¹æ®å°„é¢‘å¢åŠ 
 //	{
 //		Virtual_Heat+=100*Shoot_Heat_Data.shoot_freq/1000.0f*SHOOT_TASK_PERIOD;
 //	}
-	//×ÔÈ»ÀäÈ´
+	//è‡ªç„¶å†·å´
 	if(Virtual_Heat-(Shoot_Heat_Data.shooter_barrel_cooling_value/1000.0f*SHOOT_TASK_PERIOD)<0)
 		Virtual_Heat=0;
 	else
@@ -652,10 +651,10 @@ void Virtual_Heat_Caculate(void)
 
 
 /**
-  * @brief		½Ç¶È¹éÒ»»¯£º°ÑÈÎÒâ½Ç¶ÈÔ¼Êøµ½ [-PI, PI]
-  * @param[in]	ang£º´ı¹éÒ»½Ç¶È
+  * @brief		è§’åº¦å½’ä¸€åŒ–ï¼šæŠŠä»»æ„è§’åº¦çº¦æŸåˆ° [-PI, PI]
+  * @param[in]	angï¼šå¾…å½’ä¸€è§’åº¦
   * @param[out] none
-  * @retval		¹éÒ»½Ç¶È
+  * @retval		å½’ä¸€è§’åº¦
 */
 static float angleNormalize(float ang)
 {
@@ -664,22 +663,22 @@ static float angleNormalize(float ang)
     return ang;
 }
 /**
-  * @brief		²¦ÅÌµ¯²ÛÎ»ÖÃ»ñÈ¡
-  * @param[in]	n:µÈ·Ö·İÊı  x:ÒÑÖªÄ³Ò»¸öµÈ·Öµã½Ç¶È 
-  * @param[out]	outArr:´æ´¢½á¹ûÊı×é(ÈİÁ¿¡İn)
+  * @brief		æ‹¨ç›˜å¼¹æ§½ä½ç½®è·å–
+  * @param[in]	n:ç­‰åˆ†ä»½æ•°  x:å·²çŸ¥æŸä¸€ä¸ªç­‰åˆ†ç‚¹è§’åº¦ 
+  * @param[out]	outArr:å­˜å‚¨ç»“æœæ•°ç»„(å®¹é‡â‰¥n)
   * @retval		none
 */
 void Dial_Magazine_Pos_Get(uint16_t n, float x, float* arr)
 {
     if(n <= 1 || arr == NULL) return;
     float step = (2.0f * (float)3.14159265358979323846) / (float)n;
-    // ÏÈÉú³ÉËùÓĞµÈ·Öµã
+    // å…ˆç”Ÿæˆæ‰€æœ‰ç­‰åˆ†ç‚¹
     for(uint16_t i = 0; i < n; i++)
     {
         float curAng = x + (float)i * step;
         arr[i] = angleNormalize(curAng);
     }
-	//Ã°ÅİÅÅĞò´ÓĞ¡µ½´ó
+	//å†’æ³¡æ’åºä»å°åˆ°å¤§
     for(uint16_t i = 0; i < n - 1; i++)
 	{
 		for(uint16_t j = 0; j < n - 1 - i; j++)
@@ -694,24 +693,24 @@ void Dial_Magazine_Pos_Get(uint16_t n, float x, float* arr)
 	}
 }
 /**
-  * @brief		²¦ÅÌµ¯²Û³õÊ¼Î»ÖÃÑ¡Ôñ
+  * @brief		æ‹¨ç›˜å¼¹æ§½åˆå§‹ä½ç½®é€‰æ‹©
   * @param[in]	
   * @param[out]	
   * @retval		none
 */
 void Dial_Magazine_Init_Pos_Choose(uint16_t n,float x,float* arr)
 {
-	// °²È«ÅĞ¶Ï
+	// å®‰å…¨åˆ¤æ–­
     if (arr == NULL || n <= 0) return ;
 
-	float nearest = arr[n - 1];	// ÏÈµÈÓÚ×îºóÒ»¸ö×î´óµÄ½Ç¶È
+	float nearest = arr[n - 1];	// å…ˆç­‰äºæœ€åä¸€ä¸ªæœ€å¤§çš„è§’åº¦
 	
-    // Êı×éÒÑ¾­´ÓĞ¡µ½´óÅÅĞò£¬Ö±½Ó±éÀúÕÒ×îºóÒ»¸ö < x µÄÖµ
+    // æ•°ç»„å·²ç»ä»å°åˆ°å¤§æ’åºï¼Œç›´æ¥éå†æ‰¾æœ€åä¸€ä¸ª < x çš„å€¼
     for (uint16_t i = 0; i < n; i++) 
 	{
-        if (arr[i] < x+0.05) //ÕâÀïx+0.05ÊÇÎªÁË·ÀÖ¹»ù±¾µ½´ï¸ÃÎ»ÖÃÁË»¹Ñ¡ÔñÏÂÒ»¸öÎ»ÖÃ
+        if (arr[i] < x+0.05) //è¿™é‡Œx+0.05æ˜¯ä¸ºäº†é˜²æ­¢åŸºæœ¬åˆ°è¾¾è¯¥ä½ç½®äº†è¿˜é€‰æ‹©ä¸‹ä¸€ä¸ªä½ç½®
 		{
-            nearest = arr[i]; // ²»¶Ï¸üĞÂ£¬×îºóÁôÏÂµÄ¾ÍÊÇ×î½üµÄ
+            nearest = arr[i]; // ä¸æ–­æ›´æ–°ï¼Œæœ€åç•™ä¸‹çš„å°±æ˜¯æœ€è¿‘çš„
         }
     }
 	if(nearest != arr[n - 1])

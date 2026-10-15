@@ -2,6 +2,8 @@
 #define __REFEREE_H
 #include "main.h"
 #include "string.h"
+#include "remote_data.h"
+#include "crc_check.h"
 
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
 
@@ -15,16 +17,8 @@
 #define CHASSIS_REAL_TIME_POWER       	   digital_power_get.chassisPower.chassisPowerf										//底盘实时功率
 #define CHASSIS_BUFFER_ENERGY			   referee.power_heat_data.buffer_energy										//底盘缓冲能量
 
-/*通信协议
-frame_header (5-byte) 
-cmd_id (2-byte) 
-data (n-byte) 
-frame_tail (2-byte，CRC16，整包校验)
-*/
-#define    LEN_HEADER    5        //帧头长度
-#define    LEN_CMDID     2        //命令码长度
-#define    LEN_TAIL      2	      //帧尾CRC16
-
+/*通信协议、帧头结构 xFrameHeader 与 LEN_HEADER/LEN_CMDID/LEN_TAIL 统一定义在
+  公共仓 remote_data.h 中，这里不再重复定义，避免同名类型冲突*/
 
 /*frame_header 格式
 SOF      data_length   seq(数据包）    CRC8
@@ -32,16 +26,6 @@ SOF      data_length   seq(数据包）    CRC8
 /* 一帧数据 = frame_header(帧头) + cmd_id(命令码ID) + data(数据) + frame_tail(帧尾) */ 
 
 #define    FRAME_HEADER_SOF         (0xA5)  //帧头标识
-
-/* 自定义帧头 */
-typedef struct
-{
-	uint8_t  SOF;
-	uint16_t DataLength;
-	uint8_t  Seq;
-	uint8_t  CRC8;
-	
-}__attribute__((packed))xFrameHeader;
 
 typedef signed char int8_t;
 typedef signed short int int16_t;
