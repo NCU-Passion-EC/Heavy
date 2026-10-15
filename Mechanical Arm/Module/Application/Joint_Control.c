@@ -1,6 +1,6 @@
 /**
  * @file Joint_Control.c
- * @author  叶金荣
+ * @author  叶金荣、谢阳
  * @brief  关节电机控制模块
  * @version 1.0
  * @date 2026-10-11
@@ -101,32 +101,32 @@ void Joint_Motor_Enable(void)
 {
     if(Yaw_Measure.Error != 1)
     {
-        DM8009_ClearError(&FDCAN3_TxFrame,YAW_CANID);
-        DM8009_Enable(&FDCAN3_TxFrame,YAW_CANID);
+        DM8009_ClearError(&hfdcan3,YAW_CANID);
+        DM8009_Enable(&hfdcan3,YAW_CANID);
         Joint_Motor_Target_Init();
     }
     if(Pitch1_Measure.Error != 1)
     {
-        DM8009_ClearError(&FDCAN3_TxFrame,PITCH1_CANID);
-        DM8009_Enable(&FDCAN3_TxFrame,PITCH1_CANID);
+        DM8009_ClearError(&hfdcan3,PITCH1_CANID);
+        DM8009_Enable(&hfdcan3,PITCH1_CANID);
         Joint_Motor_Target_Init();
     }
     if(Pitch2_Measure.Error != 1)
     {
-        DM4340_ClearError(&FDCAN3_TxFrame,PITCH2_CANID);
-        DM4340_Enable(&FDCAN3_TxFrame,PITCH2_CANID);
+        DM4340_ClearError(&hfdcan3,PITCH2_CANID);
+        DM4340_Enable(&hfdcan3,PITCH2_CANID);
         Joint_Motor_Target_Init();
     }
     if(Roll1_Measure.Error != 1)
     {
-        DM4310_ClearError(&FDCAN3_TxFrame,ROLL1_CANID);
-        DM4310_Enable(&FDCAN3_TxFrame,ROLL1_CANID);
+        DM4310_ClearError(&hfdcan3,ROLL1_CANID);
+        DM4310_Enable(&hfdcan3,ROLL1_CANID);
         Joint_Motor_Target_Init();
     }
     if(Pitch3_Measure.Error != 1)
     {
-        DM4310_ClearError(&FDCAN3_TxFrame,PITCH3_CANID);
-        DM4310_Enable(&FDCAN3_TxFrame,PITCH3_CANID);
+        DM4310_ClearError(&hfdcan3,PITCH3_CANID);
+        DM4310_Enable(&hfdcan3,PITCH3_CANID);
         Joint_Motor_Target_Init();
     }
 	if(Yaw_Measure.Error == 1 && Pitch1_Measure.Error == 1 && Pitch2_Measure.Error == 1 \
@@ -140,23 +140,23 @@ void Joint_Motor_Disable(void)
 {
     if(Yaw_Measure.Error == 1)
     {
-        DM8009_Disable(&FDCAN3_TxFrame,YAW_CANID);
+        DM8009_Disable(&hfdcan3,YAW_CANID);
     }
     if(Pitch1_Measure.Error == 1)
     {
-        DM8009_Disable(&FDCAN3_TxFrame,PITCH1_CANID);
+        DM8009_Disable(&hfdcan3,PITCH1_CANID);
     }
     if(Pitch2_Measure.Error == 1)
     {
-        DM4340_Disable(&FDCAN3_TxFrame,PITCH2_CANID);
+        DM4340_Disable(&hfdcan3,PITCH2_CANID);
     }
     if(Roll1_Measure.Error == 1)
     {
-        DM4310_Disable(&FDCAN3_TxFrame,ROLL1_CANID);
+        DM4310_Disable(&hfdcan3,ROLL1_CANID);
     }
     if(Pitch3_Measure.Error == 1)
     {
-        DM4310_Disable(&FDCAN3_TxFrame,PITCH3_CANID);
+        DM4310_Disable(&hfdcan3,PITCH3_CANID);
     }   
     Arm_Status.IsAllEnable = Fault;
 }
@@ -164,11 +164,11 @@ void Joint_Motor_Disable(void)
 // 电机设置零点
 void Joint_Motor_SetZeroPosition(void)
 {
-    DM8009_SetZeroPosition(&FDCAN3_TxFrame,YAW_CANID);
-    DM8009_SetZeroPosition(&FDCAN3_TxFrame,PITCH1_CANID);
-    DM4340_SetZeroPosition(&FDCAN3_TxFrame,PITCH2_CANID);
-    DM4310_SetZeroPosition(&FDCAN3_TxFrame,ROLL1_CANID);
-    DM4310_SetZeroPosition(&FDCAN3_TxFrame,PITCH3_CANID);
+    DM8009_SetZeroPosition(&hfdcan3,YAW_CANID);
+    DM8009_SetZeroPosition(&hfdcan3,PITCH1_CANID);
+    DM4340_SetZeroPosition(&hfdcan3,PITCH2_CANID);
+    DM4310_SetZeroPosition(&hfdcan3,ROLL1_CANID);
+    DM4310_SetZeroPosition(&hfdcan3,PITCH3_CANID);
 }
 
 // 电机控制
@@ -177,11 +177,11 @@ void Joint_Motor_Control(void)
     Joint_Motor_Target_Limit();
     Joint_Motor_PID_Calc();
     // FDCAN3发送
-    DM8009_Torque_Control(&FDCAN3_TxFrame,YAW_CANID,Yaw_PID.pos_out * Arm_Status.IsAllEnable);
-    DM8009_Torque_Control(&FDCAN3_TxFrame,PITCH1_CANID,Pitch1_PID.pos_out * Arm_Status.IsAllEnable);
-    DM4340_Torque_Control(&FDCAN3_TxFrame,PITCH2_CANID,Pitch2_PID.pos_out * Arm_Status.IsAllEnable);
-    DM4310_Torque_Control(&FDCAN3_TxFrame,ROLL1_CANID,Roll1_PID.pos_out * Arm_Status.IsAllEnable);  
-    DM4310_Torque_Control(&FDCAN3_TxFrame,PITCH3_CANID,Pitch3_PID.pos_out * Arm_Status.IsAllEnable);
+    DM8009_Torque_Control(&hfdcan3,YAW_CANID,Yaw_PID.pos_out * Arm_Status.IsAllEnable);
+    DM8009_Torque_Control(&hfdcan3,PITCH1_CANID,Pitch1_PID.pos_out * Arm_Status.IsAllEnable);
+    DM4340_Torque_Control(&hfdcan3,PITCH2_CANID,Pitch2_PID.pos_out * Arm_Status.IsAllEnable);
+    DM4310_Torque_Control(&hfdcan3,ROLL1_CANID,Roll1_PID.pos_out * Arm_Status.IsAllEnable);  
+    DM4310_Torque_Control(&hfdcan3,PITCH3_CANID,Pitch3_PID.pos_out * Arm_Status.IsAllEnable);
 }
 
 void Remote_Mode_SetTarget(RC_Pos_Delta_t *d)

@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_PWR_LDO_SUPPLY,USE_HAL_DRIVER,STM32H723xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/RTOS2/Include;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../App_Task;../Board_BSP;../Module/Application;../Module/Communication;../Module/Motor_Driver;..\..\external\rm-common\algo</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/RTOS2/Include;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../App_Task;../Board_BSP;../Module/Application;../Module/Communication;..\..\external\rm-common\algo;..\..\external\rm-common\devices;..\..\external\rm-common\interfaces</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -763,22 +763,22 @@
             <File>
               <FileName>DM4310.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Motor_Driver\DM4310.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\DM4310.c</FilePath>
             </File>
             <File>
               <FileName>DM4340.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Motor_Driver\DM4340.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\DM4340.c</FilePath>
             </File>
             <File>
               <FileName>DM8009.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Motor_Driver\DM8009.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\DM8009.c</FilePath>
             </File>
             <File>
               <FileName>M2006.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Motor_Driver\M2006.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\M2006.c</FilePath>
             </File>
           </Files>
         </Group>

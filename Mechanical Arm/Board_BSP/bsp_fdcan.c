@@ -11,9 +11,8 @@
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "bsp_fdcan.h"
-#include "DM4310.h"
-#include "DM4340.h"
-#include "DM8009.h"
+#include "can_port.h"
+#include "motor_def.h"
 /* 内部宏定义 ----------------------------------------------------------------*/
 
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
@@ -52,8 +51,13 @@ FDCAN_TxFrame_TypeDef FDCAN3_TxFrame = {        //FDCAN3发送帧
   .Header.MessageMarker = 0,
 };
 FDCAN_RxFrame_TypeDef FDCAN1_RxFrame;          //FDCAN1接收帧
-FDCAN_RxFrame_TypeDef FDCAN2_RxFrame;          //FDCAN2接收帧 
+FDCAN_RxFrame_TypeDef FDCAN2_RxFrame;          //FDCAN2接收帧
 FDCAN_RxFrame_TypeDef FDCAN3_RxFrame;          //FDCAN3接收帧
+
+/* 电机反馈实例 --------------------------------------------------*/
+DM8009_Pack_t Yaw_Measure, Pitch1_Measure;
+DM4340_Pack_t Pitch2_Measure;
+DM4310_Pack_t Roll1_Measure, Pitch3_Measure;
 /* 内部变量 ------------------------------------------------------------------*/
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
@@ -177,24 +181,49 @@ void HAL_FDCAN_RxFifo1Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo1ITs)
 	    {
 			case YAW_MASTER_ID:
 			{
-				DM8009_Conversion(&Yaw_Measure, &FDCAN3_RxFrame);
+				DM8009_Conversion(&Yaw_Measure, FDCAN3_RxFrame.Data);
 			}break;
 			case PITCH1_MASTER_ID:
 			{
-				DM8009_Conversion(&Pitch1_Measure,&FDCAN3_RxFrame);
+				DM8009_Conversion(&Pitch1_Measure,FDCAN3_RxFrame.Data);
 			}break;
 			case PITCH2_MASTER_ID:
 			{
-				DM4340_Conversion(&Pitch2_Measure,&FDCAN3_RxFrame);
+				DM4340_Conversion(&Pitch2_Measure,FDCAN3_RxFrame.Data);
 			}break;
 			case ROLL1_MASTER_ID:
 			{
-				DM4310_Conversion(&Roll1_Measure,&FDCAN3_RxFrame);
+				DM4310_Conversion(&Roll1_Measure,FDCAN3_RxFrame.Data);
 			}break;
 			case PITCH3_MASTER_ID:
 			{
-				DM4310_Conversion(&Pitch3_Measure,&FDCAN3_RxFrame);
+				DM4310_Conversion(&Pitch3_Measure,FDCAN3_RxFrame.Data);
 			}
 	    }
 	}
+}
+
+/**
+  * @brief		 统一总线发送接口的FDCAN实现
+  * @param[in]    handle: FDCAN句柄 (FDCAN_HandleTypeDef*)
+  * @param[in]    std_id: 标准帧标识符
+  * @param[in]    data: 8 字节数据
+  * @retval		 0 成功, 非 0 失败
+  * @attention  公共仓电机协议通过本接口发送, 与具体外设解耦; 此处FDCAN按经典CAN帧格式发送
+*/
+int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
+{
+	FDCAN_TxHeaderTypeDef tx_header;
+	tx_header.Identifier = std_id;
+	tx_header.IdType = FDCAN_STANDARD_ID;
+	tx_header.TxFrameType = FDCAN_DATA_FRAME;
+	tx_header.FDFormat = FDCAN_CLASSIC_CAN;
+	tx_header.DataLength = FDCAN_DLC_BYTES_8;
+	tx_header.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+	tx_header.BitRateSwitch = FDCAN_BRS_OFF;
+	tx_header.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
+	tx_header.MessageMarker = 0;
+
+	return (HAL_FDCAN_AddMessageToTxFifoQ((FDCAN_HandleTypeDef *)handle,
+	                                      &tx_header, (uint8_t *)data) == HAL_OK) ? 0 : -1;
 }

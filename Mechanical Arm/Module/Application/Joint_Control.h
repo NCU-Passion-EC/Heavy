@@ -1,12 +1,7 @@
 #ifndef __JOINT_CONTROL_H
 #define __JOINT_CONTROL_H
 
-#include "DM4310.h"
-#include "DM4340.h"
-#include "DM8009.h"
-#include "M2006.h"
-
-
+#include "motor_def.h"
 
 typedef enum
 {
