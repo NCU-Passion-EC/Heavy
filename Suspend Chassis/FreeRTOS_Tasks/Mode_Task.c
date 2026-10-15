@@ -14,7 +14,7 @@ uint8_t Move_Mode_Last;			// 底盘上一个运动模式
 uint8_t Balance_Init_Flag;		// 平衡模式初始化标志位
 
 void Chassis_Slant_Dectect_Schmitt(IMU_t *imu);		// 施密特触发的底盘倾斜状态检测
-void Chassis_Step_Climb_Dectect(IMU_t *imu, DM4340P_Pack_t *joint_motor);	// 上台阶状态检测
+void Chassis_Step_Climb_Dectect(IMU_t *imu, DM4340_Pack_t *joint_motor);	// 上台阶状态检测
 
 void Mode_Task(void *argument)
 {
@@ -161,12 +161,12 @@ void Chassis_Slant_Dectect_Schmitt(IMU_t *imu)
 /**
 * @brief:      	上台阶时的状态检测
 * @param[in]:   IMU_t *imu：IMU结构体，实际用到的只有pitch
-				DM4340P_Pack_t *joint_motor：关节电机结构体
+				DM4340_Pack_t *joint_motor：关节电机结构体
 * @retval:     	none
 * @details:    	none
 * @attention:   none
 **/
-void Chassis_Step_Climb_Dectect(IMU_t *imu, DM4340P_Pack_t *joint_motor)
+void Chassis_Step_Climb_Dectect(IMU_t *imu, DM4340_Pack_t *joint_motor)
 {
 	switch (Chassis_Step_State)
 	{

@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F407xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../Boards_BSP;../Module/Module-Communication;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../FreeRTOS_Tasks;../Module/Module-Application;..\..\external\rm-common\algo;..\..\external\rm-common\imu;..\..\external\rm-common\utils</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../Boards_BSP;../Module/Module-Communication;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../FreeRTOS_Tasks;../Module/Module-Application;..\..\external\rm-common\algo;..\..\external\rm-common\imu;..\..\external\rm-common\utils;..\..\external\rm-common\devices;..\..\external\rm-common\interfaces</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -1709,11 +1709,6 @@
           <GroupName>Module/Communication</GroupName>
           <Files>
             <File>
-              <FileName>M3508.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Module\Module-Communication\M3508.c</FilePath>
-            </File>
-            <File>
               <FileName>remote_data.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Module\Module-Communication\remote_data.c</FilePath>
@@ -1721,7 +1716,12 @@
             <File>
               <FileName>DM4340.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\Module\Module-Communication\DM4340.c</FilePath>
+              <FilePath>..\..\external\rm-common\devices\DM4340.c</FilePath>
+            </File>
+            <File>
+              <FileName>M3508.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\external\rm-common\devices\M3508.c</FilePath>
             </File>
           </Files>
         </Group>

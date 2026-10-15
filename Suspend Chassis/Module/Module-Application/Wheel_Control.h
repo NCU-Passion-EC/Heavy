@@ -1,7 +1,8 @@
 #ifndef __WHEEL_CONTROL_H__
 #define __WHEEL_CONTROL_H__
 
-#include "M3508.h"
+#include "motor_def.h"
+#include "can.h"
 
 typedef struct
 {

@@ -25,6 +25,8 @@ jobs:
             project: Custom Controller/MDK-ARM/Custom Controller.uvprojx
           - name: Mechanical Arm
             project: Mechanical Arm/MDK-ARM/Arm_Algorithm.uvprojx
+          - name: Suspend Chassis
+            project: Suspend Chassis/MDK-ARM/Suspend_Chassis.uvprojx
     steps:
       - uses: actions/checkout@v4
         with:

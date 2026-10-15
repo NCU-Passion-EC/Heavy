@@ -11,11 +11,14 @@
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "bsp_can.h"
-#include "M3508.h"
-#include "DM4340.h"
+#include "can_port.h"
+#include "motor_def.h"
 /* 内部宏定义 ----------------------------------------------------------------*/
 
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
+DM4340_Pack_t Joint_Motor[NUM_OF_JOINT];
+M3508_motor_measure_t Wheel_Motor[NUM_OF_Wheel];
+M3508_motor_measure_t Track_Motor[NUM_OF_TRACK];
 
 /* 内部变量 ------------------------------------------------------------------*/
 CAN_RxHeaderTypeDef  CAN1_Rx_Header;
@@ -77,16 +80,16 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		switch(CAN1_Rx_Header.StdId)
 		{
 			case LF_JOINT_MOTOR_MASTERID:
-				DM4340P_Conversion(&Joint_Motor[LF_JOINT_MOTOR],CAN1_RX_Data);
+				DM4340_Conversion(&Joint_Motor[LF_JOINT_MOTOR],CAN1_RX_Data);
 				break;
 			case RF_JOINT_MOTOR_MASTERID:
-				DM4340P_Conversion(&Joint_Motor[RF_JOINT_MOTOR],CAN1_RX_Data);
+				DM4340_Conversion(&Joint_Motor[RF_JOINT_MOTOR],CAN1_RX_Data);
 				break;
 			case RR_JOINT_MOTOR_MASTERID:
-				DM4340P_Conversion(&Joint_Motor[RR_JOINT_MOTOR],CAN1_RX_Data);
+				DM4340_Conversion(&Joint_Motor[RR_JOINT_MOTOR],CAN1_RX_Data);
 				break;
 			case LR_JOINT_MOTOR_MASTERID:
-				DM4340P_Conversion(&Joint_Motor[LR_JOINT_MOTOR],CAN1_RX_Data);
+				DM4340_Conversion(&Joint_Motor[LR_JOINT_MOTOR],CAN1_RX_Data);
 				break;
 			default:
 				break;
@@ -121,3 +124,27 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		}
 	}
 }
+
+/**
+  * @brief		 统一总线发送接口的CAN实现
+  * @param[out]	 none
+  * @param[in]    handle: CAN句柄 (CAN_HandleTypeDef*)
+  * @param[in]    std_id: 标准帧标识符
+  * @param[in]    data: 8 字节数据
+  * @retval		 0 成功, 非 0 失败
+  * @attention  公共仓电机协议通过本接口发送, 与具体外设解耦
+*/
+int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
+{
+	CAN_TxHeaderTypeDef tx_header;
+	uint32_t tx_mailbox;
+
+	tx_header.StdId = std_id;
+	tx_header.IDE = CAN_ID_STD;
+	tx_header.RTR = CAN_RTR_DATA;
+	tx_header.DLC = 8;
+
+	return (HAL_CAN_AddTxMessage((CAN_HandleTypeDef *)handle, &tx_header,
+	                             (uint8_t *)data, &tx_mailbox) == HAL_OK) ? 0 : -1;
+}
+

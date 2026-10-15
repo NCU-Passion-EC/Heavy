@@ -1,10 +1,11 @@
 #ifndef __JOINT_CONTROL_H__
 #define __JOINT_CONTROL_H__
 
-#include "DM4340.h"
+#include "motor_def.h"
+#include "can.h"
 
 // 关节电机控制指令发送
-#define Joint_Torque_Control(CANID, Torque) DM4340P_MIT_Control(&hcan1, CANID, 0.0f, 0.0f, 0.0f, Torque*0.0f, Torque)
+#define Joint_Torque_Control(CANID, Torque) DM4340_MIT_Control(&hcan1, CANID, 0.0f, 0.0f, 0.0f, Torque*0.0f, Torque)
 
 // 因为正对关节电机，返回编码角度逆时针转为正，顺时针为负
 // 由于机械结构设计的缺陷，前后腿最好不要往中间转，容易卡到

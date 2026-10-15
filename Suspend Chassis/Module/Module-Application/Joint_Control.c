@@ -43,7 +43,7 @@ void Joint_Motor_Zero_Position(void)
 {
     for (int i = 0; i < NUM_OF_JOINT; i++)
     {
-        DM4340P_SetZeroPosition(&hcan1, LF_JOINT_MOTOR_CANID + i);
+        DM4340_SetZeroPosition(&hcan1, LF_JOINT_MOTOR_CANID + i);
     }
 }
 
@@ -59,7 +59,7 @@ void Joint_Motor_Enable(void)
     for (int i = 0; i < NUM_OF_JOINT; i++)
     {
 		if(Joint_Motor[i].Error == 0)
-			DM4340P_Enable(&hcan1, LF_JOINT_MOTOR_CANID + i);
+			DM4340_Enable(&hcan1, LF_JOINT_MOTOR_CANID + i);
     }
 }
 
