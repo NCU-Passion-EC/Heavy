@@ -12,7 +12,8 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 # ---- 1. board list: add boards here (explicit; name != dir name) ----
 $boards = @(
     @{ Name = 'Gimbal'; Project = 'Gimbal\MDK-ARM\Gimbal.uvprojx' }, 
-    @{ Name = 'Custom Controller'; Project = 'Custom Controller\MDK-ARM\Custom Controller.uvprojx' }
+    @{ Name = 'Custom Controller'; Project = 'Custom Controller\MDK-ARM\Custom Controller.uvprojx' },
+    @{ Name = 'Mechanical Arm'; Project = 'Mechanical Arm\MDK-ARM\Arm_Algorithm.uvprojx' }
     # @{ Name = 'Suspend'; Project = 'Suspend Chassis\MDK-ARM\Suspend Chassis.uvprojx' }   # example, after submodule switch
 )
 

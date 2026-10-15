@@ -23,6 +23,8 @@ jobs:
             project: Gimbal/MDK-ARM/Gimbal.uvprojx
           - name: Custom Controller
             project: Custom Controller/MDK-ARM/Custom Controller.uvprojx
+          - name: Mechanical Arm
+            project: Mechanical Arm/MDK-ARM/Arm_Algorithm.uvprojx
     steps:
       - uses: actions/checkout@v4
         with:
