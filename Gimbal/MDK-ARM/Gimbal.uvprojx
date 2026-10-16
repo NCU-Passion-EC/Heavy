@@ -476,9 +476,9 @@
               <FilePath>..\FreeRTOS_Task\overall_task.c</FilePath>
             </File>
             <File>
-              <FileName>detection_task .c</FileName>
+              <FileName>detection_task.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\FreeRTOS_Task\detection_task .c</FilePath>
+              <FilePath>..\FreeRTOS_Task\detection_task.c</FilePath>
             </File>
             <File>
               <FileName>remote_task.c</FileName>

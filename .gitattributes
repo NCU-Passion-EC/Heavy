@@ -4,3 +4,8 @@
 *.cpp text eol=lf
 *.md  text eol=lf
 *.txt text eol=lf
+*.sct text eol=crlf
+*.uvprojx text eol=crlf
+*.uvoptx text eol=crlf
+*.dbgconf text eol=crlf
+*.base@* text eol=crlf

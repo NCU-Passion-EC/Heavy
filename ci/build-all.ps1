@@ -35,7 +35,7 @@ if ($boards.Count -eq 0) {
 
 $boardNames = @{}
 foreach ($entry in $boards) {
-    foreach ($property in @('Name', 'Artifact', 'Project')) {
+    foreach ($property in @('Name', 'Artifact', 'Project', 'Hex')) {
         if (-not $entry.Contains($property) -or [string]::IsNullOrWhiteSpace([string]$entry[$property])) {
             throw ('Board config is missing {0} in {1}' -f $property, $configPath)
         }
@@ -51,6 +51,11 @@ foreach ($entry in $boards) {
     if (-not (Test-Path -LiteralPath $projectPath -PathType Leaf)) {
         throw ('Project not found for {0}: {1}' -f $name, $projectPath)
     }
+
+    $hexParent = Split-Path -Parent (Join-Path $repoRoot ([string]$entry.Hex -replace '/', '\'))
+    if (-not (Test-Path -LiteralPath $hexParent -PathType Container)) {
+        throw ('Hex output directory not found for {0}: {1}' -f $name, $hexParent)
+    }
 }
 
 if ($ListMatrix) {
@@ -60,6 +65,7 @@ if ($ListMatrix) {
                 board    = [string]$entry.Name
                 artifact = [string]$entry.Artifact
                 project  = [string]$entry.Project
+                hex      = [string]$entry.Hex
             }
         }
     )
@@ -137,6 +143,46 @@ foreach ($entry in $selectedBoards) {
     $process = Start-Process -FilePath $Uv4 -ArgumentList $arguments -Wait -PassThru
     $exitCode = $process.ExitCode
     $ok = ($exitCode -eq 0) -or ($AllowWarnings -and $exitCode -eq 1)
+
+    $hexPattern = Join-Path $repoRoot ([string]$entry.Hex -replace '/', '\')
+    $hexFiles = @()
+    if ($ok) {
+        $hexFiles = @(Get-ChildItem -Path $hexPattern -File | Sort-Object LastWriteTime -Descending)
+        if ($hexFiles.Count -eq 0) {
+            $ok = $false
+            Write-Output ('ERROR: build produced no Hex file for {0}: {1}' -f $entry.Name, $hexPattern)
+        }
+    }
+
+    if ($ok) {
+        $hexMetadata = @()
+        foreach ($hexFile in $hexFiles) {
+            $copiedHex = Join-Path $OutputDirectory $hexFile.Name
+            Copy-Item -LiteralPath $hexFile.FullName -Destination $copiedHex -Force
+            $hash = Get-FileHash -LiteralPath $copiedHex -Algorithm SHA256
+            $hexMetadata += [PSCustomObject]@{
+                file   = $hexFile.Name
+                bytes  = $hexFile.Length
+                sha256 = $hash.Hash.ToLowerInvariant()
+            }
+        }
+
+        $repoCommit = ([string](& git -C $repoRoot rev-parse HEAD 2>$null)).Trim()
+        $commonCommit = ([string](& git -C (Join-Path $repoRoot 'external\rm-common') rev-parse HEAD 2>$null)).Trim()
+        $metadata = [ordered]@{
+            schemaVersion   = 1
+            board           = [string]$entry.Name
+            artifact        = [string]$entry.Artifact
+            project         = [string]$entry.Project
+            repository      = $repoCommit
+            rmCommon        = $commonCommit
+            uv4             = $Uv4
+            builtAtUtc      = (Get-Date).ToUniversalTime().ToString('o')
+            hex             = @($hexMetadata)
+        }
+        $metadataPath = Join-Path $OutputDirectory ([string]$entry.Artifact + '.build-info.json')
+        $metadata | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $metadataPath -Encoding UTF8
+    }
 
     if (-not $ok) {
         $failures++

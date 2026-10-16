@@ -16,16 +16,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: board-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   plan:
     runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 5
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
         with:
+          submodules: recursive
           token: '${{ secrets.PAT_TOKEN || github.token }}'
           persist-credentials: false
+
+      - name: Validate repository
+        shell: powershell
+        run: .\ci\validate-repo.ps1
 
       - name: Read board matrix
         id: matrix
@@ -41,6 +51,7 @@ jobs:
   build:
     needs: plan
     runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -62,12 +73,16 @@ jobs:
           & .\ci\build-all.ps1 -Board $env:BOARD_NAME -OutputDirectory $output
           exit $LASTEXITCODE
 
+      - name: Verify generated files are clean
+        shell: powershell
+        run: |
+          git status --short
+          git diff --exit-code
+
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: |
-            **/*.hex
-            ci/out/${{ matrix.artifact }}
+          path: ci/out/${{ matrix.artifact }}
           if-no-files-found: warn
