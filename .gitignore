@@ -56,6 +56,8 @@ bin/
 *.elf
 # Intel HEX格式固件（常用于MCU烧录）
 *.hex
+ci/logs/
+ci/out/
 # 原始二进制固件（无地址信息）
 *.bin
 # 通用输出文件

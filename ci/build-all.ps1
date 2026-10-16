@@ -1,57 +1,162 @@
-# build-all.ps1 - local board build matrix + MANIFEST lock check
-# ASCII-only comments: Windows PowerShell 5.1 reads BOM-less .ps1 as ANSI.
+# build-all.ps1 - shared board build entry point for local use and GitHub Actions.
+# Keep comments ASCII-only because Windows PowerShell 5.1 reads BOM-less files as ANSI.
+[CmdletBinding(DefaultParameterSetName = 'Build')]
 param(
-    [string]$Uv4 = "F:\Keil\UV4\UV4.exe"
+    [Parameter(Mandatory = $true, ParameterSetName = 'ListMatrix')]
+    [switch]$ListMatrix,
+
+    [Parameter(ParameterSetName = 'Build')]
+    [string]$Board,
+
+    [Parameter(ParameterSetName = 'Build')]
+    [string]$Uv4 = $(if ($env:UV4) { $env:UV4 } else { 'F:\Keil\UV4\UV4.exe' }),
+
+    [Parameter(ParameterSetName = 'Build')]
+    [string]$OutputDirectory,
+
+    [Parameter(ParameterSetName = 'Build')]
+    [switch]$AllowWarnings
 )
-$ErrorActionPreference = "Stop"
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$logDir   = Join-Path $PSScriptRoot "logs"
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
 
-# ---- 1. board list: add boards here (explicit; name != dir name) ----
-$boards = @(
-    @{ Name = 'Gimbal'; Project = 'Gimbal\MDK-ARM\Gimbal.uvprojx' }, 
-    @{ Name = 'Custom Controller'; Project = 'Custom Controller\MDK-ARM\Custom Controller.uvprojx' },
-    @{ Name = 'Mechanical Arm'; Project = 'Mechanical Arm\MDK-ARM\Arm_Algorithm.uvprojx' },
-    @{ Name = 'Suspend'; Project = 'Suspend Chassis\MDK-ARM\Suspend_Chassis.uvprojx' }   # example, after submodule switch
-)
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$configPath = Join-Path $PSScriptRoot 'boards.psd1'
+$config = Import-PowerShellDataFile -Path $configPath
+if (-not $config.Contains('Boards')) {
+    throw ('Board config is missing Boards in {0}' -f $configPath)
+}
+$boards = @($config.Boards)
 
-# ---- 2. MANIFEST lock check (before building) ----
-$fail = 0
-$manifest = Join-Path $repoRoot "MANIFEST.md"
-if (Test-Path $manifest) {
-    $expected = [regex]::Match((Get-Content $manifest -Raw), 'rm-common:\s*([0-9a-fA-F]{40})').Groups[1].Value
-    if ($expected) {
-        $subStatus = git -C $repoRoot submodule status 2>$null
-        $actual = if ($subStatus -match '([0-9a-fA-F]{40})\s+external/rm-common') { $Matches[1] } else { "" }
-        Write-Output ("rm-common locked: {0} (MANIFEST expects {1})" -f $actual, $expected)
-        if ($actual -ne $expected) {
-            Write-Output "MANIFEST MISMATCH: run 'git submodule update --remote external/rm-common' and update MANIFEST.md"
-            $fail++
+if ($boards.Count -eq 0) {
+    throw ('No boards found in {0}' -f $configPath)
+}
+
+$boardNames = @{}
+foreach ($entry in $boards) {
+    foreach ($property in @('Name', 'Artifact', 'Project')) {
+        if (-not $entry.Contains($property) -or [string]::IsNullOrWhiteSpace([string]$entry[$property])) {
+            throw ('Board config is missing {0} in {1}' -f $property, $configPath)
         }
     }
+
+    $name = [string]$entry.Name
+    if ($boardNames.ContainsKey($name)) {
+        throw ('Duplicate board name {0} in {1}' -f $name, $configPath)
+    }
+    $boardNames[$name] = $true
+
+    $projectPath = Join-Path $repoRoot ([string]$entry.Project -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $projectPath -PathType Leaf)) {
+        throw ('Project not found for {0}: {1}' -f $name, $projectPath)
+    }
+}
+
+if ($ListMatrix) {
+    $include = @(
+        foreach ($entry in $boards) {
+            [PSCustomObject]@{
+                board    = [string]$entry.Name
+                artifact = [string]$entry.Artifact
+                project  = [string]$entry.Project
+            }
+        }
+    )
+    $matrix = [PSCustomObject]@{ include = $include }
+    Write-Output ($matrix | ConvertTo-Json -Compress -Depth 5)
+    return
+}
+
+function Assert-CommonLock {
+    $manifestPath = Join-Path $repoRoot 'MANIFEST.md'
+    $submodulePath = Join-Path $repoRoot 'external\rm-common'
+
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+        throw 'Missing MANIFEST.md'
+    }
+    if (-not (Test-Path -LiteralPath $submodulePath -PathType Container)) {
+        throw ('Missing submodule directory: {0}' -f $submodulePath)
+    }
+
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw
+    $match = [regex]::Match($manifest, '(?m)^rm-common:\s*([0-9a-fA-F]{40})\s*$')
+    if (-not $match.Success) {
+        throw 'MANIFEST.md does not contain a valid rm-common commit'
+    }
+    $expected = $match.Groups[1].Value.ToLowerInvariant()
+
+    $actual = & git -C $submodulePath rev-parse HEAD 2>$null
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace([string]$actual)) {
+        throw 'Unable to read the rm-common submodule commit'
+    }
+    $actual = ([string]$actual).Trim().ToLowerInvariant()
+
+    if ($actual -ne $expected) {
+        throw ('rm-common mismatch: MANIFEST={0} submodule={1}' -f $expected, $actual)
+    }
+    Write-Output ('rm-common locked: {0}' -f $actual)
+}
+
+if ($Board) {
+    $selectedBoards = @($boards | Where-Object { [string]$_.Name -eq $Board })
+    if ($selectedBoards.Count -eq 0) {
+        throw ('Unknown board {0}. Available boards: {1}' -f $Board, ($boardNames.Keys -join ', '))
+    }
 } else {
-    Write-Output "WARN: MANIFEST.md not found, skip lock check"
+    $selectedBoards = $boards
 }
 
-# ---- 3. build each board ----
+Assert-CommonLock
+
+if (-not (Test-Path -LiteralPath $Uv4 -PathType Leaf)) {
+    throw ('Keil UV4 not found: {0}' -f $Uv4)
+}
+$Uv4 = (Resolve-Path -LiteralPath $Uv4).Path
+
+if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
+    $OutputDirectory = Join-Path $repoRoot 'ci\logs'
+} elseif (-not [IO.Path]::IsPathRooted($OutputDirectory)) {
+    $OutputDirectory = Join-Path $repoRoot $OutputDirectory
+}
+New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+
 $results = @()
-foreach ($b in $boards) {
-    $proj = Join-Path $repoRoot $b.Project
-    $log  = Join-Path $logDir ($b.Name + ".log")
-    Write-Output ("Building {0} ..." -f $b.Name)
-    $p = Start-Process -FilePath $Uv4 -ArgumentList '-b', ('"' + $proj + '"'), '-o', ('"' + $log + '"'), '-j0' -Wait -PassThru
-    $code = $p.ExitCode
-    $ok   = ($code -le 1)
-    if (-not $ok) { $fail++ }
-    $results += [PSCustomObject]@{ Name = $b.Name; Code = $code; Status = $(if ($ok) { "OK" } else { "FAIL" }) }
-    Write-Output ("  -> {0} (exit {1})" -f $(if ($ok) { "OK" } else { "FAIL" }), $code)
+$failures = 0
+
+foreach ($entry in $selectedBoards) {
+    $projectPath = (Resolve-Path -LiteralPath (Join-Path $repoRoot ([string]$entry.Project -replace '/', '\'))).Path
+    $logPath = Join-Path $OutputDirectory ([string]$entry.Artifact + '.log')
+    if (Test-Path -LiteralPath $logPath) {
+        Remove-Item -LiteralPath $logPath -Force
+    }
+
+    Write-Output ('Building {0} ...' -f $entry.Name)
+    $quote = [char]34
+    $arguments = '-b {0}{1}{0} -o {0}{2}{0} -j0' -f $quote, $projectPath, $logPath
+    $process = Start-Process -FilePath $Uv4 -ArgumentList $arguments -Wait -PassThru
+    $exitCode = $process.ExitCode
+    $ok = ($exitCode -eq 0) -or ($AllowWarnings -and $exitCode -eq 1)
+
+    if (-not $ok) {
+        $failures++
+    }
+    $status = if ($ok) { 'OK' } else { 'FAIL' }
+    $results += [PSCustomObject]@{
+        Name   = [string]$entry.Name
+        Code   = $exitCode
+        Status = $status
+        Log    = $logPath
+    }
+    Write-Output ('  -> {0} (exit {1})' -f $status, $exitCode)
 }
 
-# ---- 4. summary ----
-Write-Output "========================"
-$results | Format-Table -AutoSize
-Write-Output ("TOTAL={0} FAIL={1}" -f $results.Count, $fail)
-if ($fail -gt 0) { exit 1 }
-Write-Output "ALL BOARDS OK."
+Write-Output '========================'
+$results | Format-Table -AutoSize | Out-Host
+Write-Output ('TOTAL={0} FAIL={1}' -f $results.Count, $failures)
+
+if ($failures -gt 0) {
+    exit 1
+}
+Write-Output 'ALL SELECTED BOARDS OK.'
+exit 0
