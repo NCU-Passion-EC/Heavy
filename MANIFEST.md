@@ -16,4 +16,4 @@ Update the lock with:
 An upgrade commit must contain both the `external/rm-common` Gitlink and this
 manifest change. Never update only one of them.
 
-rm-common: b97457e6d499d2b8a51b057d1f1e61b26fe0ef5b
+rm-common: 8ca6ea3d4701b59721bdf6f8c7d0e30d6b9133c3
