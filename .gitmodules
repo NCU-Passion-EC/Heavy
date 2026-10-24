@@ -1,0 +1,3 @@
+[submodule "libs/rm-common"]
+	path = libs/rm-common
+	url = https://github.com/NCU-Passion-EC/rm-common.git
