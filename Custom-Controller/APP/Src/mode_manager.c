@@ -6,7 +6,7 @@
 
 #define ENCODER_RANGE  80  //限制编码器范围
 
-ControlMode_e current_mode = FREE_MODE;
+ControlMode_e current_mode = FREE_MODE; // 全局变量，方便调试
 
 // 内部函数，处理按键切模式
 static void Handle_Mode_Change(void)

@@ -98,7 +98,7 @@ int main(void)
   MX_TIM2_Init();
   MX_UART8_Init();
   /* USER CODE BEGIN 2 */
-  HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL);
+  HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL);  // 记得开启编码器时钟
   /* USER CODE END 2 */
 
   /* Init scheduler */

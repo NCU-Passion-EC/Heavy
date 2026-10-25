@@ -1,19 +1,6 @@
 #include "motor_control.h"
 #include "arm_gravity_compensation.h"
-
-float Yaw_Motor_Target_Pos;
-float Pitch1_Motor_Target_Pos;
-float Pitch2_Motor_Target_Pos;
-float Pitch3_Motor_Target_Pos;
-float Roll1_Motor_Target_Pos;
-float Roll2_Motor_Target_Pos;
-
-float Yaw_Motor_Lock_Pos;
-float Pitch1_Motor_Lock_Pos;
-float Pitch2_Motor_Lock_Pos;
-float Pitch3_Motor_Lock_Pos;
-float Roll1_Motor_Lock_Pos;
-float Roll2_Motor_Lock_Pos;
+#include "motor_config.h"
 
 Arm_Gravity_Torque_t Tor_Comp;
 Arm_Gravity_Param_t param =
@@ -56,8 +43,8 @@ void FreeMode_Pos_Set(void)
 	Pitch1.target_pos = Pitch1_Motor.output_total_angle_rad;
 	Pitch2.target_pos = Pitch2_Motor.output_total_angle_rad;
 	Pitch3.target_pos = Pitch3_Motor.output_total_angle_rad;
-	Roll1.target_pos  = Roll1_Motor.output_total_angle_rad;
-	Roll2.target_pos  = Roll2_Motor.output_total_angle_rad;
+	Roll1.target_pos  = Roll1_Motor.total_angle_rad;
+	Roll2.target_pos  = Roll2_Motor.total_angle_rad;
 }
 
 void LockMode_Pos_Set(void)
@@ -76,10 +63,9 @@ void Lock_Pos_Get(void)
 	Pitch1.locked_pos = Pitch1_Motor.output_total_angle_rad;
 	Pitch2.locked_pos = Pitch2_Motor.output_total_angle_rad;
 	Pitch3.locked_pos = Pitch3_Motor.output_total_angle_rad;
-	Roll1.locked_pos  = Roll1_Motor.output_total_angle_rad;
-	Roll2.locked_pos  = Roll2_Motor.output_total_angle_rad;
+	Roll1.locked_pos  = Roll1_Motor.total_angle_rad;
+	Roll2.locked_pos  = Roll2_Motor.total_angle_rad;
 }
-
 /*--------------------------- 目标角度获取 --------------------------------*/
 
 /*---------------------------- 电机控制 -----------------------------------*/
@@ -94,10 +80,7 @@ void Motor_Control(void)
 	Motor_PID_Calc();
 	Compensation_Get();
 	GM6020_Control(Yaw.pid_speed.pos_out);
-//	M2006_Control(Pitch3_Motor_PID.pos_out);
-//	M3508_Control(Pitch1_Motor_PID.pos_out, Pitch2_Motor_PID.pos_out, Roll1_Motor_PID.pos_out, Roll2_Motor_PID.pos_out);
-//	GM6020_Control(0);
-	M2006_Control(Tor_Comp.Pitch3);
-	M3508_Control(Tor_Comp.Pitch1, Tor_Comp.Pitch2, 0, 0); // Pitch2.pid_speed.pos_out + Tor_Comp.Pitch2
+	M2006_Control(Pitch3.pid_speed.pos_out + Tor_Comp.Pitch3);
+	M3508_Control(Pitch1.pid_speed.pos_out + Tor_Comp.Pitch1, Pitch2.pid_speed.pos_out + Tor_Comp.Pitch2, Roll1.pid_speed.pos_out, Roll2.pid_speed.pos_out); 
 }
 /*---------------------------- 电机控制 -----------------------------------*/
