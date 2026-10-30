@@ -24,5 +24,6 @@ typedef struct
 extern Detection_Flag_t Detection_Flag;
 
 /* 本模块向外部提供的接口函数原型声明 ---------------------------------------*/
+void Monitor(void);
 
 #endif

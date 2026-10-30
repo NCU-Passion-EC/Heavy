@@ -2,7 +2,7 @@
 #include "motor_control.h"
 #include "mode_manager.h"
 #include "bsp_usart.h"
-#include "auto_aim.h"
+#include "communication.h"
 
 #define PI 3.14159265358979323846f
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
@@ -170,11 +170,14 @@ static void Motor_Target_Update(void)
     LFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
     RFriction_Target_Speed =  Friction_Target_Speed * Switch_Var.Friction;
     MFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
-    Dial_Target_Pos       += Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
+    Dial_Target_Pos        = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
     //云台
     //下面进行的是目标值来源的切换
     switch(Gimbal_Mode_Get())   // 根据不同模式，来将目标值来源切为IMU或编码器
     {
+        case INIT_MODE:
+            Yaw_Target_Pos   = GIMBAL_YAW_MIDDLE_ANGLE;
+            Pitch_Target_Pos = GIMBAL_PITCH_MIDDLE_ANGLE;
         case SEPARATION_MODE:
             Yaw_Target_Pos   = Gimbal_Target_Angle.separation_yaw;
             Pitch_Target_Pos = Gimbal_Target_Angle.separation_pitch; 
@@ -182,12 +185,12 @@ static void Motor_Target_Update(void)
         case FOLLOW_MODE:
         case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
-            Yaw_Target_Pos   = Gimbal_Target_Angle.separation_yaw;
-            Pitch_Target_Pos = Gimbal_Target_Angle.separation_pitch;
+            Yaw_Target_Pos   = Gimbal_Target_Angle.follow_yaw;
+            Pitch_Target_Pos = Gimbal_Target_Angle.follow_pitch;
             break;
         default: 
-            Yaw_Target_Pos   = Gimbal_Target_Angle.separation_yaw;
-            Pitch_Target_Pos = Gimbal_Target_Angle.separation_pitch; 
+            Yaw_Target_Pos   = Gimbal_Target_Angle.follow_yaw;
+            Pitch_Target_Pos = Gimbal_Target_Angle.follow_pitch; 
             break;
     }
     //下面进行的是目标值的增量变化

@@ -29,7 +29,6 @@
 #define DIAL_MAGAZINE_POS 			  1.93768692f      //拨盘的一个弹槽位置（任意一个就行）
 #define DIAL_CAPACITY                 6                //拨盘转一圈送的弹丸数
 #define DIAL_REDUCTION_RATIO          1                //拨盘与拨盘电机输出轴的减速比，相当于拨盘转一圈拨盘电机输出轴转几圈
-#define DIAL_REVERSE_POS			 (2*DIAL_SINGLE_SHOOT_ADD_POS)                       //拨盘反转角度,单位rad
 #define DIAL_SINGLE_SHOOT_ADD_POS    (2*3.1415926/DIAL_REDUCTION_RATIO/DIAL_CAPACITY)    //拨盘单发电机转动角度值，rad
 
 typedef struct

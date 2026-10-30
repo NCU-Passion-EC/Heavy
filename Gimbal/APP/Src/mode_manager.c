@@ -12,6 +12,8 @@
 #include "mode_manager.h"
 #include "BMI088driver.h"
 #include "bsp_usart.h"
+#include "monitor.h"
+#include "motor_control.h"
 #include "remote_data.h"
 
 /* 内部宏定义 ----------------------------------------------------------------*/
@@ -100,7 +102,7 @@ static void Gimbal_InitMode_Set(void)
         Init_Cnt = 0;
         return;
     }
-    if((Init_Cnt > 2500) || 0)  // 这里加初始化完成检测
+    if((Init_Cnt > 2500) || Detection_Flag.Gimbal_Init)  //初始化完成检测或超时直接退出
         Gimbal_Mode_Change(SEPARATION_MODE);
 }
 
@@ -124,7 +126,12 @@ static void Shoot_SingleFire_Set(void)
 //堵转后的反转模式设置
 static void Shoot_Reverse_Set(void)
 {
-    // 这里要加检测，后续来完善
+    if(Reverse_Flag == 1 && (Dial_Motor_Get_Pos - *Dial.target) < DIAL_SINGLE_SHOOT_ADD_POS)
+    {
+        Reverse_Flag = 0;
+        Detection_Flag.Dial_Stall = 0;
+        Shoot_Mode_Change(Shoot_Mode_Last);
+    }
 }
 static void Mode_Set(void)
 {
@@ -143,6 +150,8 @@ static void Mode_Set(void)
             break;
         default: break;
     }
+
+    if(Detection_Flag.Dial_Stall == 1)  Shoot_Mode_Change(REVERSE_MODE);
     switch(Shoot_Mode)
     {
         case STOP_FIRE_MODE:
@@ -232,12 +241,15 @@ static void Control_Mode_Select(void)
     switch(Remote_Pack.rc.switch_toggle)
     {
         case ST_LEFT:
+            Control_Mode = REMOTE_CONTROL;
             Remote_Control_Set();
             break;
         case ST_MID:
+            Control_Mode = SHOOT_CONTROL;
             Shoot_Contorl_Set();
             break;
         case ST_RIGHT:
+            Control_Mode = MOUSEKEY_CONTROL;
             MouseKey_Control_Set();
             break;
         default: break;

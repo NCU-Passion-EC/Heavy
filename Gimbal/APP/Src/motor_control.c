@@ -1,8 +1,11 @@
 #include "motor_control.h"
+#include "DM4310.h"
+#include "can.h"
+#include "monitor.h"
 #include "motor_config.h"
 #include "mode_manager.h"
 #include "pid.h"
-#include "auto_aim.h"
+#include "communication.h"
 
 #define PI 3.14159265358979323846f
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
@@ -15,8 +18,8 @@ static float *pYaw_Get_Pos   = &Gimbal_Get_Angle.separation_yaw;
 static float *pYaw_Get_Vel   = &Gimbal_Get_Angle.separation_yaw_velocity;  
 static float *pPitch_Get_Pos = &Gimbal_Get_Angle.separation_pitch;         
 static float *pPitch_Get_Vel = &Gimbal_Get_Angle.separation_pitch_velocity;
-static uint16_t Single_Fire_Cnt;
-// static uint16_t Reverse_Cnt;
+static uint16_t single_fire_cnt;
+bool Reverse_Flag;
 
 /* --------------------------- 电机相关角度处理 -------------------------- */
 /* yaw，pitch目标角限幅 */
@@ -131,7 +134,7 @@ static void Shoot_Data_Update(void)
 	if(Switch_Var.Dial == ON)
 	{
 		Switch_Var.Friction = ON; //若忘开摩擦轮，则先启动摩擦轮
-		if(0)	// 检测摩擦轮基本达到目标转速后拨盘再动
+		if(Detection_Flag.Friction_Speed)	// 检测摩擦轮基本达到目标转速后拨盘再动
 			Switch_Var.Dial = ON;
 		else
 		 	Switch_Var.Dial = OFF;
@@ -142,25 +145,21 @@ static void Shoot_Data_Update(void)
 			Shoot_Heat_Data.bullet_num = Shoot_Heat_Data.bullet_num;
 			break;
 		case SINGLE_FIRE_MODE:
-			if(Single_Fire_Cnt>0)
-				Single_Fire_Cnt--;
-			if(Switch_Var.Dial==ON && Single_Fire_Cnt==0)
+			if(single_fire_cnt>0)
+				single_fire_cnt--;
+			if(Switch_Var.Dial==ON && single_fire_cnt==0)
 			{
 				Shoot_Heat_Data.bullet_num++;//射出弹丸计数加一
-				Switch_Var.Dial=OFF;//拨盘标志位再清零
-				Single_Fire_Cnt =  DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME/2;	// 这里除2是控制任务的周期
+				Switch_Var.Dial = OFF;//拨盘标志位再清零
+				single_fire_cnt = DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME/2;	// 这里除2是控制任务的周期
 			}
 			break;
-		case REVERSE_MODE:	// 这个反转逻辑得换个写法
-			// if(Reverse_Cnt==0)
+		case REVERSE_MODE:
+			if(!Reverse_Flag)
+			{
+				Reverse_Flag = 1;
 				Shoot_Heat_Data.bullet_num-=2;
-			// if(Reverse_Cnt++>=DIAL_REVERSE_TIME/2)	//这里除2是控制任务的周期
-			// {
-			// 	Reverse_Cnt=0;
-			// 	// Detection_Flag.Dial_Stall=0;//清除堵转检测标志位
-			// 	Shoot_Heat_Data.bullet_num+=1;	//前面退了两格，反转后再往前拨一格
-			// 	// Shoot_Mode = Shoot_Mode_Last_Get();//切换回上一个模式
-			// }
+			}
 			break;
 		default: break;
 	}
@@ -179,9 +178,28 @@ static void Motor_PID_Calc(void)
     PID_Improve_Calc(Yaw.ppid,   *pYaw_Get_Pos,   *pYaw_Get_Vel,   *Yaw.target);
     PID_Improve_Calc(Pitch.ppid, *pPitch_Get_Pos, *pPitch_Get_Vel, *Pitch.target);
 }
+static void Motor_Enable(void)
+{
+	if(Yaw_Motor.Error!=1)
+	{
+		DM4310_ClearError(&hcan2, YAW_MOTOR_CANID);
+		DM4310_Enable(&hcan2, YAW_MOTOR_CANID);
+	}
+	if(Pitch_Motor.Error!=1)
+	{
+		DM4310_ClearError(&hcan1, PITCH_MOTOR_CANID);
+		DM4310_Enable(&hcan1, PITCH_MOTOR_CANID);
+	}
+	if(Dial_Motor.Error!=1)
+	{
+		DM4310_ClearError(&hcan2, DIAL_MOTOR_CANID);
+		DM4310_Enable(&hcan2, DIAL_MOTOR_CANID);
+	}
+}
 
 void Motor_Control(void)
 {
+	Motor_Enable();
 	Gimbal_Data_Update();
 	Shoot_Data_Update();
 	Motor_PID_Calc();

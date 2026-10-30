@@ -28,15 +28,10 @@
 #define Gimbal_Pitch_Torque_Control(x)   DM4310_Torque_Damp_Control(&hcan1,PITCH_MOTOR_CANID,-Switch_Var.Pitch_Motor*x,Switch_Var.Pitch_Motor*0.5) 
 
 //下面是关于发射的
-#define SHOOT_HEAT_CONTROL_SWITCH        ON   //热量控制开关
-#define BULLET_SPEED_CLOSED_LOOP_SWITCH  OFF  //弹速闭环开关
-#define VTRTUAL_HEAT_SWITCH              OFF  //虚拟热量开关
-#define SLOW_DIAL_SWITCH                 OFF  //慢速拨弹开关
 /* 弹速 （摩擦轮）*/
 #define BULLET_SPEED_TARGET       11.3f    //目标弹速，单位m/s（一般比当年规则限制的最大弹速低一点）
 #define FRICTION_SPEED_DEFAULT 	  4420.0f  //默认摩擦轮目标转速，单位rpm（摩擦轮转速与实际弹速呈正相关关系，但不成正比关系，实际弹速还会受环境温度变化、摩擦轮磨损老化等影响）
 /* 射频 （拨盘）*/
-#define DIAL_REVERSE_TIME 			600               //拨盘堵转后的反转时间，单位ms
 #define DIAL_STALL_TIME  		    1000		      //堵转判决时间，单位ms（拨盘超过这个时间基本不动则认为堵转）
 #define DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME    200    //单发间的最小时间间隔，防止误触单位ms
 #define MAX_SHOOT_FREQUNCY          5                 //最大射频，单位发/秒 
@@ -100,6 +95,7 @@ typedef struct
 
 extern Shoot_Heat_Data_t Shoot_Heat_Data;
 extern Gimbal_Target_Angle_t Gimbal_Target_Angle;
+extern bool Reverse_Flag;
 
 void Motor_Control(void);
 

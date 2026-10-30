@@ -1,49 +1,48 @@
 #include "monitor.h"
+#include "motor_config.h"
+#include "motor_control.h"
+#include "mode_manager.h"
+#include <math.h>
 /* 内部宏定义 ----------------------------------------------------------------*/
-
+#define abs(x) ((x)>0?(x):-(x))
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
 Detection_Flag_t Detection_Flag;
 
 /* 内部变量 ------------------------------------------------------------------*/
-#define abs(x) ((x)>0?(x):-(x))
+static uint32_t dial_stall_cnt;
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 
 /* 函数主体部分 --------------------------------------------------------------*/
-// /**
-//   * @brief		堵转检测任务函数
-//   * @param[out]	none
-//   * @param[in]	none
-//   * @retval		none
-//   * @attention  如果标志位已经置1了就不检测了，还认为是堵转，堵转标志位需要在其他地方手动清0       
-// */
-// uint8_t Dial_Stall_Detect(void)
-// {
-// 	static uint32_t cnt=0;
-	
-// 	//如果标志位已经置1了就不检测了，还认为是堵转，堵转标志位需要在其他地方手动清0
-// 	if(Detection_Flag.Dial_Stall==1)
-// 	{
-// 		return 1;
-// 	}
-// 	//检测是否堵转计数
-// 	if((Shoot_Mode_Get()== CONTINUOUS_FIRE_MODE || Shoot_Mode_Get() == SINGLE_FIRE_MODE ) \
-// 		 && Dial_Motor_Get_Speed < 0.1 && (Dial_Motor.Tor > 5.8f)&& cnt<DIAL_STALL_TIME/DETECTION_TASK_PERIOD )
-// 	{
-// 		cnt+=2;
-// 	}
-// 	else 
-// 	{
-// 		if(cnt>0)
-// 			cnt--;
-// 	}
-// 	//若计数大于一定值则清零计数并返回1
-// 	if(cnt>=DIAL_STALL_TIME/DETECTION_TASK_PERIOD)
-// 	{		
-// 		cnt = 0;
-// 		return 1;
-// 	}
-// 	else
-// 		return  0;
-// }
+/* 堵转检测任务函数 */
+static uint8_t Dial_Stall_Detect(void)
+{
+	//如果标志位已经置1了就不检测了，还认为是堵转，堵转标志位需要在反转执行后手动清0
+	if(Detection_Flag.Dial_Stall==1)
+		return 1;
+	//检测是否堵转计数
+	if(Shoot_Mode_Get() == SINGLE_FIRE_MODE && Dial_Motor_Get_Speed < 0.1 && Dial_Motor.Tor > 5.8f && dial_stall_cnt<DIAL_STALL_TIME/10)
+		dial_stall_cnt++;
+	else 
+		if(dial_stall_cnt>0) dial_stall_cnt--;
+	//若计数大于一定值则清零计数并返回1
+	if(dial_stall_cnt>=DIAL_STALL_TIME/10)
+	{		
+		dial_stall_cnt = 0;
+		return 1;
+	}
+	else return  0;
+}
+
+void Monitor(void)
+{
+    //检测电机是否使能
+    Detection_Flag.Motor_Enable = (Yaw_Motor.Error==1?1:0) && (Pitch_Motor.Error==1?1:0);
+    //检测摩擦轮转速是否接近预期
+    Detection_Flag.Friction_Speed = abs(LFriction.ppid->err[0]+RFriction.ppid->err[0]+MFriction.ppid->err[0])<200 ? 1:0;
+    //检测拨盘是否堵转
+    Detection_Flag.Dial_Stall = Dial_Stall_Detect();
+    //云台是否到达初始化位置
+    Detection_Flag.Gimbal_Init = ((fabs(Gimbal_Encoder_Yaw-GIMBAL_YAW_MIDDLE_ANGLE)<0.1f) && (fabs(Gimbal_Encoder_Pitch-GIMBAL_PITCH_MIDDLE_ANGLE)<0.1f)?1:0);
+}
 
