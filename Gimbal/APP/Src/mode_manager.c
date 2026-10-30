@@ -53,9 +53,9 @@ static void Gimbal_Mode_Change(Gimbal_Mode_enum Mode)
 {
 	if(Gimbal_Mode != Mode)//若当前云台模式变化了则记录变化前一刻的模式
 	{
-		Gimbal_Mode_Last = Gimbal_Mode;  //给云台上一次模式赋值
-		Gimbal_Mode_LLast = Gimbal_Mode_Last;
-		Gimbal_Mode_FLAG_Clear();        //清除云台标志位
+		Gimbal_Mode_LLast = Gimbal_Mode_Last;   //先记录上上次模式
+		Gimbal_Mode_Last = Gimbal_Mode;         //再记录上一次模式
+		Gimbal_Mode_FLAG_Clear();               //清除云台标志位
 	}
 	Gimbal_Mode = Mode;
 }
@@ -70,7 +70,9 @@ static void Gimbal_Mode_Change(Gimbal_Mode_enum Mode)
 */
 static void Shoot_Mode_Change(Shoot_Mode_enum Mode)
 {
-	if(Shoot_Mode_Get() == REVERSE_MODE )//如果当前正处于反转模式且要切换的模式不是停止模式则直接返回，不让切换模式
+	//反转过程中禁止切换到其他射击模式，防止反转被打断；停止模式仍然允许切，作为紧急退出
+	//反转完成后由Shoot_Reverse_Set清除堵转标志再切回
+	if(Shoot_Mode_Get() == REVERSE_MODE && Mode != STOP_FIRE_MODE && Detection_Flag.Dial_Stall == 1)
 		return;
 	if(Shoot_Mode != Mode)//若当前云台模式变化了则记录变化前一刻的模式
 	{
@@ -78,7 +80,7 @@ static void Shoot_Mode_Change(Shoot_Mode_enum Mode)
 		Shoot_Mode_Change_Clear();     //清除射击相关的标志位
 	}
 	Shoot_Mode = Mode;
-}	
+}
 /* -------------------------------模式切换接口 ------------------------------------ */
 
 /* ------------------------------- 各模式设置 ------------------------------------ */
@@ -145,13 +147,17 @@ static void Mode_Set(void)
             break;
         case SEPARATION_MODE:
         case FOLLOW_MODE:
+        case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
+        case AUTO_AIM_SMALL_BUFF_MODE:
+        case AUTO_AIM_BIG_BUFF_MODE:
             Motor_Switch(ON, ON, ON, ON);
             break;
         default: break;
     }
 
-    if(Detection_Flag.Dial_Stall == 1)  Shoot_Mode_Change(REVERSE_MODE);
+    //只有单发过程中检测到堵转才进入反转；若已切到停止模式则等重新进入单发再反转
+    if(Detection_Flag.Dial_Stall == 1 && Shoot_Mode_Get() == SINGLE_FIRE_MODE)  Shoot_Mode_Change(REVERSE_MODE);
     switch(Shoot_Mode)
     {
         case STOP_FIRE_MODE:
@@ -178,6 +184,7 @@ static void Remote_Control_Set(void)
         case LEFT_BUTTON_PRESS:
         case PAUSE_BUTTON_PRESS:
             Gimbal_Mode_Change(STOP_MODE);  // 全局停止，所有电机失力
+            break;
         case RIGHT_BUTTON_PRESS:
             Gimbal_Mode_Change(SEPARATION_MODE);    //切分离模式
             break;
@@ -211,23 +218,39 @@ static void Shoot_Contorl_Set(void)
 }
 static void MouseKey_Control_Set(void)
 {
-    if(Remote_Pack.mouse.new_press_f)
-        Gimbal_Mode_Change(FOLLOW_MODE);
-    if(Remote_Pack.mouse.new_press_r)
-        Gimbal_Mode_Change(SEPARATION_MODE);
-    if(Remote_Pack.mouse.new_press_b)
+    static uint8_t press_r_last = 0;
+    static Gimbal_Mode_enum AutoAim_Return_Mode = STOP_MODE;
+
+    if(Remote_Pack.mouse.press_r)
     {
-        Gimbal_Mode_Change(STOP_MODE);
-        Shoot_Mode_Change(STOP_FIRE_MODE);
+        if(press_r_last == 0)   //按下右键时记录当前模式并进入自瞄
+        {
+            AutoAim_Return_Mode = Gimbal_Mode;
+            Gimbal_Mode_Change(AUTO_AIM_ARMOR_MODE);
+        }
     }
+    else
+    {
+        if(press_r_last == 1 && Gimbal_Mode == AUTO_AIM_ARMOR_MODE)   //松开右键回到进入自瞄前的模式，若已被断联等操作切走则不覆盖
+            Gimbal_Mode_Change(AutoAim_Return_Mode);
+
+        //非自瞄状态下才响应模式切换按键
+        if(Remote_Pack.mouse.new_press_f)
+            Gimbal_Mode_Change(FOLLOW_MODE);
+        if(Remote_Pack.mouse.new_press_r)
+            Gimbal_Mode_Change(SEPARATION_MODE);
+        if(Remote_Pack.mouse.new_press_b)
+        {
+            Gimbal_Mode_Change(STOP_MODE);
+            Shoot_Mode_Change(STOP_FIRE_MODE);
+        }
+    }
+    press_r_last = Remote_Pack.mouse.press_r;
+
     if(Remote_Pack.mouse.new_press_z)
         Shoot_Mode_Change(SINGLE_FIRE_MODE);
     if(Remote_Pack.mouse.new_press_ctrl && Remote_Pack.mouse.new_press_z)
         Shoot_Mode_Change(STOP_FIRE_MODE);
-    if(Remote_Pack.mouse.press_r)
-        Gimbal_Mode_Change(AUTO_AIM_ARMOR_MODE);
-    else
-        Gimbal_Mode_Change(Gimbal_Mode_Last);
     if(Remote_Pack.mouse.press_l)
     {
         Switch_Var.Friction    = ON;
@@ -273,7 +296,16 @@ static void Control_Mode_Select(void)
 /* ------------------------------- 外部调用接口 --------------------------------- */
 void Mode_Manager(void)
 {
-    Control_Mode_Select();
+    if((HAL_GetTick() - Remote_Update_Time) > REMOTE_TIMEOUT_TIME)
+    {
+        //遥控器断联：强制停机，避免继续使用最后一帧遥控数据
+        Gimbal_Mode_Change(STOP_MODE);
+        Shoot_Mode_Change(STOP_FIRE_MODE);
+    }
+    else
+    {
+        Control_Mode_Select();
+    }
     Mode_Set();
 }
 

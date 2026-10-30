@@ -20,6 +20,7 @@ Remote_Pack_t  Remote_Pack;
 uint8_t        DR16_Buffer[DR16_RX_LEN];
 VT13_Rx_Struct VT13_rxdata;
 uint8_t        VT13_Buffer[VT13_RX_LEN];
+volatile uint32_t Remote_Update_Time;   //最近一次收到遥控数据的时间，用于断联检测
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 
@@ -52,20 +53,22 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	if(huart->RxEventType == HAL_UART_RXEVENT_IDLE || huart->RxEventType == HAL_UART_RXEVENT_TC)//防止DMA接收过半事件的干扰
 	{
 		if(huart == &DR16_HUART )//DBUS,旧遥控
-		{ 
+		{
 		   DR16_Conversion(DR16_Buffer,&Remote_Pack);
+		   Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
 		   HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);
-	    }  
+	    }
 		else if(huart == &MINIPC_HUART)//minipc
-		{ 
+		{
 			Gimbal_MiniPC_Data_Get(Minipc_Rx_Buffer);
 			HAL_UARTEx_ReceiveToIdle_DMA(&MINIPC_HUART,Minipc_Rx_Buffer,MINIPC_RX_LEN);
 		}
 	    else if(huart == &VT13_HUART)//图传链路，新遥控器
-		{ 		
+		{
 			VT13_Conversion(VT13_Buffer, &VT13_rxdata, VT13_RX_LEN, &Remote_Pack);
+			Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
 			HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_LEN);//再次开启对应串口接收数据
-		}  
+		}
 		//	else if(huart==&huart)
 		//  …………	
 	//}

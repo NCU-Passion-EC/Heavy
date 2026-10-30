@@ -23,6 +23,7 @@ static float Dial_Target_Pos, Yaw_Target_Pos, Pitch_Target_Pos;
 static float Friction_Target_Speed, LFriction_Target_Speed, RFriction_Target_Speed, MFriction_Target_Speed;
 static float Dial_Magazine_Pos[DIAL_CAPACITY+1];//拨盘弹槽位置
 static float Dial_Magazine_Init_Pos;            //拨盘上电选择的初始位置
+static uint8_t Dial_Init_Flag;                  //拨盘初始位置是否已经根据电机反馈计算过
 
 /* -------------------------------------- PID参数相关 ----------------------------------------------*/
 static void Gimbal_PID_Init(void)
@@ -61,7 +62,12 @@ static void Motor_PID_Init(void)
 
 static void Motor_PID_Update(void)
 {
-    if(Gimbal_Mode_Get() == SEPARATION_MODE)
+    if(Gimbal_Mode_Get() == INIT_MODE)
+    {
+        Yaw.ppid   = &Gimbal_InitMode_Yaw_PID;
+        Pitch.ppid = &Gimbal_InitMode_Pitch_PID;
+    }
+    else if(Gimbal_Mode_Get() == SEPARATION_MODE)
     {
         Yaw.ppid   = &Gimbal_SeparationMode_Yaw_PID;
         Pitch.ppid = &Gimbal_SeparationMode_Pitch_PID;
@@ -71,7 +77,7 @@ static void Motor_PID_Update(void)
         Yaw.ppid    = &Gimbal_FollowMode_Yaw_PID;
         Pitch.ppid  = &Gimbal_FollowMode_Pitch_PID;
     }
-    else if(Gimbal_Mode_Get() == AUTO_AIM_ARMOR_MODE)
+    else if(Gimbal_Mode_Get() == AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get() == AUTO_AIM_SMALL_BUFF_MODE || Gimbal_Mode_Get() == AUTO_AIM_BIG_BUFF_MODE)
     {
         Yaw.ppid    = &Gimbal_AutoAimMode_Yaw_PID;
         Pitch.ppid  = &Gimbal_AutoAimMode_Pitch_PID;
@@ -148,11 +154,16 @@ static void Dial_Magazine_Init_Pos_Get(void)
 static void Motor_Target_Init(void)
 {
     // 对目标变量赋值
-    Dial_Magazine_Init_Pos_Get();   // 这个函数执行前需要保证电机已上电，所以在调用该初始化前要先采用阻塞检测
     Friction_Target_Speed  = FRICTION_SPEED_DEFAULT;    // 全局变量默认为0,这里不对3个摩擦论目标速度赋初值
-    Dial_Target_Pos        =  Dial_Magazine_Init_Pos;
+    Dial_Target_Pos        =  Dial_Magazine_Init_Pos;   //拨盘初始槽位在收到电机反馈后再计算
     Yaw_Target_Pos         =  GIMBAL_YAW_MIDDLE_ANGLE;
     Pitch_Target_Pos       =  GIMBAL_PITCH_MIDDLE_ANGLE;
+    //上电默认目标：分离模式用中位，跟随模式用当前IMU姿态；避免结构体零初始化导致上电后往0角度冲
+    //之后Gimbal_Data_Update会把非当前模式的目标同步为实际角度
+    Gimbal_Target_Angle.separation_yaw   = GIMBAL_YAW_MIDDLE_ANGLE;
+    Gimbal_Target_Angle.separation_pitch = GIMBAL_PITCH_MIDDLE_ANGLE;
+    Gimbal_Target_Angle.follow_yaw       = Gimbal_IMU_Yaw;
+    Gimbal_Target_Angle.follow_pitch     = Gimbal_IMU_Pitch;
     // 初始化目标指针变量，指向目标变量
     LFriction.target = &LFriction_Target_Speed;
     RFriction.target = &RFriction_Target_Speed;
@@ -160,6 +171,34 @@ static void Motor_Target_Init(void)
     Dial.target      = &Dial_Target_Pos;
     Yaw.target       = &Yaw_Target_Pos;
     Pitch.target     = &Pitch_Target_Pos;
+}
+
+/* 判断当前是否处于自瞄模式（装甲板/小能量机关/大能量机关） */
+static bool Gimbal_AutoAim_Mode(void)
+{
+    return (Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE);
+}
+
+/* 把手动增量加到当前模式对应的目标角上：分离类模式用编码器系，跟随类模式用IMU系 */
+static void Motor_Target_Add(float yaw_add, float pitch_add)
+{
+    switch(Gimbal_Mode_Get())
+    {
+        case INIT_MODE:     //初始化模式不接受手动输入，避免干扰回中
+            break;
+        case FOLLOW_MODE:
+        case LITTLE_TOP_MODE:
+        case AUTO_AIM_ARMOR_MODE:
+        case AUTO_AIM_SMALL_BUFF_MODE:
+        case AUTO_AIM_BIG_BUFF_MODE:
+            Gimbal_Target_Angle.follow_yaw   += yaw_add;
+            Gimbal_Target_Angle.follow_pitch += pitch_add;
+            break;
+        default:            //停止/分离/隧道模式用编码器系
+            Gimbal_Target_Angle.separation_yaw   += yaw_add;
+            Gimbal_Target_Angle.separation_pitch += pitch_add;
+            break;
+    }
 }
 
 static void Motor_Target_Update(void)
@@ -170,31 +209,16 @@ static void Motor_Target_Update(void)
     LFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
     RFriction_Target_Speed =  Friction_Target_Speed * Switch_Var.Friction;
     MFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
-    Dial_Target_Pos        = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
-    //云台
-    //下面进行的是目标值来源的切换
-    switch(Gimbal_Mode_Get())   // 根据不同模式，来将目标值来源切为IMU或编码器
+    //拨盘上电时电机可能还没有反馈，等收到第一帧反馈后再确定初始槽位，避免按0角度选槽
+    if(Dial_Init_Flag == 0 && Dial_Motor.Error != 0)
     {
-        case INIT_MODE:
-            Yaw_Target_Pos   = GIMBAL_YAW_MIDDLE_ANGLE;
-            Pitch_Target_Pos = GIMBAL_PITCH_MIDDLE_ANGLE;
-        case SEPARATION_MODE:
-            Yaw_Target_Pos   = Gimbal_Target_Angle.separation_yaw;
-            Pitch_Target_Pos = Gimbal_Target_Angle.separation_pitch; 
-            break;
-        case FOLLOW_MODE:
-        case LITTLE_TOP_MODE:
-        case AUTO_AIM_ARMOR_MODE:
-            Yaw_Target_Pos   = Gimbal_Target_Angle.follow_yaw;
-            Pitch_Target_Pos = Gimbal_Target_Angle.follow_pitch;
-            break;
-        default: 
-            Yaw_Target_Pos   = Gimbal_Target_Angle.follow_yaw;
-            Pitch_Target_Pos = Gimbal_Target_Angle.follow_pitch; 
-            break;
+        Dial_Magazine_Init_Pos_Get();
+        Dial_Init_Flag = 1;
     }
-    //下面进行的是目标值的增量变化
-    if(!(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE && minipc_rx.state_flag==1))
+    //拨盘目标是绝对位置：初始槽位 + 已打弹数*单发角度
+    Dial_Target_Pos        = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
+    //云台：手动增量直接累加到目标角上，限幅和最终目标的选择在Gimbal_Data_Update里完成
+    if(!(Gimbal_AutoAim_Mode() && minipc_rx.state_flag==1))
     {
         switch(Control_Mode)
         {
@@ -202,24 +226,46 @@ static void Motor_Target_Update(void)
                 if(Gimbal_Mode_Get() == SEPARATION_MODE)
                 {
                     if(Remote_Pack.mouse.new_press_w)
-                        Pitch_Target_Pos -= 0.00005;
+                        Motor_Target_Add(0, -0.00005f);
                     if(Remote_Pack.mouse.new_press_s)
-                        Pitch_Target_Pos += 0.00005;
+                        Motor_Target_Add(0, 0.00005f);
                     if(Remote_Pack.mouse.new_press_a)
-                        Yaw_Target_Pos   += 0.00005;
+                        Motor_Target_Add(0.00005f, 0);
                     if(Remote_Pack.mouse.new_press_d)
-                        Yaw_Target_Pos   -= 0.00005;
+                        Motor_Target_Add(-0.00005f, 0);
                 }
-                Yaw_Target_Pos   -= Remote_Pack.mouse.x / 2500.0f;
-                Pitch_Target_Pos -= Remote_Pack.mouse.y / 2500.0f;
+                Motor_Target_Add(-Remote_Pack.mouse.x / 2500.0f, -Remote_Pack.mouse.y / 2500.0f);
                 break;
             case REMOTE_CONTROL:    // 遥控
             case SHOOT_CONTROL:
-                Yaw_Target_Pos   -= Remote_Pack.rc.std_ch0*0.001*6.28;
-	            Pitch_Target_Pos -= Remote_Pack.rc.std_ch1*0.001*4.28;
+                Motor_Target_Add(-Remote_Pack.rc.std_ch0*0.001f*6.28f, -Remote_Pack.rc.std_ch1*0.001f*4.28f);
                 break;
             default: break;
         }
+    }
+}
+
+/* 把经过限幅的最终目标角同步给PID使用的变量，需在Gimbal_Target_Angle_Limit之后调用 */
+void Motor_Target_Output(void)
+{
+    switch(Gimbal_Mode_Get())
+    {
+        case INIT_MODE:
+            Yaw_Target_Pos   = GIMBAL_YAW_MIDDLE_ANGLE;
+            Pitch_Target_Pos = GIMBAL_PITCH_MIDDLE_ANGLE;
+            break;
+        case FOLLOW_MODE:
+        case LITTLE_TOP_MODE:
+        case AUTO_AIM_ARMOR_MODE:
+        case AUTO_AIM_SMALL_BUFF_MODE:
+        case AUTO_AIM_BIG_BUFF_MODE:
+            Yaw_Target_Pos   = Gimbal_Target_Angle.follow_yaw;
+            Pitch_Target_Pos = Gimbal_Target_Angle.follow_pitch;
+            break;
+        default:    //停止/分离/隧道模式用编码器系
+            Yaw_Target_Pos   = Gimbal_Target_Angle.separation_yaw;
+            Pitch_Target_Pos = Gimbal_Target_Angle.separation_pitch;
+            break;
     }
 }
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/

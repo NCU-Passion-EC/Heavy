@@ -56,15 +56,27 @@ static void IMU_TempCtrl(void)
 		IMU_Temp_PID.max_iout=IMU_TEMP_PID_MAX_IOUT/2;
 		IMU_Temp_PID.Ki=IMU_TEMP_PID_KI/3;
 	}
-	
+	else                                                            //温度掉下来后要恢复完整参数，否则升温速度会一直变慢
+	{
+		IMU_Temp_PID.max_iout=IMU_TEMP_PID_MAX_IOUT;
+		IMU_Temp_PID.Ki=IMU_TEMP_PID_KI;
+	}
+
 	PID_Calc(&IMU_Temp_PID, IMU.temperate, IMU_TEMP_TARGET);        //PID计计算输出算得到PWM输出比较寄存器的值
-	
+
 	if(IMU_Temp_PID.pos_out < 0)                            //如果PID计算输出得出负数则让其输出为零，毕竟PWM只能主动加热，不能主动降温
 	{
 		IMU_Temp_PID.pos_out=0;
 	}
-	
-	__HAL_TIM_SET_COMPARE(&IMU_TEMP_TIM, IMU_TEMP_TIM_CHANNEL ,IMU_TEMP_PID_FEEDFORWARD+IMU_Temp_PID.pos_out);//设置PWM占空比
+
+	if(IMU.temperate > IMU_TEMP_TARGET+1)                   //超过目标温度后不再叠加前馈，保证加热器能完全关断
+	{
+		__HAL_TIM_SET_COMPARE(&IMU_TEMP_TIM, IMU_TEMP_TIM_CHANNEL ,IMU_Temp_PID.pos_out);//设置PWM占空比
+	}
+	else
+	{
+		__HAL_TIM_SET_COMPARE(&IMU_TEMP_TIM, IMU_TEMP_TIM_CHANNEL ,IMU_TEMP_PID_FEEDFORWARD+IMU_Temp_PID.pos_out);//设置PWM占空比
+	}
 
 }
 
@@ -252,12 +264,17 @@ static void IMU_Get_Data(uint32_t ms)
 #endif	
 }
 
-void IMU_Init(void)
+uint8_t IMU_Init(void)
 {
-    DWT_Init(SystemCoreClock);               //dwt初始化
-    IMU_QuaternionEKF_Init(10, 0.001, 10000000, 1, 0.001f,0); 	//ekf初始化（参数不用动，除了倒二参数计算周期不为1ms的话需要改变）
-	while(BMI088_init());     //BMI088初始化
-	IMU_TempCtrl_Init();      //IMU温控初始化   
+    static uint8_t inited = 0;
+    if(inited == 0)
+    {
+        DWT_Init(SystemCoreClock);               //dwt初始化
+        IMU_QuaternionEKF_Init(10, 0.001, 10000000, 1, 0.001f,0); 	//ekf初始化（参数不用动，除了倒二参数计算周期不为1ms的话需要改变）
+        IMU_TempCtrl_Init();      //IMU温控初始化
+        inited = 1;
+    }
+    return BMI088_init();         //BMI088初始化，失败时由IMU任务延时后重试
 }
 
 void IMU_Process(void)

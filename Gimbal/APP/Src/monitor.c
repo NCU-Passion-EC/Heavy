@@ -2,9 +2,9 @@
 #include "motor_config.h"
 #include "motor_control.h"
 #include "mode_manager.h"
+#include "APP_Tasks.h"
 #include <math.h>
 /* 内部宏定义 ----------------------------------------------------------------*/
-#define abs(x) ((x)>0?(x):-(x))
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
 Detection_Flag_t Detection_Flag;
 
@@ -20,13 +20,13 @@ static uint8_t Dial_Stall_Detect(void)
 	//如果标志位已经置1了就不检测了，还认为是堵转，堵转标志位需要在反转执行后手动清0
 	if(Detection_Flag.Dial_Stall==1)
 		return 1;
-	//检测是否堵转计数
-	if(Shoot_Mode_Get() == SINGLE_FIRE_MODE && Dial_Motor_Get_Speed < 0.1 && Dial_Motor.Tor > 5.8f && dial_stall_cnt<DIAL_STALL_TIME/10)
+	//检测是否堵转计数（每调用一次Monitor计一次数，阈值按监控任务周期换算）
+	if(Shoot_Mode_Get() == SINGLE_FIRE_MODE && fabsf(Dial_Motor_Get_Speed) < 0.1f && Dial_Motor.Tor > 5.8f && dial_stall_cnt<DIAL_STALL_TIME/MONITOR_TASK_PERIOD)
 		dial_stall_cnt++;
-	else 
+	else
 		if(dial_stall_cnt>0) dial_stall_cnt--;
 	//若计数大于一定值则清零计数并返回1
-	if(dial_stall_cnt>=DIAL_STALL_TIME/10)
+	if(dial_stall_cnt>=DIAL_STALL_TIME/MONITOR_TASK_PERIOD)
 	{		
 		dial_stall_cnt = 0;
 		return 1;
@@ -39,7 +39,7 @@ void Monitor(void)
     //检测电机是否使能
     Detection_Flag.Motor_Enable = (Yaw_Motor.Error==1?1:0) && (Pitch_Motor.Error==1?1:0);
     //检测摩擦轮转速是否接近预期
-    Detection_Flag.Friction_Speed = abs(LFriction.ppid->err[0]+RFriction.ppid->err[0]+MFriction.ppid->err[0])<200 ? 1:0;
+    Detection_Flag.Friction_Speed = fabsf(LFriction.ppid->err[0]+RFriction.ppid->err[0]+MFriction.ppid->err[0])<200 ? 1:0;
     //检测拨盘是否堵转
     Detection_Flag.Dial_Stall = Dial_Stall_Detect();
     //云台是否到达初始化位置

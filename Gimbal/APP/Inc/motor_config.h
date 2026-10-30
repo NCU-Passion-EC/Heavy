@@ -44,5 +44,6 @@ extern Motor_Config_t LFriction, RFriction, MFriction, Yaw, Pitch, Dial;
 
 void Motor_Config_Init(void);
 void Motor_Config_Update(void);
+void Motor_Target_Output(void);
 
 #endif

@@ -6,6 +6,7 @@
 #include "mode_manager.h"
 #include "pid.h"
 #include "communication.h"
+#include "APP_Tasks.h"
 
 #define PI 3.14159265358979323846f
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
@@ -67,6 +68,8 @@ static void Gimbal_Get_Angle_Select(void)
         case FOLLOW_MODE:
         case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
+        case AUTO_AIM_SMALL_BUFF_MODE:
+        case AUTO_AIM_BIG_BUFF_MODE:
             pYaw_Get_Pos   = &Gimbal_Get_Angle.follow_yaw;
             pYaw_Get_Vel   = &Gimbal_Get_Angle.follow_yaw_velocity;
             pPitch_Get_Pos = &Gimbal_Get_Angle.follow_pitch;
@@ -96,12 +99,13 @@ static void Gimbal_Data_Update(void)
 	Gimbal_Get_Angle.separation_yaw_velocity = Gimbal_IMU_Yaw_Velocity;    //由于编码器传回的速度经常精度比IMU测的低，所以这里还是用IMU测的
 	Gimbal_Get_Angle.separation_pitch_velocity = Gimbal_IMU_Pitch_Velocity;//由于编码器传回的速度经常精度比IMU测的低，所以这里还是用IMU测的
 	
-	if(Gimbal_Mode_Get()!=FOLLOW_MODE&&Gimbal_Mode_Get()!=AUTO_AIM_SMALL_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_BIG_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_ARMOR_MODE)
+	if(Gimbal_Mode_Get()!=FOLLOW_MODE && Gimbal_Mode_Get()!=LITTLE_TOP_MODE && Gimbal_Mode_Get()!=AUTO_AIM_SMALL_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_BIG_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_ARMOR_MODE)
 	{   //这里让不处于的模式下的Get和Target相等，可以防止模式切换时可能出现的角度跳变而引发的事故
 	 	Gimbal_Target_Angle.follow_yaw   = Gimbal_Get_Angle.follow_yaw; 
         Gimbal_Target_Angle.follow_pitch = Gimbal_Get_Angle.follow_pitch;
 	}
-	if(Gimbal_Mode_Get()!=SEPARATION_MODE && Gimbal_Mode_Get()!=INIT_MODE)
+	//编码器反馈还没收到时不要用0去同步目标，否则pitch会被限幅到下限
+	if(Gimbal_Mode_Get()!=SEPARATION_MODE && Gimbal_Mode_Get()!=INIT_MODE && Yaw_Motor.Error!=0 && Pitch_Motor.Error!=0)
 	{   //这里让不处于的模式下的Get和Target相等，可以防止模式切换时可能出现的角度跳变而引发的事故
 	 	Gimbal_Target_Angle.separation_yaw   = Gimbal_Get_Angle.separation_yaw;
         Gimbal_Target_Angle.separation_pitch = Gimbal_Get_Angle.separation_pitch;
@@ -122,6 +126,8 @@ static void Gimbal_Data_Update(void)
 	}	
 	//目标角度限制
 	Gimbal_Target_Angle_Limit();
+	//限幅后的最终目标同步给PID使用的变量
+	Motor_Target_Output();
 }
 
 static void Shoot_Data_Update(void)
@@ -142,7 +148,7 @@ static void Shoot_Data_Update(void)
 	switch (Shoot_Mode_Get())
 	{
 		case STOP_FIRE_MODE:
-			Shoot_Heat_Data.bullet_num = Shoot_Heat_Data.bullet_num;
+			//停止开火时保持弹丸计数不变，拨盘目标不会变化
 			break;
 		case SINGLE_FIRE_MODE:
 			if(single_fire_cnt>0)
@@ -151,7 +157,8 @@ static void Shoot_Data_Update(void)
 			{
 				Shoot_Heat_Data.bullet_num++;//射出弹丸计数加一
 				Switch_Var.Dial = OFF;//拨盘标志位再清零
-				single_fire_cnt = DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME/2;	// 这里除2是控制任务的周期
+				Switch_Var.Dial_Remote = OFF;//单发请求已经消费，松开扳机再按才会再打一发
+				single_fire_cnt = DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME/CONTROL_TASK_PERIOD;	//单发最小间隔，按控制任务周期换算
 			}
 			break;
 		case REVERSE_MODE:
@@ -180,6 +187,20 @@ static void Motor_PID_Calc(void)
 }
 static void Motor_Enable(void)
 {
+	static uint8_t boot_enable_cnt = 0;
+	//上电后持续发送使能100ms（控制周期2ms），防止某一帧使能丢失后电机一直处于失能状态
+	if(boot_enable_cnt < 50)
+	{
+		DM4310_ClearError(&hcan2, YAW_MOTOR_CANID);
+		DM4310_Enable(&hcan2, YAW_MOTOR_CANID);
+		DM4310_ClearError(&hcan1, PITCH_MOTOR_CANID);
+		DM4310_Enable(&hcan1, PITCH_MOTOR_CANID);
+		DM4310_ClearError(&hcan2, DIAL_MOTOR_CANID);
+		DM4310_Enable(&hcan2, DIAL_MOTOR_CANID);
+		boot_enable_cnt++;
+		return;
+	}
+	//之后只在电机报故障时清错并使能
 	if(Yaw_Motor.Error!=1)
 	{
 		DM4310_ClearError(&hcan2, YAW_MOTOR_CANID);
@@ -203,6 +224,7 @@ void Motor_Control(void)
 	Gimbal_Data_Update();
 	Shoot_Data_Update();
 	Motor_PID_Calc();
+	//调试阶段先给0力矩，防止首次上电云台乱动；确认方向/限位后再换成各轴PID输出
 	Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out
 	Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out
 	Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out

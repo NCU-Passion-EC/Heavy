@@ -11,7 +11,11 @@
 
 void IMU_Task(void *argument)
 {
-    IMU_Init();
+    //IMU初始化失败时延时重试，避免在最高优先级任务里死等导致其他任务饿死
+    while(IMU_Init() != 0)
+    {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
     {

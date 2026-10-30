@@ -65,7 +65,7 @@ typedef struct
 extern IMU_t IMU;
 
 /* 本模块向外部提供的接口函数原型声明 ---------------------------------------*/
-void IMU_Init(void);
+uint8_t IMU_Init(void);
 void IMU_Process(void);
 
 #endif
