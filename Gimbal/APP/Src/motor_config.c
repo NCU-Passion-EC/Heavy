@@ -48,7 +48,7 @@ static void Gimbal_PID_Init(void)
     PID_Improve_Param_Init(&Dial_Motor_Pos_PID, 7.0f, 1.0f, 0.0f, 30, 0, 0.05);
 }
 
-void Motor_PID_Init(void)
+static void Motor_PID_Init(void)
 {
     Gimbal_PID_Init();
     LFriction.ppid = &Friction_Motor_L_Speed_PID;
@@ -59,7 +59,7 @@ void Motor_PID_Init(void)
     Pitch.ppid     = &Gimbal_InitMode_Pitch_PID;
 }
 
-void Motor_PID_Update(void)
+static void Motor_PID_Update(void)
 {
     if(Gimbal_Mode_Get() == SEPARATION_MODE)
     {
@@ -145,7 +145,7 @@ static void Dial_Magazine_Init_Pos_Get(void)
 /* ----------------------------------- 拨盘上电目标角度获取 ----------------------------------------*/
 
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
-void Motor_Target_Init(void)
+static void Motor_Target_Init(void)
 {
     // 对目标变量赋值
     Dial_Magazine_Init_Pos_Get();   // 这个函数执行前需要保证电机已上电，所以在调用该初始化前要先采用阻塞检测
@@ -162,7 +162,7 @@ void Motor_Target_Init(void)
     Pitch.target     = &Pitch_Target_Pos;
 }
 
-void Motor_Target_Update(void)
+static void Motor_Target_Update(void)
 {
     //发射
     Friction_Target_Speed += Remote_Pack.mouse.z/100;
@@ -195,7 +195,7 @@ void Motor_Target_Update(void)
     {
         switch(Control_Mode)
         {
-            case MOUSKEY_CONTROL:   //键鼠
+            case MOUSEKEY_CONTROL:   //键鼠
                 if(Gimbal_Mode_Get() == SEPARATION_MODE)
                 {
                     if(Remote_Pack.mouse.new_press_w)
@@ -219,5 +219,18 @@ void Motor_Target_Update(void)
         }
     }
 }
-
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
+
+/* ------------------------------------- 外部调用接口 ----------------------------------------------*/
+void Motor_Config_Init(void)
+{
+    Motor_PID_Init();
+    Motor_Target_Init();
+}
+
+void Motor_Config_Update(void)
+{
+    Motor_PID_Update();
+    Motor_Target_Update();
+}
+/* ------------------------------------- 外部调用接口 ----------------------------------------------*/

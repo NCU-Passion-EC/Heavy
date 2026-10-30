@@ -3,7 +3,6 @@
 #include "mode_manager.h"
 #include "pid.h"
 #include "auto_aim.h"
-#include <stdint.h>
 
 #define PI 3.14159265358979323846f
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
@@ -18,19 +17,6 @@ static float *pPitch_Get_Pos = &Gimbal_Get_Angle.separation_pitch;
 static float *pPitch_Get_Vel = &Gimbal_Get_Angle.separation_pitch_velocity;
 static uint16_t Single_Fire_Cnt;
 // static uint16_t Reverse_Cnt;
-/* ------------------------------ PID计算 ------------------------------ */
-void Motor_PID_Calc(void)
-{
-    //发射
-    PID_Calc(LFriction.ppid, Friction_Motor_L.speed_rpm , *LFriction.target);//左边摩擦轮速度
-    PID_Calc(RFriction.ppid, Friction_Motor_R.speed_rpm , *RFriction.target);//右边摩擦轮速度 
-    PID_Calc(MFriction.ppid, Friction_Motor_M.speed_rpm , *MFriction.target);//中间摩擦轮速度
-    PID_Improve_Calc(Dial.ppid, Dial_Motor.Pos_Total, Dial_Motor.Vel, *Dial.target);
-    //云台
-    PID_Improve_Calc(Yaw.ppid,   *pYaw_Get_Pos,   *pYaw_Get_Vel,   *Yaw.target);
-    PID_Improve_Calc(Pitch.ppid, *pPitch_Get_Pos, *pPitch_Get_Vel, *Pitch.target);
-}
-/* ------------------------------ PID计算 ------------------------------ */
 
 /* --------------------------- 电机相关角度处理 -------------------------- */
 /* yaw，pitch目标角限幅 */
@@ -180,3 +166,28 @@ static void Shoot_Data_Update(void)
 	}
 }
 /* --------------------------- 电机相关角度处理 -------------------------- */
+
+/* ------------------------------ 电机控制 ------------------------------ */
+static void Motor_PID_Calc(void)
+{
+    //发射
+    PID_Calc(LFriction.ppid, Friction_Motor_L_Get_Speed, *LFriction.target);//左边摩擦轮速度
+    PID_Calc(RFriction.ppid, Friction_Motor_R_Get_Speed, *RFriction.target);//右边摩擦轮速度 
+    PID_Calc(MFriction.ppid, Friction_Motor_M_Get_Speed, *MFriction.target);//中间摩擦轮速度
+    PID_Improve_Calc(Dial.ppid, Dial_Motor_Get_Pos, Dial_Motor_Get_Speed, *Dial.target);
+    //云台
+    PID_Improve_Calc(Yaw.ppid,   *pYaw_Get_Pos,   *pYaw_Get_Vel,   *Yaw.target);
+    PID_Improve_Calc(Pitch.ppid, *pPitch_Get_Pos, *pPitch_Get_Vel, *Pitch.target);
+}
+
+void Motor_Control(void)
+{
+	Gimbal_Data_Update();
+	Shoot_Data_Update();
+	Motor_PID_Calc();
+	Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out
+	Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out
+	Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out
+	Gimbal_Friction_Current_Control(LFriction.ppid->pos_out, RFriction.ppid->pos_out, MFriction.ppid->pos_out);
+}
+/* ------------------------------ 电机控制 ------------------------------ */

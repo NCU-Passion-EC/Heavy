@@ -43,7 +43,7 @@ extern DM4310_Pack_t Yaw_Motor, Pitch_Motor, Dial_Motor;
 extern M3508_motor_measure_t Friction_Motor_L, Friction_Motor_R, Friction_Motor_M;
 extern Motor_Config_t LFriction, RFriction, MFriction, Yaw, Pitch, Dial;
 
-void Motor_PID_Init(void);
-void Motor_PID_Update(void);
+void Motor_Config_Init(void);
+void Motor_Config_Update(void);
 
 #endif
