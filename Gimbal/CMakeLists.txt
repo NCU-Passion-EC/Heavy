@@ -90,6 +90,7 @@ add_subdirectory(../libs ${CMAKE_CURRENT_BINARY_DIR}/libs_build)
 set(MY_LIBS 
     rm_algorithm 
     rm_protocol 
+    rm_driver
     rm_utility
 )
 
@@ -100,6 +101,8 @@ target_link_libraries(${CMAKE_PROJECT_NAME} ${MY_LIBS})
 # 纯算法库不需要 HAL，但 driver 和 protocol 强依赖 HAL 及外设
 target_compile_definitions(rm_protocol PUBLIC RM_MCU_STM32F4)
 target_compile_definitions(rm_utility PUBLIC RM_MCU_STM32F4)
+target_compile_definitions(rm_driver PUBLIC RM_MCU_STM32F4)
 
 target_link_libraries(rm_protocol PUBLIC STM32_Drivers)
 target_link_libraries(rm_utility PUBLIC STM32_Drivers)
+target_link_libraries(rm_driver PUBLIC STM32_Drivers)

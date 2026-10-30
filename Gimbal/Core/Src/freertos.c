@@ -82,10 +82,10 @@ const osThreadAttr_t controlTask_attributes = {
   .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for detectionTask */
-osThreadId_t detectionTaskHandle;
-const osThreadAttr_t detectionTask_attributes = {
-  .name = "detectionTask",
+/* Definitions for monitorTask */
+osThreadId_t monitorTaskHandle;
+const osThreadAttr_t monitorTask_attributes = {
+  .name = "monitorTask",
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
@@ -100,7 +100,7 @@ void IMU_Task(void *argument);
 void Mode_Task(void *argument);
 void Remote_Task(void *argument);
 void Control_Task(void *argument);
-void Detection_Task(void *argument);
+void Monitor_Task(void *argument);
 
 extern void MX_USB_DEVICE_Init(void);
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
@@ -147,8 +147,8 @@ void MX_FREERTOS_Init(void) {
   /* creation of controlTask */
   controlTaskHandle = osThreadNew(Control_Task, NULL, &controlTask_attributes);
 
-  /* creation of detectionTask */
-  detectionTaskHandle = osThreadNew(Detection_Task, NULL, &detectionTask_attributes);
+  /* creation of monitorTask */
+  monitorTaskHandle = osThreadNew(Monitor_Task, NULL, &monitorTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -252,22 +252,22 @@ __weak void Control_Task(void *argument)
   /* USER CODE END Control_Task */
 }
 
-/* USER CODE BEGIN Header_Detection_Task */
+/* USER CODE BEGIN Header_Monitor_Task */
 /**
-* @brief Function implementing the detectionTask thread.
+* @brief Function implementing the monitorTask thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_Detection_Task */
-__weak void Detection_Task(void *argument)
+/* USER CODE END Header_Monitor_Task */
+__weak void Monitor_Task(void *argument)
 {
-  /* USER CODE BEGIN Detection_Task */
+  /* USER CODE BEGIN Monitor_Task */
   /* Infinite loop */
   for(;;)
   {
     osDelay(1);
   }
-  /* USER CODE END Detection_Task */
+  /* USER CODE END Monitor_Task */
 }
 
 /* Private application code --------------------------------------------------*/

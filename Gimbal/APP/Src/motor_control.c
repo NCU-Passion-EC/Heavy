@@ -1,0 +1,182 @@
+#include "motor_control.h"
+#include "motor_config.h"
+#include "mode_manager.h"
+#include "pid.h"
+#include "auto_aim.h"
+#include <stdint.h>
+
+#define PI 3.14159265358979323846f
+#define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
+
+Shoot_Heat_Data_t Shoot_Heat_Data;
+Gimbal_Target_Angle_t Gimbal_Target_Angle;
+Gimbal_Get_Angle_t    Gimbal_Get_Angle;
+//因为yaw和pitch的get在不同模式下会变化，这里引入指针变量来进行处理
+static float *pYaw_Get_Pos   = &Gimbal_Get_Angle.separation_yaw;           
+static float *pYaw_Get_Vel   = &Gimbal_Get_Angle.separation_yaw_velocity;  
+static float *pPitch_Get_Pos = &Gimbal_Get_Angle.separation_pitch;         
+static float *pPitch_Get_Vel = &Gimbal_Get_Angle.separation_pitch_velocity;
+static uint16_t Single_Fire_Cnt;
+// static uint16_t Reverse_Cnt;
+/* ------------------------------ PID计算 ------------------------------ */
+void Motor_PID_Calc(void)
+{
+    //发射
+    PID_Calc(LFriction.ppid, Friction_Motor_L.speed_rpm , *LFriction.target);//左边摩擦轮速度
+    PID_Calc(RFriction.ppid, Friction_Motor_R.speed_rpm , *RFriction.target);//右边摩擦轮速度 
+    PID_Calc(MFriction.ppid, Friction_Motor_M.speed_rpm , *MFriction.target);//中间摩擦轮速度
+    PID_Improve_Calc(Dial.ppid, Dial_Motor.Pos_Total, Dial_Motor.Vel, *Dial.target);
+    //云台
+    PID_Improve_Calc(Yaw.ppid,   *pYaw_Get_Pos,   *pYaw_Get_Vel,   *Yaw.target);
+    PID_Improve_Calc(Pitch.ppid, *pPitch_Get_Pos, *pPitch_Get_Vel, *Pitch.target);
+}
+/* ------------------------------ PID计算 ------------------------------ */
+
+/* --------------------------- 电机相关角度处理 -------------------------- */
+/* yaw，pitch目标角限幅 */
+static void Gimbal_Target_Angle_Limit(void)
+{	
+	static float tmp1,tmp1last,tmp2,tmp2last,delta;
+	//如果不是都等于0则进行yaw目标角度限位
+	if(!(GIMBAL_YAW_LEFT_LIMIT_ANGLE==0 && GIMBAL_YAW_RIGHT_LIMIT_ANGLE==0))
+	{		
+		Gimbal_Target_Angle.separation_yaw = Limit_Range(Gimbal_Target_Angle.separation_yaw, GIMBAL_YAW_RIGHT_LIMIT_ANGLE,GIMBAL_YAW_LEFT_LIMIT_ANGLE);
+		delta=Gimbal_Get_Angle.follow_yaw - Gimbal_Get_Angle.separation_yaw;    //求得IMU系和电机系的偏角，因为限幅是在电机系下限的，follow下用的IMU要转换为编码器
+		tmp1last=tmp1;	
+        if(Gimbal_Target_Angle.follow_yaw < GIMBAL_YAW_RIGHT_LIMIT_ANGLE + delta+0.05 || Gimbal_Target_Angle.follow_yaw > GIMBAL_YAW_LEFT_LIMIT_ANGLE + delta - 0.05)
+		    tmp1=0.95f*tmp1last + 0.05f*delta;//在限制的角度边缘进行滤波，防止发生抖动
+		else
+			tmp1 = delta;	
+		Gimbal_Target_Angle.follow_yaw  = Limit_Range(Gimbal_Target_Angle.follow_yaw ,GIMBAL_YAW_RIGHT_LIMIT_ANGLE+tmp1,GIMBAL_YAW_LEFT_LIMIT_ANGLE+tmp1);
+	}
+	//如果不是都等于0则进行pitch目标角度限位
+	if(!(GIMBAL_PITCH_UP_LIMIT_ANGLE==0 && GIMBAL_PITCH_DOWN_LIMIT_ANGLE==0))
+	{
+		Gimbal_Target_Angle.separation_pitch = Limit_Range(Gimbal_Target_Angle.separation_pitch,GIMBAL_PITCH_UP_LIMIT_ANGLE,GIMBAL_PITCH_DOWN_LIMIT_ANGLE);
+		delta = Gimbal_Get_Angle.follow_pitch - Gimbal_Get_Angle.separation_pitch;
+		tmp2last=tmp2;
+		if(Gimbal_Target_Angle.follow_pitch < GIMBAL_PITCH_UP_LIMIT_ANGLE + delta+0.05 || Gimbal_Target_Angle.follow_pitch > GIMBAL_PITCH_DOWN_LIMIT_ANGLE + delta - 0.05)
+		    tmp2=0.95f*tmp2last + 0.05f*delta;//在限制的角度边缘进行滤波，防止发生抖动
+		else
+			tmp2 = delta;	
+		Gimbal_Target_Angle.follow_pitch  = Limit_Range(Gimbal_Target_Angle.follow_pitch ,GIMBAL_PITCH_UP_LIMIT_ANGLE+tmp2,GIMBAL_PITCH_DOWN_LIMIT_ANGLE+tmp2);
+	}
+}
+/* yaw,pitch的Get值来源的选择，这部分要和Target同步，写在motor_config里了 */
+static void Gimbal_Get_Angle_Select(void)
+{
+    //因为摩擦轮和拨盘的get来源都唯一，所以直接用电机反馈，不作中转，而yaw和pitch的来源有模式之分，所以要进行选择
+    switch(Gimbal_Mode_Get())   // 根据不同模式，来将目标值来源切为IMU或编码器
+    {
+        case SEPARATION_MODE:
+        case INIT_MODE:
+            pYaw_Get_Pos   = &Gimbal_Get_Angle.separation_yaw;
+            pYaw_Get_Vel   = &Gimbal_Get_Angle.separation_yaw_velocity;
+            pPitch_Get_Pos = &Gimbal_Get_Angle.separation_pitch;
+            pPitch_Get_Vel = &Gimbal_Get_Angle.separation_pitch_velocity;
+            break;
+        case FOLLOW_MODE:
+        case LITTLE_TOP_MODE:
+        case AUTO_AIM_ARMOR_MODE:
+            pYaw_Get_Pos   = &Gimbal_Get_Angle.follow_yaw;
+            pYaw_Get_Vel   = &Gimbal_Get_Angle.follow_yaw_velocity;
+            pPitch_Get_Pos = &Gimbal_Get_Angle.follow_pitch;
+            pPitch_Get_Vel = &Gimbal_Get_Angle.follow_pitch_velocity;
+            break;
+        default: 
+            pYaw_Get_Pos   = &Gimbal_Get_Angle.separation_yaw;
+            pYaw_Get_Vel   = &Gimbal_Get_Angle.separation_yaw_velocity;
+            pPitch_Get_Pos = &Gimbal_Get_Angle.separation_pitch;
+            pPitch_Get_Vel = &Gimbal_Get_Angle.separation_pitch_velocity;
+            break;
+    }
+}
+/* yaw,pitch数据更新 */
+static void Gimbal_Data_Update(void)
+{
+    Gimbal_Get_Angle_Select();  //用于选择是用follow还是separation
+	//yaw,pitch角度，follow用imu，分离用编码器
+	Gimbal_Get_Angle.follow_yaw   = Gimbal_IMU_Yaw;
+	Gimbal_Get_Angle.follow_pitch = Gimbal_IMU_Pitch;
+	Gimbal_Get_Angle.separation_yaw = Gimbal_Encoder_Yaw;
+	Gimbal_Get_Angle.separation_pitch = Gimbal_Encoder_Pitch;
+	
+	//yaw,pitch角速度，，follow用imu，分离用编码器
+	Gimbal_Get_Angle.follow_yaw_velocity = Gimbal_IMU_Yaw_Velocity;
+	Gimbal_Get_Angle.follow_pitch_velocity = Gimbal_IMU_Pitch_Velocity;
+	Gimbal_Get_Angle.separation_yaw_velocity = Gimbal_IMU_Yaw_Velocity;    //由于编码器传回的速度经常精度比IMU测的低，所以这里还是用IMU测的
+	Gimbal_Get_Angle.separation_pitch_velocity = Gimbal_IMU_Pitch_Velocity;//由于编码器传回的速度经常精度比IMU测的低，所以这里还是用IMU测的
+	
+	if(Gimbal_Mode_Get()!=FOLLOW_MODE&&Gimbal_Mode_Get()!=AUTO_AIM_SMALL_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_BIG_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_ARMOR_MODE)
+	{   //这里让不处于的模式下的Get和Target相等，可以防止模式切换时可能出现的角度跳变而引发的事故
+	 	Gimbal_Target_Angle.follow_yaw   = Gimbal_Get_Angle.follow_yaw; 
+        Gimbal_Target_Angle.follow_pitch = Gimbal_Get_Angle.follow_pitch;
+	}
+	if(Gimbal_Mode_Get()!=SEPARATION_MODE && Gimbal_Mode_Get()!=INIT_MODE)
+	{   //这里让不处于的模式下的Get和Target相等，可以防止模式切换时可能出现的角度跳变而引发的事故
+	 	Gimbal_Target_Angle.separation_yaw   = Gimbal_Get_Angle.separation_yaw;
+        Gimbal_Target_Angle.separation_pitch = Gimbal_Get_Angle.separation_pitch;
+	}
+	//自瞄角度
+	if(Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE)
+	{
+		if(minipc_rx.state_flag==1)//自瞄如果有识别到
+		{
+			//由于视觉发过来的yaw角度范围是-PI到PI，而自己跟的的目标yaw角度范围是-∞到∞，直接令目标角度等于视觉角度会转圈直到跟的yaw角度范围转到-PI到PI，视觉那边不处理这个问题，那就电控这边处理这个问题
+			//把视觉发过来的yaw角度与上一次yaw的目标角度的差值diff限制到-PI到PI
+			float diff = minipc_rx.yaw_vision_angle - Gimbal_Target_Angle.follow_yaw;
+            while (diff > PI)  diff -= 2*PI;
+            while (diff < -PI) diff += 2*PI;
+			Gimbal_Target_Angle.follow_yaw   += diff;
+	        Gimbal_Target_Angle.follow_pitch =  minipc_rx.pitch_vision_angle;
+		}
+	}	
+	//目标角度限制
+	Gimbal_Target_Angle_Limit();
+}
+
+static void Shoot_Data_Update(void)
+{
+	Switch_Var.Dial_MiniPC = minipc_rx.fire_status;	// 这个应该写到自瞄处理的地方，先放这，记得改
+	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE)
+		Switch_Var.Dial = Switch_Var.Dial_MiniPC && Switch_Var.Dial_Remote;
+	else
+	 	Switch_Var.Dial = Switch_Var.Dial_Remote;
+	if(Switch_Var.Dial == ON)
+	{
+		Switch_Var.Friction = ON; //若忘开摩擦轮，则先启动摩擦轮
+		if(0)	// 检测摩擦轮基本达到目标转速后拨盘再动
+			Switch_Var.Dial = ON;
+		else
+		 	Switch_Var.Dial = OFF;
+	}
+	switch (Shoot_Mode_Get())
+	{
+		case STOP_FIRE_MODE:
+			Shoot_Heat_Data.bullet_num = Shoot_Heat_Data.bullet_num;
+			break;
+		case SINGLE_FIRE_MODE:
+			if(Single_Fire_Cnt>0)
+				Single_Fire_Cnt--;
+			if(Switch_Var.Dial==ON && Single_Fire_Cnt==0)
+			{
+				Shoot_Heat_Data.bullet_num++;//射出弹丸计数加一
+				Switch_Var.Dial=OFF;//拨盘标志位再清零
+				Single_Fire_Cnt =  DIAL_SINGLE_SHOOT_MIN_INTERVAL_TIME/2;	// 这里除2是控制任务的周期
+			}
+			break;
+		case REVERSE_MODE:	// 这个反转逻辑得换个写法
+			// if(Reverse_Cnt==0)
+				Shoot_Heat_Data.bullet_num-=2;
+			// if(Reverse_Cnt++>=DIAL_REVERSE_TIME/2)	//这里除2是控制任务的周期
+			// {
+			// 	Reverse_Cnt=0;
+			// 	// Detection_Flag.Dial_Stall=0;//清除堵转检测标志位
+			// 	Shoot_Heat_Data.bullet_num+=1;	//前面退了两格，反转后再往前拨一格
+			// 	// Shoot_Mode = Shoot_Mode_Last_Get();//切换回上一个模式
+			// }
+			break;
+		default: break;
+	}
+}
+/* --------------------------- 电机相关角度处理 -------------------------- */
