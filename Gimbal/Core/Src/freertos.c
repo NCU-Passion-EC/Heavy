@@ -68,13 +68,6 @@ const osThreadAttr_t modeTask_attributes = {
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for remoteTask */
-osThreadId_t remoteTaskHandle;
-const osThreadAttr_t remoteTask_attributes = {
-  .name = "remoteTask",
-  .stack_size = 128 * 4,
-  .priority = (osPriority_t) osPriorityNormal,
-};
 /* Definitions for controlTask */
 osThreadId_t controlTaskHandle;
 const osThreadAttr_t controlTask_attributes = {
@@ -98,7 +91,6 @@ const osThreadAttr_t monitorTask_attributes = {
 void StartDefaultTask(void *argument);
 void IMU_Task(void *argument);
 void Mode_Task(void *argument);
-void Remote_Task(void *argument);
 void Control_Task(void *argument);
 void Monitor_Task(void *argument);
 
@@ -152,9 +144,6 @@ void MX_FREERTOS_Init(void) {
 
   /* creation of modeTask */
   modeTaskHandle = osThreadNew(Mode_Task, NULL, &modeTask_attributes);
-
-  /* creation of remoteTask */
-  remoteTaskHandle = osThreadNew(Remote_Task, NULL, &remoteTask_attributes);
 
   /* creation of controlTask */
   controlTaskHandle = osThreadNew(Control_Task, NULL, &controlTask_attributes);
@@ -226,24 +215,6 @@ __weak void Mode_Task(void *argument)
     osDelay(1);
   }
   /* USER CODE END Mode_Task */
-}
-
-/* USER CODE BEGIN Header_Remote_Task */
-/**
-* @brief Function implementing the remoteTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_Remote_Task */
-__weak void Remote_Task(void *argument)
-{
-  /* USER CODE BEGIN Remote_Task */
-  /* Infinite loop */
-  for(;;)
-  {
-    osDelay(1);
-  }
-  /* USER CODE END Remote_Task */
 }
 
 /* USER CODE BEGIN Header_Control_Task */

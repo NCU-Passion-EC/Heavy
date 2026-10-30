@@ -48,15 +48,6 @@ void Control_Task(void *argument)
     }
 }
 
-// void Remote_Task(void *argument)
-// {
-//     TickType_t previousWakeTime = xTaskGetTickCount();
-//     for(;;)
-//     {
-//         vTaskDelayUntil(&previousWakeTime, REMOTE_TASK_PERIOD);
-//     }
-// }
-
 void Monitor_Task(void *argument)
 {
     TickType_t previousWakeTime = xTaskGetTickCount();
