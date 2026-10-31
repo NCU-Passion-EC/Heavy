@@ -19,6 +19,7 @@ void Control_Task(void *argument)
 
     for(;;)
     {
+        BSP_CAN_Tx_Process();
 		Motor_Control();    // 电机控制
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }

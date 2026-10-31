@@ -13,10 +13,21 @@
 #include "bsp_can.h"
 #include "can_port.h"
 #include "motor_config.h"
+#include <string.h>
 
 /* 内部宏定义 ----------------------------------------------------------------*/
+#define CAN_TX_QUEUE_SIZE 16
 
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
+typedef struct
+{
+	CAN_HandleTypeDef *hcan;
+	uint16_t std_id;
+	uint8_t data[8];
+} CanTxFrame_t;
+
+static CanTxFrame_t can_tx_queue[CAN_TX_QUEUE_SIZE];
+static uint16_t can_tx_head, can_tx_tail;
 
 /* 内部变量 ------------------------------------------------------------------*/
 CAN_RxHeaderTypeDef  CAN1_Rx_Header;
@@ -136,14 +147,28 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 */
 int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
 {
-	CAN_TxHeaderTypeDef tx_header;
-	uint32_t tx_mailbox;
+	uint16_t next = (can_tx_head + 1) % CAN_TX_QUEUE_SIZE;
+	if(next == can_tx_tail) return -1;          //队列满
+	can_tx_queue[can_tx_head].hcan = (CAN_HandleTypeDef *)handle;
+	can_tx_queue[can_tx_head].std_id = std_id;
+	memcpy(can_tx_queue[can_tx_head].data, data, 8);
+	can_tx_head = next;
+	return 0;
+}
 
-	tx_header.StdId = std_id;
-	tx_header.IDE = CAN_ID_STD;
-	tx_header.RTR = CAN_RTR_DATA;
-	tx_header.DLC = 8;
-
-	return (HAL_CAN_AddTxMessage((CAN_HandleTypeDef *)handle, &tx_header,
-	                             (uint8_t *)data, &tx_mailbox) == HAL_OK) ? 0 : -1;
+void BSP_CAN_Tx_Process(void)    //控制任务里每周期调用一次
+{
+	uint32_t mailbox;
+	while(can_tx_tail != can_tx_head)
+	{
+		CanTxFrame_t *f = &can_tx_queue[can_tx_tail];
+		if(HAL_CAN_GetTxMailboxesFreeLevel(f->hcan) == 0) break;   //下周期再发
+		CAN_TxHeaderTypeDef header = {0};
+		header.StdId = f->std_id;
+		header.IDE = CAN_ID_STD;
+		header.RTR = CAN_RTR_DATA;
+		header.DLC = 8;
+		if(HAL_CAN_AddTxMessage(f->hcan, &header, f->data, &mailbox) != HAL_OK) break;
+		can_tx_tail = (can_tx_tail + 1) % CAN_TX_QUEUE_SIZE;
+	}
 }
