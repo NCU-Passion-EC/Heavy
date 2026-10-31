@@ -21,6 +21,8 @@ uint8_t        DR16_Buffer[DR16_RX_LEN];
 VT13_Rx_Struct VT13_rxdata;
 uint8_t        VT13_Buffer[VT13_RX_LEN];
 volatile uint32_t Remote_Update_Time;   //最近一次收到遥控数据的时间，用于断联检测
+volatile uint32_t Remote_Rx_Err_Cnt;    //DR16长度异常帧计数(调试用)
+static   float    Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断流时从1.0衰减到0
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 
@@ -42,6 +44,37 @@ void BSP_USART_Init(void)
 }
 
 /**
+  * @brief		遥控输入衰减系数更新
+  * @param[out]	none
+  * @param[in]	none
+  * @retval		none	
+  * @attention  1) 在遥控数据新鲜时系数恒为1.0，对正常操作无影响；
+                2) 超过 REMOTE_INPUT_HOLD_MS 没收到新帧，说明链路出现断流(实测200~240ms)，
+                   此时遥控量停在最后一帧，若继续参与累加会让云台按最后的速度一直跑，
+                   恢复后表现为"跑过头再顿一下"。这里让系数每周期衰减，约40ms归零，
+                   云台平滑停住，而不是等500ms彻底断联才停。
+                3) 只影响"连续量"(摇杆、鼠标)，按键类不参与，模式不会被误切。
+*/
+void Remote_Input_Scale_Update(void)
+{
+	if((HAL_GetTick() - Remote_Update_Time) < REMOTE_INPUT_HOLD_MS)
+	{
+		Remote_Input_Scale = 1.0f;
+		return;
+	}
+	Remote_Input_Scale -= REMOTE_INPUT_DECAY_STEP;
+	if(Remote_Input_Scale < 0.0f)
+	{
+		Remote_Input_Scale = 0.0f;
+	}
+}
+
+float Remote_Input_Get_Scale(void)
+{
+	return Remote_Input_Scale;
+}
+
+/**
   * @brief		串口接收事件回调函数
   * @param[out]	串口句柄：        huart
   * @param[in]	接收到的字节数：  Size
@@ -54,8 +87,17 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		if(huart == &DR16_HUART )//DBUS,旧遥控
 		{
-		   DR16_Conversion(DR16_Buffer,&Remote_Pack);
-		   Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
+		   //DBUS帧没有校验，长度不符说明这一帧不完整，直接丢弃；
+		   //否则半帧会被当成整帧解码，把上一帧的残留字节写进通道值，云台会瞬间跳一下
+		   if(Size == DR16_RX_LEN)
+		   {
+		       DR16_Conversion(DR16_Buffer,&Remote_Pack);
+		       Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
+		   }
+		   else
+		   {
+		       Remote_Rx_Err_Cnt++;   //调试用：长度异常的帧计数，正常应保持为0
+		   }
 		   HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);
 	    }
 		else if(huart == &MINIPC_HUART)//minipc

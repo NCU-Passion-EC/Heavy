@@ -205,8 +205,10 @@ static void Motor_Target_Add(float yaw_add, float pitch_add)
 
 static void Motor_Target_Update(void)
 {
+    //遥控断流时该系数从1.0衰减到0，避免云台/摩擦轮继续按最后一帧的量累加
+    float remote_scale = Remote_Input_Get_Scale();
     //发射
-    Friction_Target_Speed += Remote_Pack.mouse.z/100;
+    Friction_Target_Speed += Remote_Pack.mouse.z * remote_scale / 100;
     Friction_Target_Speed  = Limit_Range(Friction_Target_Speed,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//限幅
     LFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
     RFriction_Target_Speed =  Friction_Target_Speed * Switch_Var.Friction;
@@ -236,11 +238,11 @@ static void Motor_Target_Update(void)
                     if(Remote_Pack.mouse.new_press_d)
                         Motor_Target_Add(-0.00005f, 0);
                 }
-                Motor_Target_Add(-Remote_Pack.mouse.x / 2500.0f, -Remote_Pack.mouse.y / 2500.0f);
+                Motor_Target_Add(-Remote_Pack.mouse.x * remote_scale / 2500.0f, -Remote_Pack.mouse.y * remote_scale / 2500.0f);
                 break;
             case REMOTE_CONTROL:    // 遥控
             case SHOOT_CONTROL:
-                Motor_Target_Add(-Remote_Pack.rc.std_ch0*0.001f*6.28f, -Remote_Pack.rc.std_ch1*0.001f*4.28f);
+                Motor_Target_Add(-Remote_Pack.rc.std_ch0 * remote_scale * 0.001f * 6.28f, -Remote_Pack.rc.std_ch1 * remote_scale * 0.001f * 4.28f);
                 break;
             default: break;
         }
