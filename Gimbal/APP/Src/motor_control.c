@@ -187,31 +187,26 @@ static void Motor_PID_Calc(void)
 }
 static void Motor_Enable(void)
 {
-	static uint8_t boot_enable_cnt = 0;
-	//上电后持续发送使能100ms（控制周期2ms），防止某一帧使能丢失后电机一直处于失能状态
-	if(boot_enable_cnt < 50)
+	static uint16_t retry_cnt = 0;
+	//故障或还没收到反馈时，每100ms重试一次清错+使能，避免每2ms发一次使能/清错干扰MIT控制帧
+	if(retry_cnt > 0)
 	{
-		DM4310_ClearError(&hcan2, YAW_MOTOR_CANID);
-		DM4310_Enable(&hcan2, YAW_MOTOR_CANID);
-		DM4310_ClearError(&hcan1, PITCH_MOTOR_CANID);
-		DM4310_Enable(&hcan1, PITCH_MOTOR_CANID);
-		DM4310_ClearError(&hcan2, DIAL_MOTOR_CANID);
-		DM4310_Enable(&hcan2, DIAL_MOTOR_CANID);
-		boot_enable_cnt++;
+		retry_cnt--;
 		return;
 	}
-	//之后只在电机报故障时清错并使能
-	if(Yaw_Motor.Error!=1)
+	retry_cnt = 50;
+
+	if(Yaw_Motor.Error != 1)
 	{
 		DM4310_ClearError(&hcan2, YAW_MOTOR_CANID);
 		DM4310_Enable(&hcan2, YAW_MOTOR_CANID);
 	}
-	if(Pitch_Motor.Error!=1)
+	if(Pitch_Motor.Error != 1)
 	{
 		DM4310_ClearError(&hcan1, PITCH_MOTOR_CANID);
 		DM4310_Enable(&hcan1, PITCH_MOTOR_CANID);
 	}
-	if(Dial_Motor.Error!=1)
+	if(Dial_Motor.Error != 1)
 	{
 		DM4310_ClearError(&hcan2, DIAL_MOTOR_CANID);
 		DM4310_Enable(&hcan2, DIAL_MOTOR_CANID);
@@ -229,6 +224,9 @@ void Motor_Control(void)
 	Gimbal_Pitch_Torque_Control(Pitch.ppid->pos_out);	//Pitch.ppid->pos_out   can1
 	Gimbal_Dial_Torque_Control(Dial.ppid->pos_out);		//Dial.ppid->pos_out    can2
 	Gimbal_Friction_Current_Control(LFriction.ppid->pos_out, RFriction.ppid->pos_out, MFriction.ppid->pos_out);   // can1
+	// Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out		can2
+	// Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out   can1
+	// Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out    can2
 	// Gimbal_Friction_Current_Control(0,0,0);
 }
 /* ------------------------------ 电机控制 ------------------------------ */

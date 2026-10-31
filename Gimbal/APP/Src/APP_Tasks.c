@@ -41,8 +41,8 @@ void Control_Task(void *argument)
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
     {
-        BSP_CAN_Tx_Process();
         Motor_Control();
+        BSP_CAN_Tx_Process();   //兜底：发送完成中断之外，再补一次本周期入队的帧
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }
 }

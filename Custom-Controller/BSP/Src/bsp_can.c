@@ -21,22 +21,30 @@
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
 typedef struct
 {
-	CAN_HandleTypeDef *hcan;
 	uint16_t std_id;
 	uint8_t data[8];
 } CanTxFrame_t;
 
-static CanTxFrame_t can_tx_queue[CAN_TX_QUEUE_SIZE];
-static uint16_t can_tx_head, can_tx_tail;
+typedef struct
+{
+	CanTxFrame_t frame[CAN_TX_QUEUE_SIZE];
+	volatile uint16_t head;
+	volatile uint16_t tail;
+} CanTxQueue_t;
 
 /* 内部变量 ------------------------------------------------------------------*/
+static CanTxQueue_t CAN1_Tx_Queue;
+static CanTxQueue_t CAN2_Tx_Queue;
 CAN_RxHeaderTypeDef  CAN1_Rx_Header;
 CAN_RxHeaderTypeDef  CAN2_Rx_Header;
 uint8_t CAN1_RX_Data[8];
 uint8_t CAN2_RX_Data[8];
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
-
+static CanTxQueue_t *BSP_CAN_Tx_Queue_Get(CAN_HandleTypeDef *hcan);
+static void BSP_CAN_Tx_Kick_Locked(CanTxQueue_t *queue, CAN_HandleTypeDef *hcan);
+static void BSP_CAN_Tx_Kick(CAN_HandleTypeDef *hcan);
+static void BSP_CAN_Tx_Kick_FromISR(CAN_HandleTypeDef *hcan);
 /* 函数主体部分 --------------------------------------------------------------*/
 /**
   * @brief		 CAN初始化函数
@@ -136,39 +144,123 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 	}
 }
 
+/* -------------------------------- CAN发送队列 -------------------------------- */
 /**
-  * @brief		 统一总线发送接口的CAN实现
+  * @brief		 根据CAN句柄获取对应的发送队列
+  * @param[in]	 hcan：CAN句柄
+  * @retval		 队列指针，句柄不合法时返回NULL
+*/
+static CanTxQueue_t *BSP_CAN_Tx_Queue_Get(CAN_HandleTypeDef *hcan)
+{
+	if(hcan == &hcan1) return &CAN1_Tx_Queue;
+	if(hcan == &hcan2) return &CAN2_Tx_Queue;
+	return NULL;
+}
+
+/**
+  * @brief		 把队列里的帧尽量填进发送邮箱
+  * @param[in]	 queue：发送队列
+  * @param[in]	 hcan：CAN句柄
+  * @retval		 none
+  * @attention    调用者必须保证和发送完成中断互斥：任务侧先关中断，中断侧天然互斥
+*/
+static void BSP_CAN_Tx_Kick_Locked(CanTxQueue_t *queue, CAN_HandleTypeDef *hcan)
+{
+	uint32_t mailbox;
+	while(queue->tail != queue->head)
+	{
+		__DMB();                                                //保证帧数据先于head被中断看到
+		if(HAL_CAN_GetTxMailboxesFreeLevel(hcan) == 0) break;   //邮箱满，等发送完成中断再补
+		CanTxFrame_t *frame = &queue->frame[queue->tail];
+		CAN_TxHeaderTypeDef header = {0};
+		header.StdId = frame->std_id;
+		header.IDE = CAN_ID_STD;
+		header.RTR = CAN_RTR_DATA;
+		header.DLC = 8;
+		if(HAL_CAN_AddTxMessage(hcan, &header, frame->data, &mailbox) != HAL_OK) break;
+		queue->tail = (queue->tail + 1) % CAN_TX_QUEUE_SIZE;
+	}
+}
+
+/**
+  * @brief		 任务上下文的发送入口
+  * @param[in]	 hcan：CAN句柄
+  * @retval		 none
+  * @attention    短暂关中断，避免和发送完成中断同时进入HAL的加锁流程
+*/
+static void BSP_CAN_Tx_Kick(CAN_HandleTypeDef *hcan)
+{
+	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
+	if(queue == NULL) return;
+	uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+	BSP_CAN_Tx_Kick_Locked(queue, hcan);
+	__set_PRIMASK(primask);
+}
+
+/**
+  * @brief		 发送完成中断里的入口
+  * @param[in]	 hcan：CAN句柄
+  * @retval		 none
+  * @attention    中断上下文，不需要再关中断
+*/
+static void BSP_CAN_Tx_Kick_FromISR(CAN_HandleTypeDef *hcan)
+{
+	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
+	if(queue == NULL) return;
+	BSP_CAN_Tx_Kick_Locked(queue, hcan);
+}
+
+/**
+  * @brief		 统一总线发送接口的CAN实现（只负责入队）
   * @param[out]	 none
   * @param[in]    handle: CAN句柄 (CAN_HandleTypeDef*)
   * @param[in]    std_id: 标准帧标识符
   * @param[in]    data: 8 字节数据
   * @retval		 0 成功, 非 0 失败
-  * @attention  公共仓电机协议通过本接口发送, 与具体外设解耦
+  * @attention  公共仓电机协议通过本接口发送, 与具体外设解耦；
+  *             入队后立即尝试发送一次，发不出去由发送完成中断继续补
 */
 int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
 {
-	uint16_t next = (can_tx_head + 1) % CAN_TX_QUEUE_SIZE;
-	if(next == can_tx_tail) return -1;          //队列满
-	can_tx_queue[can_tx_head].hcan = (CAN_HandleTypeDef *)handle;
-	can_tx_queue[can_tx_head].std_id = std_id;
-	memcpy(can_tx_queue[can_tx_head].data, data, 8);
-	can_tx_head = next;
+	CAN_HandleTypeDef *hcan = (CAN_HandleTypeDef *)handle;
+	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
+	if(queue == NULL) return -1;
+
+	uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+	uint16_t next = (queue->head + 1) % CAN_TX_QUEUE_SIZE;
+	if(next == queue->tail)                     //队列满
+	{
+		__set_PRIMASK(primask);
+		return -1;
+	}
+	queue->frame[queue->head].std_id = std_id;
+	memcpy(queue->frame[queue->head].data, data, 8);
+	__DMB();                                    //帧数据写完再更新head
+	queue->head = next;
+	__set_PRIMASK(primask);
+
+	BSP_CAN_Tx_Kick(hcan);                      //入队后立即尝试发送，缩短等待
 	return 0;
 }
 
-void BSP_CAN_Tx_Process(void)    //控制任务里每周期调用一次
+void BSP_CAN_Tx_Process(void)    //控制任务里每周期调用一次，作为中断发送的兜底
 {
-	uint32_t mailbox;
-	while(can_tx_tail != can_tx_head)
-	{
-		CanTxFrame_t *f = &can_tx_queue[can_tx_tail];
-		if(HAL_CAN_GetTxMailboxesFreeLevel(f->hcan) == 0) break;   //下周期再发
-		CAN_TxHeaderTypeDef header = {0};
-		header.StdId = f->std_id;
-		header.IDE = CAN_ID_STD;
-		header.RTR = CAN_RTR_DATA;
-		header.DLC = 8;
-		if(HAL_CAN_AddTxMessage(f->hcan, &header, f->data, &mailbox) != HAL_OK) break;
-		can_tx_tail = (can_tx_tail + 1) % CAN_TX_QUEUE_SIZE;
-	}
+	BSP_CAN_Tx_Kick(&hcan1);
+	BSP_CAN_Tx_Kick(&hcan2);
+}
+
+/* 发送完成中断：邮箱空出来后立刻补下一帧 */
+void HAL_CAN_TxMailbox0CompleteCallback(CAN_HandleTypeDef *hcan)
+{
+	BSP_CAN_Tx_Kick_FromISR(hcan);
+}
+void HAL_CAN_TxMailbox1CompleteCallback(CAN_HandleTypeDef *hcan)
+{
+	BSP_CAN_Tx_Kick_FromISR(hcan);
+}
+void HAL_CAN_TxMailbox2CompleteCallback(CAN_HandleTypeDef *hcan)
+{
+	BSP_CAN_Tx_Kick_FromISR(hcan);
 }
