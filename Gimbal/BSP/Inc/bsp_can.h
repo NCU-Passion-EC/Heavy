@@ -13,5 +13,6 @@
 
 /* 本模块向外部提供的接口函数原型声明 ---------------------------------------*/
 void BSP_CAN_Init(void);    
+void BSP_CAN_Tx_Process(void);
 
 #endif

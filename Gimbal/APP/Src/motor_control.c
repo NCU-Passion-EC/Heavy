@@ -225,9 +225,10 @@ void Motor_Control(void)
 	Shoot_Data_Update();
 	Motor_PID_Calc();
 	//调试阶段先给0力矩，防止首次上电云台乱动；确认方向/限位后再换成各轴PID输出
-	Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out
-	Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out
-	Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out
-	Gimbal_Friction_Current_Control(LFriction.ppid->pos_out, RFriction.ppid->pos_out, MFriction.ppid->pos_out);
+	Gimbal_Yaw_Torque_Control(Yaw.ppid->pos_out);		//Yaw.ppid->pos_out		can2
+	Gimbal_Pitch_Torque_Control(Pitch.ppid->pos_out);	//Pitch.ppid->pos_out   can1
+	Gimbal_Dial_Torque_Control(Dial.ppid->pos_out);		//Dial.ppid->pos_out    can2
+	Gimbal_Friction_Current_Control(LFriction.ppid->pos_out, RFriction.ppid->pos_out, MFriction.ppid->pos_out);   // can1
+	// Gimbal_Friction_Current_Control(0,0,0);
 }
 /* ------------------------------ 电机控制 ------------------------------ */

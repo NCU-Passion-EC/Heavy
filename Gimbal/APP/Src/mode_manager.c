@@ -10,11 +10,9 @@
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "mode_manager.h"
-#include "BMI088driver.h"
 #include "bsp_usart.h"
 #include "monitor.h"
 #include "motor_control.h"
-#include "remote_data.h"
 
 /* 内部宏定义 ----------------------------------------------------------------*/
 
@@ -120,11 +118,17 @@ static void Shoot_StopFire_Set(void)
 static void Shoot_SingleFire_Set(void)
 {
     static uint8_t trigger_button_last = 0;
-    Switch_Var.Friction = ON;
+    Switch_Var.Friction = ON;   //按扳机先保证摩擦轮开启
     if(Remote_Pack.rc.trigger_button==1 && trigger_button_last==0)	// 按一次扳机开一次火
-		Switch_Var.Dial_Remote = ON;
-	trigger_button_last = Remote_Pack.rc.trigger_button;
+    {
+        if(Detection_Flag.Friction_Speed)   //摩擦轮已经到速，这次扳机才请求拨盘
+            Switch_Var.Dial_Remote = ON;
+        else                                //没到速，这次扳机只开摩擦轮
+            Switch_Var.Dial_Remote = OFF;
+    }
+    trigger_button_last = Remote_Pack.rc.trigger_button;
 }
+
 //堵转后的反转模式设置
 static void Shoot_Reverse_Set(void)
 {

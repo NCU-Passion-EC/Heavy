@@ -38,8 +38,10 @@ static void Gimbal_PID_Init(void)
 	PID_Improve_Param_Init(&Gimbal_FollowMode_Yaw_PID,        6.8,   0.35f, 600.0f,  35,  0.1f,  2.8f);
     PID_Improve_Param_Init(&Gimbal_FollowMode_Pitch_PID,      6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
 	/* ---------------------自瞄模式------------------------*/
-	PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,       6.9,   0.2f,  2700.0f, 120, 0.02f, 5.5);
-    PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.9,   1.4f,  1400.0f, 70,  4.2f,  6.0f);
+	// PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,       6.9,   0.2f,  2700.0f, 120, 0.02f, 5.5);
+    // PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.9,   1.4f,  1400.0f, 70,  4.2f,  6.0f);
+    PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,       6.8,   0.35f, 600.0f,  35,  0.1f,  2.8f);
+    PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
 
     //摩擦轮电机PID初始化
     PID_Param_Init(&Friction_Motor_L_Speed_PID,POSITION_PID,16384,1200,13,0,0);	
@@ -218,7 +220,7 @@ static void Motor_Target_Update(void)
     //拨盘目标是绝对位置：初始槽位 + 已打弹数*单发角度
     Dial_Target_Pos        = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
     //云台：手动增量直接累加到目标角上，限幅和最终目标的选择在Gimbal_Data_Update里完成
-    if(!(Gimbal_AutoAim_Mode() && minipc_rx.state_flag==1))
+    if((!(Gimbal_AutoAim_Mode() && minipc_rx.state_flag==1)) || Gimbal_Mode_Get() != STOP_MODE)
     {
         switch(Control_Mode)
         {
@@ -244,6 +246,20 @@ static void Motor_Target_Update(void)
         }
     }
 }
+/* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
+
+/* ------------------------------------- 外部调用接口 ----------------------------------------------*/
+void Motor_Config_Init(void)
+{
+    Motor_PID_Init();
+    Motor_Target_Init();
+}
+
+void Motor_Config_Update(void)
+{
+    Motor_PID_Update();
+    Motor_Target_Update();
+}
 
 /* 把经过限幅的最终目标角同步给PID使用的变量，需在Gimbal_Target_Angle_Limit之后调用 */
 void Motor_Target_Output(void)
@@ -267,19 +283,5 @@ void Motor_Target_Output(void)
             Pitch_Target_Pos = Gimbal_Target_Angle.separation_pitch;
             break;
     }
-}
-/* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
-
-/* ------------------------------------- 外部调用接口 ----------------------------------------------*/
-void Motor_Config_Init(void)
-{
-    Motor_PID_Init();
-    Motor_Target_Init();
-}
-
-void Motor_Config_Update(void)
-{
-    Motor_PID_Update();
-    Motor_Target_Update();
 }
 /* ------------------------------------- 外部调用接口 ----------------------------------------------*/

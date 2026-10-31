@@ -1,8 +1,6 @@
 #include "APP_Tasks.h"
-#include "FreeRTOS.h"
 #include "bsp_can.h"
 #include "bsp_usart.h"
-#include "task.h"
 #include "imu.h"
 #include "motor_config.h"
 #include "motor_control.h"
@@ -43,6 +41,7 @@ void Control_Task(void *argument)
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
     {
+        BSP_CAN_Tx_Process();
         Motor_Control();
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }

@@ -39,8 +39,15 @@ void Monitor(void)
     //检测电机是否使能
     Detection_Flag.Motor_Enable = (Yaw_Motor.Error==1?1:0) && (Pitch_Motor.Error==1?1:0);
     //检测摩擦轮转速是否接近预期
-    Detection_Flag.Friction_Speed = fabsf(LFriction.ppid->err[0]+RFriction.ppid->err[0]+MFriction.ppid->err[0])<200 ? 1:0;
-    //检测拨盘是否堵转
+    //检测摩擦轮转速是否接近预期：摩擦轮已开 + 三路都转起来 + PID误差接近0
+	Detection_Flag.Friction_Speed =
+		(Switch_Var.Friction == ON) &&
+		(fabsf(LFriction.ppid->err[0] + RFriction.ppid->err[0] + MFriction.ppid->err[0]) < 200) &&
+		(fabsf(Friction_Motor_L_Get_Speed) > 500.0f) &&
+		(fabsf(Friction_Motor_M_Get_Speed) > 500.0f) &&
+		(fabsf(Friction_Motor_R_Get_Speed) > 500.0f) ? 1 : 0;
+
+	//检测拨盘是否堵转
     Detection_Flag.Dial_Stall = Dial_Stall_Detect();
     //云台是否到达初始化位置
     Detection_Flag.Gimbal_Init = ((fabs(Gimbal_Encoder_Yaw-GIMBAL_YAW_MIDDLE_ANGLE)<0.1f) && (fabs(Gimbal_Encoder_Pitch-GIMBAL_PITCH_MIDDLE_ANGLE)<0.1f)?1:0);
