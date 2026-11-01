@@ -229,13 +229,13 @@ static void Motor_Target_Update(void)
             case MOUSEKEY_CONTROL:   //键鼠
                 if(Gimbal_Mode_Get() == SEPARATION_MODE)
                 {
-                    if(Remote_Pack.mouse.new_press_w)
+                    if(Remote_Pack.key.press_w)
                         Motor_Target_Add(0, -0.00005f);
-                    if(Remote_Pack.mouse.new_press_s)
+                    if(Remote_Pack.key.press_s)
                         Motor_Target_Add(0, 0.00005f);
-                    if(Remote_Pack.mouse.new_press_a)
+                    if(Remote_Pack.key.press_a)
                         Motor_Target_Add(0.00005f, 0);
-                    if(Remote_Pack.mouse.new_press_d)
+                    if(Remote_Pack.key.press_d)
                         Motor_Target_Add(-0.00005f, 0);
                 }
                 Motor_Target_Add(-Remote_Pack.mouse.x * remote_scale / 2500.0f, -Remote_Pack.mouse.y * remote_scale / 2500.0f);

@@ -19,9 +19,13 @@
 Remote_Pack_t  Remote_Pack;
 uint8_t        DR16_Buffer[DR16_RX_LEN];
 VT13_Rx_Struct VT13_rxdata;
-uint8_t        VT13_Buffer[VT13_RX_LEN];
+//图传串口是字节流多路复用：0xA9 0x53 遥控帧(21B) 与 0xA5 裁判系统帧(变长，0x0311 整帧 69B、
+//0x0310 整帧 309B)混在一起传。缓冲必须是"最长一帧 + 余量"，不能拿 VT13_RX_LEN(21) 当长度，
+//否则 DMA 会在 21 字节处把 0x0311 从中间截断，解包层再正确也拼不回来。
+uint8_t        VT13_Buffer[VT13_RX_BUF_LEN];
 volatile uint32_t Remote_Update_Time;   //最近一次收到遥控数据的时间，用于断联检测
 volatile uint32_t Remote_Rx_Err_Cnt;    //DR16长度异常帧计数(调试用)
+static   uint32_t VT13_Rc_Frame_Cnt;    //VT13 累计解出的有效遥控帧数(调试用，可看出链路是否只来了0x0311)
 static   float    Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断流时从1.0衰减到0
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
@@ -37,7 +41,7 @@ static   float    Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断�
 void BSP_USART_Init(void)
 {
 	HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);
-	HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_LEN);
+	HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_BUF_LEN);
 
 	 //miniPC
 	HAL_UARTEx_ReceiveToIdle_DMA(&MINIPC_HUART,Minipc_Rx_Buffer,MINIPC_RX_LEN);
@@ -89,14 +93,16 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		{
 		   //DBUS帧没有校验，长度不符说明这一帧不完整，直接丢弃；
 		   //否则半帧会被当成整帧解码，把上一帧的残留字节写进通道值，云台会瞬间跳一下
-		   if(Size == DR16_RX_LEN)
+		   //长度对了也不一定是真帧：用 VT13 时 DBUS 口悬空，噪声也能凑出 18 字节，
+		   //还要过一遍量程判断（四通道在 364~1684 附近、s1/s2 只可能是 1/2/3）
+		   if((Size == DR16_RX_LEN) && DR16_Frame_Is_Valid(DR16_Buffer))
 		   {
 		       DR16_Conversion(DR16_Buffer,&Remote_Pack);
 		       Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
 		   }
 		   else
 		   {
-		       Remote_Rx_Err_Cnt++;   //调试用：长度异常的帧计数，正常应保持为0
+		       Remote_Rx_Err_Cnt++;   //调试用：长度异常/噪声帧计数，正常应保持为0
 		   }
 		   HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);
 	    }
@@ -105,11 +111,22 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 			Gimbal_MiniPC_Data_Get(Minipc_Rx_Buffer);
 			HAL_UARTEx_ReceiveToIdle_DMA(&MINIPC_HUART,Minipc_Rx_Buffer,MINIPC_RX_LEN);
 		}
-	    else if(huart == &VT13_HUART)//图传链路，新遥控器
+	    else if(huart == &VT13_HUART)//图传链路，新遥控器 + 自定义终端
 		{
-			VT13_Conversion(VT13_Buffer, &VT13_rxdata, VT13_RX_LEN, &Remote_Pack);
-			Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
-			HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_LEN);//再次开启对应串口接收数据
+			//Size 是本次空闲中断前 DMA 实际收到的字节数，必须传它。
+			//以前传常量 VT13_RX_LEN(21)，无论实际来多少都只解 21 字节，
+			//0x0311 整帧 69 字节只能被解到 1/3，后面的帧全部错位。
+			uint8_t rc_frames = VT13_Conversion(VT13_Buffer, &VT13_rxdata, Size, &Remote_Pack);
+
+			//只有真解出过遥控帧才算"遥控器在线"。
+			//链路上 0x0311(自定义终端)是另一路输入，它不断刷新会让断联保护和
+			//输入衰减系数全都失效 —— 遥控器已经掉线，云台却还在按最后一帧跑。
+			if(rc_frames > 0U)
+			{
+				VT13_Rc_Frame_Cnt += rc_frames;
+				Remote_Update_Time = HAL_GetTick();
+			}
+			HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_BUF_LEN);//再次开启对应串口接收数据
 		}
 		//	else if(huart==&huart)
 		//  …………	
@@ -138,7 +155,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 	}
     else if(huart == &VT13_HUART)//图传链路，新遥控器
 	{ 		
-		HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_LEN);//再次开启对应串口接收数据
+		HAL_UARTEx_ReceiveToIdle_DMA(&VT13_HUART,VT13_Buffer,VT13_RX_BUF_LEN);//再次开启对应串口接收数据
     }  
 		
 	//	else if(huart==&huart)

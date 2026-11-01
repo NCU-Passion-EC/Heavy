@@ -239,11 +239,11 @@ static void MouseKey_Control_Set(void)
             Gimbal_Mode_Change(AutoAim_Return_Mode);
 
         //非自瞄状态下才响应模式切换按键
-        if(Remote_Pack.mouse.new_press_f)
+        if(Remote_Pack.key.press_f)
             Gimbal_Mode_Change(FOLLOW_MODE);
-        if(Remote_Pack.mouse.new_press_r)
+        if(Remote_Pack.key.press_r)
             Gimbal_Mode_Change(SEPARATION_MODE);
-        if(Remote_Pack.mouse.new_press_b)
+        if(Remote_Pack.key.press_b)
         {
             Gimbal_Mode_Change(STOP_MODE);
             Shoot_Mode_Change(STOP_FIRE_MODE);
@@ -251,9 +251,9 @@ static void MouseKey_Control_Set(void)
     }
     press_r_last = Remote_Pack.mouse.press_r;
 
-    if(Remote_Pack.mouse.new_press_z)
+    if(Remote_Pack.key.press_z)
         Shoot_Mode_Change(SINGLE_FIRE_MODE);
-    if(Remote_Pack.mouse.new_press_ctrl && Remote_Pack.mouse.new_press_z)
+    if(Remote_Pack.key.press_ctrl && Remote_Pack.key.press_z)
         Shoot_Mode_Change(STOP_FIRE_MODE);
     if(Remote_Pack.mouse.press_l)
     {

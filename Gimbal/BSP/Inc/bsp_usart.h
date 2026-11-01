@@ -25,7 +25,7 @@
 /* 本模块向外部提供的自定义数据类型变量声明 ---------------------------------*/
 extern Remote_Pack_t  Remote_Pack;
 extern volatile uint32_t Remote_Update_Time;   //最近一次收到遥控数据的时间，用于断联检测
-extern volatile uint32_t Remote_Rx_Err_Cnt;    //DR16长度异常帧计数，正常应保持为0，调试器里观察
+extern volatile uint32_t Remote_Rx_Err_Cnt;    //DR16长度异常/噪声帧计数，正常应保持为0，调试器里观察
 
 /* 本模块向外部提供的接口函数原型声明 ---------------------------------------*/
 void BSP_USART_Init(void);
