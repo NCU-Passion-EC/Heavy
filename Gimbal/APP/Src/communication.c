@@ -8,6 +8,7 @@
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "communication.h"
+#include "can_port.h"
 #include "usart.h"
 #include "mode_manager.h"
 #include "imu.h"
@@ -101,13 +102,7 @@ void Gimbal_MiniPC_Data_Send(void)
 */
 void Gimbal_Remote_Data_Send(void)
 {
-	CAN_TxHeaderTypeDef	CAN_TxHeader;
 	uint8_t CAN_TX_DATA[8];
-	uint32_t CAN_Tx_Malibox;
-	CAN_TxHeader.DLC = 0x08;
-	CAN_TxHeader.IDE = CAN_ID_STD;
-	CAN_TxHeader.RTR = CAN_RTR_DATA;
-	CAN_TxHeader.StdId = GIMBAL_REMOTE_ID;
 	
 	CAN_TX_DATA[0] = Remote_Pack.key.v >> 8;
 	CAN_TX_DATA[1] = Remote_Pack.key.v;
@@ -118,7 +113,8 @@ void Gimbal_Remote_Data_Send(void)
 	CAN_TX_DATA[6] = Remote_Pack.rc.s1;
 	CAN_TX_DATA[7] = Remote_Pack.rc.s2;
 
-	HAL_CAN_AddTxMessage(&CHASSIS_HCAN, &CAN_TxHeader, CAN_TX_DATA, &CAN_Tx_Malibox);	
+	//统一走发送队列，避免与CAN2 TX完成中断抢邮箱；入队失败已由 CAN_Tx_Drop_Cnt 记录
+	(void)RM_Bus_Send(&CHASSIS_HCAN, GIMBAL_REMOTE_ID, CAN_TX_DATA);	
 }
 
 /**
@@ -130,13 +126,7 @@ void Gimbal_Remote_Data_Send(void)
 
 void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_speed, uint8_t autoaim_recog_status ,uint8_t autoaim_fire_status,uint16_t bullet_num )
 {			
-	CAN_TxHeaderTypeDef  CANSend_Gimbal;
 	uint8_t CAN_TX_DATA[8];
-    uint32_t CAN_Tx_Malibox;
-	CANSend_Gimbal.DLC = 0x08;
-	CANSend_Gimbal.IDE = CAN_ID_STD;
-	CANSend_Gimbal.RTR = CAN_RTR_DATA;
-	CANSend_Gimbal.StdId = GIMBAL_UI_ID;
 
 	CAN_TX_DATA[0] = gimbal_mode;
 	CAN_TX_DATA[1] = fri_flag;
@@ -147,7 +137,8 @@ void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_spe
 	CAN_TX_DATA[6] = bullet_num>>8;
 	CAN_TX_DATA[7] = bullet_num;
 
-	HAL_CAN_AddTxMessage(&CHASSIS_HCAN, &CANSend_Gimbal, CAN_TX_DATA, &CAN_Tx_Malibox);
+	//统一走发送队列，避免与CAN2 TX完成中断抢邮箱；入队失败已由 CAN_Tx_Drop_Cnt 记录
+	(void)RM_Bus_Send(&CHASSIS_HCAN, GIMBAL_UI_ID, CAN_TX_DATA);
 	
 }	
 
