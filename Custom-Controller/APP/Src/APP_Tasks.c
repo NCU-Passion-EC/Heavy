@@ -7,6 +7,7 @@
 #include "bsp_encoder.h"
 #include "mode_manager.h"
 #include "motor_control.h"
+#include "manipulator_comm.h"
 
 /*------------------------- 控制任务 ---------------------------*/
 void Control_Task(void *argument)
@@ -21,6 +22,7 @@ void Control_Task(void *argument)
     {
 		Motor_Control();    // 电机控制
         BSP_CAN_Tx_Process();
+        Arm_Send_Data();    // 机械臂数据DMA发送
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }
 }

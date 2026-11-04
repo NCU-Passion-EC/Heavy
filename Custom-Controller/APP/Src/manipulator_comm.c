@@ -1,10 +1,12 @@
 #include "manipulator_comm.h"
+#include "bsp_usart.h"
 #include "motor_config.h"
 
 uint8_t Arm_Rx_Buffer[ARM_RX_LEN];
 uint8_t Arm_Tx_Buffer[ARM_TX_LEN];
 Arm_Pack_t	Arm_Pack;
 float Clamp_Pos_Delta;
+uint8_t Arm_Tx_Seq;	// 发送帧序号，每发一帧加一
 
 static uint16_t crc16_ccitt(const uint8_t *data, uint16_t len);
 
@@ -41,6 +43,14 @@ void Custom_Paking(uint8_t *data, uint8_t seq)
 	uint16_t crc = crc16_ccitt(data, ARM_TX_LEN - 2);
 	data[ARM_TX_LEN - 2] = (uint8_t)crc;
 	data[ARM_TX_LEN - 1] = (uint8_t)(crc >> 8);
+}
+
+/* 打包并通过DMA发出一帧数据 */
+void Arm_Send_Data(void)
+{
+	Custom_Paking(Arm_Tx_Buffer, Arm_Tx_Seq);
+	Arm_Tx_Seq++;	// 序号累加
+	DMA_USART_Tx_Data(&ARM_HUART, Arm_Tx_Buffer, ARM_TX_LEN);
 }
 
 /* CRC校验 */
