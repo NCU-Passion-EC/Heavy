@@ -13,5 +13,6 @@
 
 /* 本模块向外部提供的接口函数原型声明 ---------------------------------------*/
 void BSP_USART_Init(void);
+uint8_t DMA_USART_Tx_Is_Busy(void);
 void DMA_USART_Tx_Data(UART_HandleTypeDef *huart, uint8_t *buffer, uint32_t size);
 #endif

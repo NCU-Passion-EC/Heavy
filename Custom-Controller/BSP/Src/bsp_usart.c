@@ -31,6 +31,7 @@ uint8_t Mani_Tx_Busy;
 void BSP_USART_Init(void)
 {
 	Mani_Tx_Busy = 0;                                              // 发送忙标志清零
+	Arm_Comm_Init();                                                // 协议解析器初始化
 	HAL_UARTEx_ReceiveToIdle_DMA(&ARM_HUART,Arm_Rx_Buffer,ARM_RX_LEN);
 }
 
@@ -47,7 +48,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		if(huart == &ARM_HUART )
 		{ 
-		   Arm_Conversion(Arm_Rx_Buffer,&Arm_Pack);
+		   Arm_Conversion(Arm_Rx_Buffer,Size,&Arm_Pack);
 		   HAL_UARTEx_ReceiveToIdle_DMA(&ARM_HUART,Arm_Rx_Buffer,ARM_RX_LEN);
 	    }  
 		//	else if(huart==&huart)
@@ -95,6 +96,17 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 	}
 	//	else if(huart==&huart)
 	//  …………
+}
+
+/**
+  * @brief		查询串口 DMA 发送忙标志
+  * @param[in]	none
+  * @retval		1：上一帧还没发完；0：可以发下一帧
+  * @attention  打包前先查这个，避免改写正在被 DMA 搬走的发送缓冲区
+*/
+uint8_t DMA_USART_Tx_Is_Busy(void)
+{
+	return Mani_Tx_Busy;
 }
 
 /**

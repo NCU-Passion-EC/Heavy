@@ -22,7 +22,7 @@ void Control_Task(void *argument)
     {
 		Motor_Control();    // 电机控制
         BSP_CAN_Tx_Process();
-        Arm_Send_Data();    // 机械臂数据DMA发送
+        Arm_Send_Data();    // 0x0311 关节角度DMA发送，函数内部限频 50Hz
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }
 }
