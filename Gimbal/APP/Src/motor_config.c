@@ -259,6 +259,7 @@ void Motor_Config_Init(void)
 
 void Motor_Config_Update(void)
 {
+    Remote_Input_Scale_Update();   //先更新遥控输入衰减系数
     Motor_PID_Update();
     Motor_Target_Update();
 }

@@ -264,17 +264,12 @@ static void IMU_Get_Data(uint32_t ms)
 #endif	
 }
 
-uint8_t IMU_Init(void)
+void IMU_Init(void)
 {
-    static uint8_t inited = 0;
-    if(inited == 0)
-    {
-        DWT_Init(SystemCoreClock);               //dwt初始化
-        IMU_QuaternionEKF_Init(10, 0.001, 10000000, 1, 0.001f,0); 	//ekf初始化（参数不用动，除了倒二参数计算周期不为1ms的话需要改变）
-        IMU_TempCtrl_Init();      //IMU温控初始化
-        inited = 1;
-    }
-    return BMI088_init();         //BMI088初始化，失败时由IMU任务延时后重试
+    DWT_Init(SystemCoreClock);               //dwt初始化
+    IMU_QuaternionEKF_Init(10, 0.001, 10000000, 1, 0.001f,0); 	//ekf初始化（参数不用动，除了倒二参数计算周期不为1ms的话需要改变）
+	while(BMI088_init());     //BMI088初始化
+	IMU_TempCtrl_Init();      //IMU温控初始化   
 }
 
 void IMU_Process(void)

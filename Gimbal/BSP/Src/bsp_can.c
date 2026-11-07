@@ -10,6 +10,8 @@
   函数列表   : 
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
+#include "FreeRTOS.h"
+#include "task.h"
 #include "bsp_can.h"
 #include "can_port.h"
 #include "motor_config.h"
@@ -171,7 +173,6 @@ static void BSP_CAN_Tx_Kick_Locked(CanTxQueue_t *queue, CAN_HandleTypeDef *hcan)
 	uint32_t mailbox;
 	while(queue->tail != queue->head)
 	{
-		__DMB();                                                //保证帧数据先于head被中断看到
 		if(HAL_CAN_GetTxMailboxesFreeLevel(hcan) == 0) break;   //邮箱满，等发送完成中断再补
 		CanTxFrame_t *frame = &queue->frame[queue->tail];
 		CAN_TxHeaderTypeDef header = {0};
@@ -199,10 +200,9 @@ static void BSP_CAN_Tx_Kick(CAN_HandleTypeDef *hcan)
 {
 	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
 	if(queue == NULL) return;
-	uint32_t primask = __get_PRIMASK();
-	__disable_irq();
+	taskENTER_CRITICAL(); 
 	BSP_CAN_Tx_Kick_Locked(queue, hcan);
-	__set_PRIMASK(primask);
+	taskEXIT_CRITICAL();
 }
 
 /**
@@ -234,22 +234,21 @@ int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
 	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
 	if(queue == NULL) return -1;
 
-	uint32_t primask = __get_PRIMASK();
-	__disable_irq();
+	taskENTER_CRITICAL();	// 进入RTOS临界区
 	uint16_t next = (queue->head + 1) % CAN_TX_QUEUE_SIZE;
 	if(next == queue->tail)                     //队列满
 	{
 		CAN_Tx_Drop_Cnt++;
-		__set_PRIMASK(primask);
+		taskEXIT_CRITICAL();
 		return -1;
 	}
 	queue->frame[queue->head].std_id = std_id;
 	memcpy(queue->frame[queue->head].data, data, 8);
 	__DMB();                                    //帧数据写完再更新head
 	queue->head = next;
-	__set_PRIMASK(primask);
 
-	BSP_CAN_Tx_Kick(hcan);                      //入队后立即尝试发送，缩短等待
+	BSP_CAN_Tx_Kick_Locked(queue, hcan);                      //入队后立即尝试发送，缩短等待
+	taskEXIT_CRITICAL();						// 尝试发送后再退出RTOS临界区
 	return 0;
 }
 

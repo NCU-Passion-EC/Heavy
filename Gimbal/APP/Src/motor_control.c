@@ -1,6 +1,6 @@
 #include "motor_control.h"
 #include "DM4310.h"
-#include "can.h"
+#include "bsp_can.h"
 #include "monitor.h"
 #include "motor_config.h"
 #include "mode_manager.h"
@@ -228,5 +228,7 @@ void Motor_Control(void)
 	// Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out   can1
 	// Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out    can2
 	// Gimbal_Friction_Current_Control(0,0,0);
+	
+	BSP_CAN_Tx_Process();   //兜底：发送完成中断之外，再补一次本周期入队的帧
 }
 /* ------------------------------ 电机控制 ------------------------------ */

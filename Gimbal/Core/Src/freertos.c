@@ -65,7 +65,7 @@ const osThreadAttr_t imuTask_attributes = {
 osThreadId_t modeTaskHandle;
 const osThreadAttr_t modeTask_attributes = {
   .name = "modeTask",
-  .stack_size = 128 * 4,
+  .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
 /* Definitions for controlTask */
@@ -73,7 +73,7 @@ osThreadId_t controlTaskHandle;
 const osThreadAttr_t controlTask_attributes = {
   .name = "controlTask",
   .stack_size = 256 * 4,
-  .priority = (osPriority_t) osPriorityNormal,
+  .priority = (osPriority_t) osPriorityAboveNormal,
 };
 /* Definitions for monitorTask */
 osThreadId_t monitorTaskHandle;

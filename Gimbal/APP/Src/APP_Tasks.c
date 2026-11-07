@@ -9,11 +9,7 @@
 
 void IMU_Task(void *argument)
 {
-    //IMU初始化失败时延时重试，避免在最高优先级任务里死等导致其他任务饿死
-    while(IMU_Init() != 0)
-    {
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
+    IMU_Init();
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
     {
@@ -28,7 +24,6 @@ void Mode_Task(void *argument)
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
     {
-        Remote_Input_Scale_Update();   //先更新遥控输入衰减系数，Motor_Config_Update 里会用到
         Motor_Config_Update();
         Mode_Manager();
         vTaskDelayUntil(&previousWakeTime, MODE_TASK_PERIOD);
@@ -43,7 +38,6 @@ void Control_Task(void *argument)
     for(;;)
     {
         Motor_Control();
-        BSP_CAN_Tx_Process();   //兜底：发送完成中断之外，再补一次本周期入队的帧
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }
 }
