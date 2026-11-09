@@ -1,0 +1,38 @@
+#ifndef MODE_MANAGER_H
+#define MODE_MANAGER_H
+
+#include <stdbool.h>
+
+#define ON  1
+#define OFF 0
+
+typedef struct
+{
+    bool Yaw;
+    bool Pitch1;
+    bool Pitch2;
+    bool Pitch3;
+    bool Roll1;
+    bool Roll2;
+    bool Clamp;
+}Motor_State_t;
+
+typedef enum
+{
+    STOP_MODE,
+    CUSTOM_MODE,
+    HANDLE_MODE,
+} Mode_enum;
+
+typedef enum
+{
+    REMOTE_CONTROL,
+    MOUSEKEY_CONTROL,
+} Control_Mode_enum;
+
+extern Motor_State_t Motor_State;
+extern Control_Mode_enum Control_Mode;
+
+Mode_enum Mode_Get(void);
+
+#endif 

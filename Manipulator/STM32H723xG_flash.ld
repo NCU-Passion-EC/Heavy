@@ -230,6 +230,19 @@ SECTIONS
   PROVIDE( __bss_start = __tbss_start );
   PROVIDE( __bss_size = __bss_end - __bss_start );
 
+    /* DMA 缓冲区专用段：放在 AXI SRAM(0x24000000)，DMA1/DMA2/BDMA 可访问；
+     DTCM/ITCM 是 DMA 够不到的。变量声明方式：
+       uint8_t buf[N] __attribute__((section(".AXI_SRAM")));
+     注意：段名必须是 .AXI_SRAM，且此规则不能删，否则变量会被当成 orphan
+     段默认塞回 DTCM，DMA 依然访问不到。 */
+  .AXI_SRAM (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.AXI_SRAM)
+    *(.AXI_SRAM*)
+    . = ALIGN(4);
+  } >RAM_D1
+
   /* User_heap_stack section, used to check that there is enough RAM left */
   ._user_heap_stack (NOLOAD) :
   {

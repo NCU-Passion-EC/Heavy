@@ -55,24 +55,24 @@ const osThreadAttr_t defaultTask_attributes = {
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for ControlTask */
-osThreadId_t ControlTaskHandle;
-const osThreadAttr_t ControlTask_attributes = {
-  .name = "ControlTask",
+/* Definitions for controlTask */
+osThreadId_t controlTaskHandle;
+const osThreadAttr_t controlTask_attributes = {
+  .name = "controlTask",
+  .stack_size = 256 * 4,
+  .priority = (osPriority_t) osPriorityAboveNormal,
+};
+/* Definitions for modeTask */
+osThreadId_t modeTaskHandle;
+const osThreadAttr_t modeTask_attributes = {
+  .name = "modeTask",
   .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for ModeTask */
-osThreadId_t ModeTaskHandle;
-const osThreadAttr_t ModeTask_attributes = {
-  .name = "ModeTask",
-  .stack_size = 256 * 4,
-  .priority = (osPriority_t) osPriorityNormal,
-};
-/* Definitions for IMUTask */
-osThreadId_t IMUTaskHandle;
-const osThreadAttr_t IMUTask_attributes = {
-  .name = "IMUTask",
+/* Definitions for imuTask */
+osThreadId_t imuTaskHandle;
+const osThreadAttr_t imuTask_attributes = {
+  .name = "imuTask",
   .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityRealtime,
 };
@@ -148,14 +148,14 @@ void MX_FREERTOS_Init(void) {
   /* creation of defaultTask */
   defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
 
-  /* creation of ControlTask */
-  ControlTaskHandle = osThreadNew(Control_Task, NULL, &ControlTask_attributes);
+  /* creation of controlTask */
+  controlTaskHandle = osThreadNew(Control_Task, NULL, &controlTask_attributes);
 
-  /* creation of ModeTask */
-  ModeTaskHandle = osThreadNew(Mode_Task, NULL, &ModeTask_attributes);
+  /* creation of modeTask */
+  modeTaskHandle = osThreadNew(Mode_Task, NULL, &modeTask_attributes);
 
-  /* creation of IMUTask */
-  IMUTaskHandle = osThreadNew(IMU_Task, NULL, &IMUTask_attributes);
+  /* creation of imuTask */
+  imuTaskHandle = osThreadNew(IMU_Task, NULL, &imuTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */

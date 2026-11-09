@@ -91,6 +91,7 @@ set(MY_LIBS
     rm_algorithm 
     rm_protocol 
     rm_utility
+    rm_driver
 )
 
 # 3. 链接到主工程
@@ -100,6 +101,16 @@ target_link_libraries(${CMAKE_PROJECT_NAME} ${MY_LIBS})
 # 纯算法库不需要 HAL，但 driver 和 protocol 强依赖 HAL 及外设
 target_compile_definitions(rm_protocol PUBLIC RM_MCU_STM32H7)
 target_compile_definitions(rm_utility PUBLIC RM_MCU_STM32H7)
+target_compile_definitions(rm_driver PUBLIC 
+    RM_MCU_STM32H7
+    # 下面是因为dirver库里默认是C板的BMI088配置，这里要改成H7对应的
+    BMI088_USING_SPI_UNIT=hspi2
+    ACC_CS_GPIO_Port=GPIOC
+    ACC_CS_Pin=GPIO_PIN_0
+    GYRO_CS_GPIO_Port=GPIOC
+    GYRO_CS_Pin=GPIO_PIN_3
+)
 
 target_link_libraries(rm_protocol PUBLIC stm32cubemx)
 target_link_libraries(rm_utility PUBLIC stm32cubemx)
+target_link_libraries(rm_driver PUBLIC stm32cubemx)

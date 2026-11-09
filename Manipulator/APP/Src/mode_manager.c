@@ -1,0 +1,85 @@
+#include "mode_manager.h"
+#include "bsp_usart.h"
+#include "esp32_receive.h"
+
+static Mode_enum Mode, Mode_Last;
+Motor_State_t Motor_State;
+Control_Mode_enum Control_Mode;
+
+static void Mode_Change(Mode_enum mode)
+{
+    if(Mode != mode) Mode_Last = Mode;
+    Mode = mode;
+}
+// 这里把每个电机的开关的都独立开来方便调试
+static void Motor_State_Change(bool yaw, bool pitch1, bool pitch2, bool pitch3, bool roll1, bool roll2, bool clamp)
+{
+    Motor_State.Yaw    = yaw;
+	Motor_State.Pitch1 = pitch1;
+	Motor_State.Pitch2 = pitch2;
+	Motor_State.Pitch3 = pitch3;
+	Motor_State.Roll1  = roll1;
+	Motor_State.Roll2  = roll2;
+	Motor_State.Clamp  = clamp;
+}
+
+static void Mode_Set(void)
+{
+    switch(Mode)
+    {
+        case STOP_MODE:
+            Motor_State_Change(OFF, OFF, OFF, OFF, OFF, OFF, OFF);
+            break;
+        case CUSTOM_MODE:
+        case HANDLE_MODE:
+            Motor_State_Change(ON, ON, ON, ON, ON, ON, ON);
+            break;
+        default: break;
+    }
+}
+
+static void Remote_Control_Set(void)
+{
+    if(Esp32_Pack.key.a && !Esp32_Pack.key.b && !Esp32_Pack.key.x)
+        Mode_Change(CUSTOM_MODE);
+    if(Esp32_Pack.key.b && !Esp32_Pack.key.a && !Esp32_Pack.key.x)
+        Mode_Change(STOP_MODE);
+    if(Esp32_Pack.key.x && !Esp32_Pack.key.a && !Esp32_Pack.key.b)
+        Mode_Change(HANDLE_MODE);
+}
+static void MouseKey_Control_Set(void)
+{
+    if(Remote_Pack.key.press_r)
+        Mode_Change(CUSTOM_MODE);
+    if(Remote_Pack.key.press_b)
+        Mode_Change(STOP_MODE);
+}
+
+static void Control_Mode_Select(void)
+{
+    switch(Remote_Pack.rc.switch_toggle)
+    {
+        case ST_LEFT:
+        case ST_MID:
+            Control_Mode = REMOTE_CONTROL;
+            Remote_Control_Set();
+            break;
+        case ST_RIGHT:
+            Control_Mode = MOUSEKEY_CONTROL;
+            MouseKey_Control_Set();
+            break;
+        default: break;
+    }
+}
+
+void Mode_Manager(void)
+{
+    Control_Mode_Select();
+    Control_Mode = REMOTE_CONTROL;  // 测试用，接新遥控器之后删除
+	Mode_Set();
+}
+
+Mode_enum Mode_Get(void)
+{
+    return Mode;
+}

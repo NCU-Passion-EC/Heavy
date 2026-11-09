@@ -1,0 +1,43 @@
+#include "APP_Tasks.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "bsp_fdcan.h"
+#include "bsp_usart.h"
+#include "imu.h"
+#include "motor_config.h"
+#include "motor_control.h"
+
+/*------------------------- 控制任务 ---------------------------*/
+void IMU_Task(void *argument)
+{
+    IMU_Init();
+    TickType_t previousWakeTime = xTaskGetTickCount();
+    for(;;)
+    {
+        IMU_Process();
+        vTaskDelayUntil(&previousWakeTime, IMU_TASK_PERIOD);
+    }
+}
+
+void Control_Task(void *argument)
+{
+    BSP_FDCAN_Init();
+    BSP_USART_Init();
+    TickType_t previousWakeTime = xTaskGetTickCount();
+    for(;;)
+    {
+        Motor_Control();
+        vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
+    }
+}
+
+void Mode_Task(void *argument)
+{
+    Motor_Config_Init();
+    TickType_t previousWakeTime = xTaskGetTickCount();
+    for(;;)
+    {
+        Motor_Config_Update();
+        vTaskDelayUntil(&previousWakeTime, MODE_TASK_PERIOD);
+    }
+}
