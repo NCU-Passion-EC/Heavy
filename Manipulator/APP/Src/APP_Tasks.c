@@ -10,6 +10,7 @@
 /*------------------------- 控制任务 ---------------------------*/
 void IMU_Task(void *argument)
 {
+    vTaskSuspend(NULL); // 目前还用不到，先挂起
     IMU_Init();
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
