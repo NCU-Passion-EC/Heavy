@@ -30,7 +30,7 @@ uint8_t Mani_Tx_Busy;
 */
 void BSP_USART_Init(void)
 {
-	Mani_Tx_Busy = 0;                                              // 发送忙标志清零
+    Mani_Tx_Busy = 0;                                              // 发送忙标志清零
 	Arm_Comm_Init();                                                // 协议解析器初始化
 	HAL_UARTEx_ReceiveToIdle_DMA(&ARM_HUART,Arm_Rx_Buffer,ARM_RX_LEN);
 }

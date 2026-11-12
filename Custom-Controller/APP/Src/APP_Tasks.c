@@ -7,7 +7,6 @@
 #include "bsp_encoder.h"
 #include "mode_manager.h"
 #include "motor_control.h"
-#include "manipulator_comm.h"
 
 /*------------------------- 控制任务 ---------------------------*/
 void Control_Task(void *argument)
@@ -21,8 +20,6 @@ void Control_Task(void *argument)
     for(;;)
     {
 		Motor_Control();    // 电机控制
-        BSP_CAN_Tx_Process();
-        Arm_Send_Data();    // 0x0311 关节角度DMA发送，函数内部限频 50Hz
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }
 }
@@ -36,9 +33,7 @@ void Mode_Task(void *argument)
 	
 	for(;;)
 	{
-        BSP_Key_Scan(); // 固定周期扫描按键电平状态，10ms 
         Mode_Update();  // 模式更新
-		
 		vTaskDelayUntil(&previousWakeTime, MODE_TASK_PERIOD);
 	}
 }

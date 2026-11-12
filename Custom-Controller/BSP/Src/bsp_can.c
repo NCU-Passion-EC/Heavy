@@ -10,6 +10,8 @@
   函数列表   : 
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
+#include "FreeRTOS.h"
+#include "task.h"
 #include "bsp_can.h"
 #include "can_port.h"
 #include "motor_config.h"
@@ -40,6 +42,13 @@ CAN_RxHeaderTypeDef  CAN2_Rx_Header;
 uint8_t CAN1_RX_Data[8];
 uint8_t CAN2_RX_Data[8];
 
+/* CAN运行态计数：调试器里观察，正常运行时 Drop/Fail 应保持不增长 */
+volatile uint32_t CAN_Tx_Drop_Cnt;       //队列满被拒收的帧数
+volatile uint32_t CAN_Tx_Fail_Cnt;       //HAL_CAN_AddTxMessage 失败次数
+volatile uint32_t CAN_Tx_Sent_Cnt;       //成功填入硬件邮箱的帧数
+volatile uint32_t CAN_Tx_Complete_Cnt;   //发送完成回调次数，正常应追平 Sent
+volatile uint32_t CAN_Init_Err_Flags;    //BSP_CAN_Init 失败位：bit0~2 CAN1，bit3~5 CAN2
+
 /* 内部函数原型声明 ----------------------------------------------------------*/
 static CanTxQueue_t *BSP_CAN_Tx_Queue_Get(CAN_HandleTypeDef *hcan);
 static void BSP_CAN_Tx_Kick_Locked(CanTxQueue_t *queue, CAN_HandleTypeDef *hcan);
@@ -66,19 +75,24 @@ void BSP_CAN_Init(void)
 	canFilter.FilterActivation=CAN_FILTER_ENABLE;						//使能过滤器
 	canFilter.FilterScale=CAN_FILTERSCALE_32BIT; 						//32位模式
 	canFilter.FilterFIFOAssignment=CAN_FILTER_FIFO0; 					//指定报文存放到FIFO0
-	/* 启用发送FIFO模式：按请求顺序发送，而不是按ID优先级 */
-    hcan1.Instance->MCR |= CAN_MCR_TXFP;
-    hcan2.Instance->MCR |= CAN_MCR_TXFP;
-    /*CAN1*/	
+   /*CAN1*/	
 	canFilter.FilterBank = 0;                                           //为CAN1分配一个独立的过滤器组
-	HAL_CAN_ConfigFilter(&hcan1,&canFilter);					        //配置过滤器
-	HAL_CAN_Start(&hcan1);					                            //启动CAN1
-	HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);  //CAN1 FIFO0 接收中断
-	/*CAN2*/	
+	if(HAL_CAN_ConfigFilter(&hcan1,&canFilter) != HAL_OK)
+		CAN_Init_Err_Flags |= (1U << 0);
+	if(HAL_CAN_Start(&hcan1) != HAL_OK)
+		CAN_Init_Err_Flags |= (1U << 1);
+	//CAN1接收中断 + 发送邮箱空中断（发送完成中断需要在CubeMX里使能CAN1 TX中断）
+	if(HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING | CAN_IT_TX_MAILBOX_EMPTY) != HAL_OK)
+		CAN_Init_Err_Flags |= (1U << 2);
+	/*CAN2*/
 	canFilter.FilterBank = 14;											//为CAN2分配一个独立的过滤器组
-	HAL_CAN_ConfigFilter(&hcan2,&canFilter);					        //配置过滤器
-	HAL_CAN_Start(&hcan2);					                            //启动CAN2
-	HAL_CAN_ActivateNotification(&hcan2, CAN_IT_RX_FIFO0_MSG_PENDING);  //CAN2 FIFO0 接收中断
+	if(HAL_CAN_ConfigFilter(&hcan2,&canFilter) != HAL_OK)
+		CAN_Init_Err_Flags |= (1U << 3);
+	if(HAL_CAN_Start(&hcan2) != HAL_OK)
+		CAN_Init_Err_Flags |= (1U << 4);
+	//CAN2接收中断 + 发送邮箱空中断（发送完成中断需要在CubeMX里使能CAN2 TX中断）
+	if(HAL_CAN_ActivateNotification(&hcan2, CAN_IT_RX_FIFO0_MSG_PENDING | CAN_IT_TX_MAILBOX_EMPTY) != HAL_OK)
+		CAN_Init_Err_Flags |= (1U << 5);
 }
 
 /**
@@ -169,7 +183,6 @@ static void BSP_CAN_Tx_Kick_Locked(CanTxQueue_t *queue, CAN_HandleTypeDef *hcan)
 	uint32_t mailbox;
 	while(queue->tail != queue->head)
 	{
-		__DMB();                                                //保证帧数据先于head被中断看到
 		if(HAL_CAN_GetTxMailboxesFreeLevel(hcan) == 0) break;   //邮箱满，等发送完成中断再补
 		CanTxFrame_t *frame = &queue->frame[queue->tail];
 		CAN_TxHeaderTypeDef header = {0};
@@ -177,7 +190,12 @@ static void BSP_CAN_Tx_Kick_Locked(CanTxQueue_t *queue, CAN_HandleTypeDef *hcan)
 		header.IDE = CAN_ID_STD;
 		header.RTR = CAN_RTR_DATA;
 		header.DLC = 8;
-		if(HAL_CAN_AddTxMessage(hcan, &header, frame->data, &mailbox) != HAL_OK) break;
+		if(HAL_CAN_AddTxMessage(hcan, &header, frame->data, &mailbox) != HAL_OK)
+		{
+			CAN_Tx_Fail_Cnt++;
+			break;
+		}
+		CAN_Tx_Sent_Cnt++;
 		queue->tail = (queue->tail + 1) % CAN_TX_QUEUE_SIZE;
 	}
 }
@@ -192,10 +210,9 @@ static void BSP_CAN_Tx_Kick(CAN_HandleTypeDef *hcan)
 {
 	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
 	if(queue == NULL) return;
-	uint32_t primask = __get_PRIMASK();
-	__disable_irq();
+	taskENTER_CRITICAL(); 
 	BSP_CAN_Tx_Kick_Locked(queue, hcan);
-	__set_PRIMASK(primask);
+	taskEXIT_CRITICAL();
 }
 
 /**
@@ -227,21 +244,21 @@ int RM_Bus_Send(void *handle, uint16_t std_id, const uint8_t data[8])
 	CanTxQueue_t *queue = BSP_CAN_Tx_Queue_Get(hcan);
 	if(queue == NULL) return -1;
 
-	uint32_t primask = __get_PRIMASK();
-	__disable_irq();
+	taskENTER_CRITICAL();	// 进入RTOS临界区
 	uint16_t next = (queue->head + 1) % CAN_TX_QUEUE_SIZE;
 	if(next == queue->tail)                     //队列满
 	{
-		__set_PRIMASK(primask);
+		CAN_Tx_Drop_Cnt++;
+		taskEXIT_CRITICAL();
 		return -1;
 	}
 	queue->frame[queue->head].std_id = std_id;
 	memcpy(queue->frame[queue->head].data, data, 8);
 	__DMB();                                    //帧数据写完再更新head
 	queue->head = next;
-	__set_PRIMASK(primask);
 
-	BSP_CAN_Tx_Kick(hcan);                      //入队后立即尝试发送，缩短等待
+	BSP_CAN_Tx_Kick_Locked(queue, hcan);                      //入队后立即尝试发送，缩短等待
+	taskEXIT_CRITICAL();						// 尝试发送后再退出RTOS临界区
 	return 0;
 }
 
@@ -254,13 +271,16 @@ void BSP_CAN_Tx_Process(void)    //控制任务里每周期调用一次，作为
 /* 发送完成中断：邮箱空出来后立刻补下一帧 */
 void HAL_CAN_TxMailbox0CompleteCallback(CAN_HandleTypeDef *hcan)
 {
+	CAN_Tx_Complete_Cnt++;
 	BSP_CAN_Tx_Kick_FromISR(hcan);
 }
 void HAL_CAN_TxMailbox1CompleteCallback(CAN_HandleTypeDef *hcan)
 {
+	CAN_Tx_Complete_Cnt++;
 	BSP_CAN_Tx_Kick_FromISR(hcan);
 }
 void HAL_CAN_TxMailbox2CompleteCallback(CAN_HandleTypeDef *hcan)
 {
+	CAN_Tx_Complete_Cnt++;
 	BSP_CAN_Tx_Kick_FromISR(hcan);
 }

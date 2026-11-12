@@ -2,7 +2,7 @@
 #define __MOTOR_CONTROL_H
 
 #include "motor_config.h"
-#include "can.h"
+#include "bsp_can.h"
 
 #define GM6020_Control(x)	GM6020_Torque_Control(&hcan2, GM6020_MOTOR_CANID, x, 0, 0, 0)
 #define M2006_Control(x)	M2006_Torque_Control(&hcan2, M2006_MOTOR_CANID, x, 0, 0, 0)

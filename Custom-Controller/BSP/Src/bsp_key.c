@@ -1,5 +1,5 @@
 #include "bsp_key.h"
-#include "stm32f4xx_hal.h" // 允许包含 HAL
+#include "stm32f4xx_hal.h"
 
 // 内部结构体，记录每个按键的消抖状态
 typedef struct

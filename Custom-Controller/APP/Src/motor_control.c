@@ -1,6 +1,7 @@
 #include "motor_control.h"
 #include "arm_gravity_compensation.h"
 #include "motor_config.h"
+#include "manipulator_comm.h"
 
 Arm_Gravity_Torque_t Tor_Comp;
 Arm_Gravity_Param_t param =
@@ -36,38 +37,6 @@ void Motor_PID_Calc(void)
 }
 /*----------------------------- PID计算 -----------------------------------*/
 
-/*--------------------------- 目标角度获取 --------------------------------*/
-void FreeMode_Pos_Set(void)
-{
-	Yaw.target_pos    = Yaw_Motor.total_angle_rad;
-	Pitch1.target_pos = Pitch1_Motor.output_total_angle_rad;
-	Pitch2.target_pos = Pitch2_Motor.output_total_angle_rad;
-	Pitch3.target_pos = Pitch3_Motor.output_total_angle_rad;
-	Roll1.target_pos  = Roll1_Motor.total_angle_rad;
-	Roll2.target_pos  = Roll2_Motor.total_angle_rad;
-}
-
-void LockMode_Pos_Set(void)
-{
-	Yaw.target_pos    = Yaw.locked_pos;
-	Pitch1.target_pos = Pitch1.locked_pos;
-	Pitch2.target_pos = Pitch2.locked_pos;
-	Pitch3.target_pos = Pitch3.locked_pos;
-	Roll1.target_pos  = Roll1.locked_pos;
-	Roll2.target_pos  = Roll2.locked_pos;
-}
-
-void Lock_Pos_Get(void)
-{
-	Yaw.locked_pos    = Yaw_Motor.total_angle_rad;
-	Pitch1.locked_pos = Pitch1_Motor.output_total_angle_rad;
-	Pitch2.locked_pos = Pitch2_Motor.output_total_angle_rad;
-	Pitch3.locked_pos = Pitch3_Motor.output_total_angle_rad;
-	Roll1.locked_pos  = Roll1_Motor.total_angle_rad;
-	Roll2.locked_pos  = Roll2_Motor.total_angle_rad;
-}
-/*--------------------------- 目标角度获取 --------------------------------*/
-
 /*---------------------------- 电机控制 -----------------------------------*/
 static void Compensation_Get(void)
 {
@@ -82,5 +51,7 @@ void Motor_Control(void)
 	GM6020_Control(Yaw.pid_speed.pos_out);
 	M2006_Control(Pitch3.pid_speed.pos_out + Tor_Comp.Pitch3);
 	M3508_Control(Pitch1.pid_speed.pos_out + Tor_Comp.Pitch1, Pitch2.pid_speed.pos_out + Tor_Comp.Pitch2, Roll1.pid_speed.pos_out, Roll2.pid_speed.pos_out); 
+	BSP_CAN_Tx_Process();
+    Arm_Send_Data();    // 0x0311 关节角度DMA发送，函数内部限频 50Hz
 }
 /*---------------------------- 电机控制 -----------------------------------*/

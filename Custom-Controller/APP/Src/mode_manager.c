@@ -11,6 +11,7 @@ ControlMode_e current_mode = FREE_MODE; // 全局变量，方便调试
 // 内部函数，处理按键切模式
 static void Handle_Mode_Change(void)
 {
+    BSP_Key_Scan(); // 固定周期扫描按键电平状态，10ms 
     if (BSP_Key_GetEvent(KEY_ID_MODE) == KEY_EVENT_PRESSED) 
     {
         Lock_Pos_Get(); // 切换前的动作
@@ -40,21 +41,7 @@ void Mode_Update(void)
 {
     Handle_Mode_Change();      // 处理按键输入
     Handle_Encoder_Control();  // 处理编码器输入
-    
-    // 根据当前模式对电机目标位置进行赋值
-    switch(current_mode)
-    {
-        case FREE_MODE:     // 自由模式
-            FreeMode_Pos_Set();
-            break;
-        
-        case LOCK_MODE:     // 锁定模式
-            LockMode_Pos_Set();
-            break;
-            
-        default:
-            break;
-    }
+    Motor_Target_Update();
 }
 
 // 提供给外部查询当前状态的接口（如果其他任务需要知道）

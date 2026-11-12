@@ -31,5 +31,7 @@ extern GM6020_motor_measure_t Yaw_Motor;
 extern Motor_Config_t Yaw, Pitch1, Pitch2, Pitch3, Roll1, Roll2;
 
 void Motor_PID_Init(void);
+void Lock_Pos_Get(void);
+void Motor_Target_Update(void);
 
 #endif

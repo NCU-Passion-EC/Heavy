@@ -1,5 +1,5 @@
 #include "bsp_encoder.h"
-#include "tim.h"  // STM32 HAL 生成的定时器头文件
+#include "tim.h"
 
 static int32_t g_encoder_total = 0;    // 32位累计真实计数（绝不在这里做限幅）
 static uint16_t g_encoder_last = 0;    // 上次16位原始值
