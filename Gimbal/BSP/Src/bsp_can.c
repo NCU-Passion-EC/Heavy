@@ -77,7 +77,6 @@ void BSP_CAN_Init(void)
 	canFilter.FilterScale=CAN_FILTERSCALE_32BIT; 						//32位模式
 	canFilter.FilterFIFOAssignment=CAN_FILTER_FIFO0; 					//指定报文存放到FIFO0
 	canFilter.SlaveStartFilterBank = 14;								//CAN2从第14组开始，与FilterBank=14配套
-	/* 发送FIFO模式(TXFP)改由can.c的 hcan.Init.TransmitFifoPriority = ENABLE 配置，不再手写MCR */
     /*CAN1*/	
 	canFilter.FilterBank = 0;                                           //为CAN1分配一个独立的过滤器组
 	if(HAL_CAN_ConfigFilter(&hcan1,&canFilter) != HAL_OK)
