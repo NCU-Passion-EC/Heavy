@@ -318,8 +318,11 @@ nbproject/Makefile-*.mk
 mtb_shared/
 # 构建输出目录
 build/
-# 库文件目录
-libs/
+# 库文件目录（ModusToolbox 的依赖目录；本仓库的 libs/ 是源码，必须提交）
+# 注意不能写成 libs/ ——排除整个目录后，Git 不会再往下遍历，下面的例外就失效了
+libs/*
+# 例外：libs/CMakeLists.txt 参与构建（三个工程都 add_subdirectory(libs)）
+!libs/CMakeLists.txt
 # PSoC Creator设计目录
 *.cydsn/
 # PSoC Creator项目文件
