@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # 测试框架与协议解码器都来自 rm-common 子仓，必须一起拉
+          # rm-common 是公开仓，不需要 token；如果以后改成私有，
+          # 在这里加 token: ${{ secrets.RM_COMMON_TOKEN }}，并把 token 存进仓库 Secrets
           submodules: recursive
 
       # 分层边界 + APP 头文件自包含 + 3 个测试套件（全开 -Werror）

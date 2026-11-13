@@ -235,7 +235,9 @@ CMakeCache.txt
 # CMake安装脚本
 cmake_install.cmake
 # CMake生成的Makefile（不要手动编辑）
+# 注意：这条会连手写的 tests/Makefile 一起忽略，所以下面必须留例外
 Makefile
+!tests/Makefile
 # CMake生成的脚本文件
 *.cmake
 # 例外：CMakeLists.txt需要提交（这是源文件）
