@@ -1,0 +1,136 @@
+name: CI
+
+# 两类检查：
+#   SIL        主机上跑 APP 层的软件在环测试（秒级，能抓到状态机/协议错误）
+#   Firmware   用 arm-none-eabi 真编三块板的固件（分钟级，能抓到编译/链接/内存溢出）
+# 两者都失败才算失败，互不等待；matrix 里 fail-fast=false，一块板挂了其余仍会跑完。
+
+"on":
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: '0 19 * * *'
+
+# 同一分支连续 push 时取消上一次，省 runner
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sil:
+    name: SIL (host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 测试框架与协议解码器都在 rm-common 子仓里；它是私有仓，
+          # checkout 拉子模块时不会自动带上跨仓权限，必须显式给 PAT。
+          # 值只存在仓库 Secrets（Settings → Secrets and variables → Actions）。
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      # 分层边界 + APP 头文件自包含 + 3 个测试套件（全开 -Werror）
+      - name: Static checks and SIL tests
+        working-directory: tests
+        run: make check
+
+      # UBSan 不需要影子内存，跑得快：移位越界、有符号溢出、非对齐访问
+      # 这类问题在板上不会崩，但会静默算错目标角/关节角
+      - name: UndefinedBehaviorSanitizer pass
+        working-directory: tests
+        run: make ubsan
+
+  firmware:
+    name: Firmware / ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false        # 三块板互相独立，一块挂了另外两块照样给出结论
+      matrix:
+        include:
+          - project: Gimbal
+            mcu: STM32F407VGT6
+          - project: Manipulator
+            mcu: STM32H723ZGT6
+          - project: Custom-Controller
+            mcu: STM32F427IIH6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 固件也要子仓：CMakeLists 直接把 libs/rm-common 编进目标
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      # 只用发行版工具链，不引第三方 action：
+      #   gcc-arm-none-eabi        交叉编译器
+      #   libnewlib-arm-none-eabi  newlib（syscalls/printf 链接需要）
+      #   ninja-build              CMakePresets 里指定的生成器
+      - name: Install arm-none-eabi toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build cmake
+          echo "--- 工具链版本 ---"
+          arm-none-eabi-gcc --version | head -1
+          cmake --version | head -1
+          ninja --version
+
+      # CMakePresets.json 里的预设：Ninja + cmake/gcc-arm-none-eabi.cmake，
+      # 各板自己的 -mcpu/-mfpu 都在工具链文件里，这里不需要额外传参。
+      - name: Configure
+        working-directory: ${{ matrix.project }}
+        run: cmake --preset Debug -B build/ci
+
+      - name: Build
+        working-directory: ${{ matrix.project }}
+        run: cmake --build build/ci --parallel
+
+      # 链接完立刻看内存占用：FLASH/RAM 快满时这里会先暴露出来，
+      # 比烧进去跑飞了再查省事
+      - name: Size report
+        working-directory: ${{ matrix.project }}
+        run: |
+          echo "${{ matrix.project }} (${{ matrix.mcu }})"
+          arm-none-eabi-size --format=berkeley build/ci/*.elf
+
+      # .elf 只适合调试器加载；产出 .bin/.hex 方便直接烧录
+      - name: Pack binaries
+        working-directory: ${{ matrix.project }}
+        run: |
+          cd build/ci
+          for elf in *.elf; do
+            base="${elf%.elf}"
+            arm-none-eabi-objcopy -O binary "$elf" "$base.bin"
+            arm-none-eabi-objcopy -O ihex   "$elf" "$base.hex"
+          done
+          ls -la ./*.elf ./*.bin ./*.hex ./*.map
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.project }}
+          path: |
+            ${{ matrix.project }}/build/ci/*.elf
+            ${{ matrix.project }}/build/ci/*.bin
+            ${{ matrix.project }}/build/ci/*.hex
+            ${{ matrix.project }}/build/ci/*.map
+          if-no-files-found: error
+
+  extended:
+    name: Extended sanitizers
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      - name: Run tests with memory and undefined-behavior sanitizers
+        working-directory: tests
+        run: make sanitize

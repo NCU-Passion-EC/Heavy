@@ -242,6 +242,9 @@ Makefile
 *.cmake
 # 例外：CMakeLists.txt需要提交（这是源文件）
 !CMakeLists.txt
+# 例外：工程自带的工具链文件（cmake/gcc-arm-none-eabi.cmake 等）是手写源文件，
+# CMakePresets.json 直接引用它们；不提交的话干净 clone 连 configure 都过不去
+!**/cmake/*.cmake
 # Clang工具链使用的编译命令数据库
 compile_commands.json
 
