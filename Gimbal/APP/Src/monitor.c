@@ -43,9 +43,9 @@ void Monitor(void)
 	Detection_Flag.Friction_Speed =
 		(Switch_Var.Friction == ON) &&
 		(fabsf(LFriction.ppid->err[0] + RFriction.ppid->err[0] + MFriction.ppid->err[0]) < 200) &&
-		(fabsf(Friction_Motor_L_Get_Speed) > 500.0f) &&
-		(fabsf(Friction_Motor_M_Get_Speed) > 500.0f) &&
-		(fabsf(Friction_Motor_R_Get_Speed) > 500.0f) ? 1 : 0;
+		(fabsf((float)Friction_Motor_L_Get_Speed) > 500.0f) &&
+		(fabsf((float)Friction_Motor_M_Get_Speed) > 500.0f) &&
+		(fabsf((float)Friction_Motor_R_Get_Speed) > 500.0f) ? 1 : 0;
 
 	//检测拨盘是否堵转
     Detection_Flag.Dial_Stall = Dial_Stall_Detect();

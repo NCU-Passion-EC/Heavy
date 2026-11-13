@@ -3,6 +3,7 @@
 #include "mode_manager.h"
 #include "bsp_usart.h"
 #include "communication.h"
+#include <stddef.h>
 
 #define PI 3.14159265358979323846f
 #define Limit_Range(x,min,max) ((x) < (max)? ((x) > (min)? (x):(min)):(max))
