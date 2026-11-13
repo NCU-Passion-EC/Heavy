@@ -6,6 +6,7 @@
 #include "imu.h"
 #include "motor_config.h"
 #include "motor_control.h"
+#include "mode_manager.h"
 
 /*------------------------- 控制任务 ---------------------------*/
 void IMU_Task(void *argument)
@@ -39,6 +40,7 @@ void Mode_Task(void *argument)
     for(;;)
     {
         Motor_Config_Update();
+        Mode_Manager();     // 模式管理：读手柄按键、切模式、更新电机开关
         vTaskDelayUntil(&previousWakeTime, MODE_TASK_PERIOD);
     }
 }

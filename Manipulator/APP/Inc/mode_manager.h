@@ -33,6 +33,8 @@ typedef enum
 extern Motor_State_t Motor_State;
 extern Control_Mode_enum Control_Mode;
 
+/* 模式任务每个周期调用一次：读手柄按键、切模式、更新电机开关 */
+void Mode_Manager(void);
 Mode_enum Mode_Get(void);
 
 #endif 
