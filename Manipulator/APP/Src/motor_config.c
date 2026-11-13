@@ -66,9 +66,11 @@ static void CustomMode_Target_Set(void)
     if(Roll1_Motor.Tor > resistance_threshold[4]) Roll1.target_pos  = Roll1_Motor.Pos_Total;
     else Roll1.target_pos  += (Roll1.target_pos  > Remote_Pack.arm_angle.angle[4] ? -POS_INCREMENT : +POS_INCREMENT);
 
-    // if(Roll2_Motor.)  库里的没有转换成扭矩输出，得先加一下
-    Roll2.target_pos  += (Roll2.target_pos  > Remote_Pack.arm_angle.angle[5] ? -POS_INCREMENT : +POS_INCREMENT);
-    Clamp.target_pos  += (Clamp.target_pos  > Remote_Pack.arm_angle.angle[6] ? -POS_INCREMENT : +POS_INCREMENT);
+    if(Roll2_Motor.output_torque > resistance_threshold[5]) Roll2.target_pos = Roll2_Motor.output_total_angle_rad;
+    else Roll2.target_pos  += (Roll2.target_pos  > Remote_Pack.arm_angle.angle[5] ? -POS_INCREMENT : +POS_INCREMENT);
+
+    if(Clamp_Motor.output_torque > resistance_threshold[6]) Clamp.target_pos = Clamp_Motor.output_total_angle_rad;
+    else Clamp.target_pos  += (Clamp.target_pos  > Remote_Pack.arm_angle.angle[6] ? -POS_INCREMENT : +POS_INCREMENT);
 }
 static void HandleMode_Target_Set(void)
 {
