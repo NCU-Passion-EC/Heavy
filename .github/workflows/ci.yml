@@ -1,9 +1,10 @@
 name: CI
 
-# 两类检查：
-#   SIL        主机上跑 APP 层的软件在环测试（秒级，能抓到状态机/协议错误）
-#   Firmware   用 arm-none-eabi 真编三块板的固件（分钟级，能抓到编译/链接/内存溢出）
-# 两者都失败才算失败，互不等待；matrix 里 fail-fast=false，一块板挂了其余仍会跑完。
+# 两类检查，都通过才算 CI 绿：
+#   SIL        主机上跑 APP 层的软件在环测试（秒级，抓状态机/协议错误）
+#   Firmware   用 arm-none-eabi 真编三块板的固件（分钟级，抓编译/链接/内存占用）
+# 两个 job 并行、互不等待；firmware 用 matrix 展开三块板，fail-fast=false，
+# 一块板挂了另外两块照样给出结论。
 
 "on":
   pull_request:

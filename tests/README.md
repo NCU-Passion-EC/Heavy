@@ -56,6 +56,29 @@ make clean
 | `manipulator_test` | `Manipulator/APP/Src/{esp32_receive,mode_manager}.c` | 17 字节手柄帧解包、坏 CRC/帧头/长度拒绝、连帧、A/B/X 切模式、组合键互斥、电机开关跟随模式 |
 | `arm_link_test` | `Custom-Controller/APP/Src/manipulator_comm.c` | 0x0311 帧逐字节布局、**打包 → 云端解码的跨仓闭环**、20ms 限频与 DMA 忙保护、0x0310 补零/截断/分片、夹爪换算 |
 
+## CI
+
+`.github/workflows/ci.yml` 两个 job，都通过才算绿：
+
+| job | 做什么 | 耗时 |
+| --- | --- | --- |
+| `SIL (host)` | `make check`（分层 + 头文件 + 3 套件）+ `make ubsan` | 十几秒 |
+| `Firmware / <板子>` | `cmake --preset Debug` + ninja 交叉编译，matrix 展开 Gimbal / Manipulator / Custom-Controller | 1~2 分钟 |
+
+固件产物在 Actions 那次运行的 **Artifacts → `firmware-<项目名>`** 里，包含
+`.elf`（调试器用）、`.bin` / `.hex`（直接烧录用）和 `.map`。每晚还会跑一次
+`Extended sanitizers`（ASan + UBSan）。
+
+本机想复现 CI 的全部动作：
+
+```sh
+git clone --recurse-submodules <仓库> /tmp/ci_check && cd /tmp/ci_check
+(cd tests && make check)
+for p in Gimbal Manipulator Custom-Controller; do
+  (cd $p && cmake --preset Debug -B build/ci && cmake --build build/ci --parallel)
+done
+```
+
 ## 关键设计
 
 **用替身挡住 CubeMX，而不是重写 APP 层。**
