@@ -1,0 +1,44 @@
+name: SIL
+
+"on":
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: '0 19 * * *'
+
+jobs:
+  sil:
+    name: APP layer SIL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 测试框架与协议解码器都来自 rm-common 子仓，必须一起拉
+          submodules: recursive
+
+      # 分层边界 + APP 头文件自包含 + 3 个测试套件（全开 -Werror）
+      - name: Static checks and SIL tests
+        working-directory: tests
+        run: make check
+
+      # UBSan 不需要影子内存，跑得快：移位越界、有符号溢出、非对齐访问
+      # 这类问题在板上不会崩，但会静默算错目标角/关节角
+      - name: UndefinedBehaviorSanitizer pass
+        working-directory: tests
+        run: make ubsan
+
+  extended:
+    name: Extended sanitizer SIL
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Run tests with memory and undefined-behavior sanitizers
+        working-directory: tests
+        run: make sanitize
