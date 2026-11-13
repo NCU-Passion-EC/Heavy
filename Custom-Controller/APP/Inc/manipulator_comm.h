@@ -33,6 +33,7 @@ extern uint8_t Arm_Tx_Buffer[ARM_TX_LEN];
 extern Arm_Custom_Data_t Arm_Tx_Data;
 extern Arm_Pack_t	Arm_Pack;
 extern uint8_t Arm_Tx_Seq;
+extern float   Clamp_Pos_Delta;   /* 夹爪关节角，由 Clamp_Target_Get() 换算后送进 0x0311 */
 
 void Arm_Comm_Init(void);
 void Arm_Conversion(uint8_t* Data, uint16_t Len, Arm_Pack_t* Pack);
