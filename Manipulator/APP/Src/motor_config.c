@@ -3,11 +3,15 @@
 #include "esp32_receive.h"
 #include "mode_manager.h"
 
+#define POS_INCREMENT 0.001f
+
 M2006_motor_measure_t Roll2_Motor, Clamp_Motor;
 DM4310_Pack_t Pitch3_Motor, Roll1_Motor;
 DM4340_Pack_t Yaw_Motor, Pitch2_Motor;
 DM8009_Pack_t Pitch1_Motor;
 Motor_Config_t Yaw, Pitch1, Pitch2, Pitch3, Roll1, Roll2, Clamp;
+
+static float resistance_threshold[7] = {5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 1.0f, 1.0f};
 
 /*----------------------------------------------- PID初始化 -----------------------------------------------*/
 static void Motor_PID_Init(void)
@@ -43,16 +47,28 @@ static void StopMode_Target_Set(void)
 {
     Motor_Target_Init();    // 让目标角度等于当前角度
 }
+
 static void CustomMode_Target_Set(void)
 {
     // 这部分工况有点复杂，暂时先这样写，后续再进一步考虑
-    Yaw.target_pos    += (Yaw.target_pos    > Remote_Pack.arm_angle.angle[0] ? -0.001f : +0.001f);
-    Pitch1.target_pos += (Pitch1.target_pos > Remote_Pack.arm_angle.angle[1] ? -0.001f : +0.001f);
-    Pitch2.target_pos += (Pitch2.target_pos > Remote_Pack.arm_angle.angle[2] ? -0.001f : +0.001f);
-    Pitch3.target_pos += (Pitch3.target_pos > Remote_Pack.arm_angle.angle[3] ? -0.001f : +0.001f);
-    Roll1.target_pos  += (Roll1.target_pos  > Remote_Pack.arm_angle.angle[4] ? -0.001f : +0.001f);
-    Roll2.target_pos  += (Roll2.target_pos  > Remote_Pack.arm_angle.angle[5] ? -0.001f : +0.001f);
-    Clamp.target_pos  += (Clamp.target_pos  > Remote_Pack.arm_angle.angle[6] ? -0.001f : +0.001f);
+    if(Yaw_Motor.Tor > resistance_threshold[0]) Yaw.target_pos    = Yaw_Motor.Pos_Total;
+    else Yaw.target_pos    += (Yaw.target_pos    > Remote_Pack.arm_angle.angle[0] ? -POS_INCREMENT : +POS_INCREMENT);
+    
+    if(Pitch1_Motor.Tor > resistance_threshold[1]) Pitch1.target_pos = Pitch1_Motor.Pos_Total;
+    else Pitch1.target_pos += (Pitch1.target_pos > Remote_Pack.arm_angle.angle[1] ? -POS_INCREMENT : +POS_INCREMENT);
+
+    if(Pitch2_Motor.Tor > resistance_threshold[2]) Pitch2.target_pos = Pitch2_Motor.Pos_Total;
+    else Pitch2.target_pos += (Pitch2.target_pos > Remote_Pack.arm_angle.angle[2] ? -POS_INCREMENT : +POS_INCREMENT);
+
+    if(Pitch3_Motor.Tor > resistance_threshold[3]) Pitch3.target_pos = Pitch3_Motor.Pos_Total;
+    else Pitch3.target_pos += (Pitch3.target_pos > Remote_Pack.arm_angle.angle[3] ? -POS_INCREMENT : +POS_INCREMENT);
+    
+    if(Roll1_Motor.Tor > resistance_threshold[4]) Roll1.target_pos  = Roll1_Motor.Pos_Total;
+    else Roll1.target_pos  += (Roll1.target_pos  > Remote_Pack.arm_angle.angle[4] ? -POS_INCREMENT : +POS_INCREMENT);
+
+    // if(Roll2_Motor.)  库里的没有转换成扭矩输出，得先加一下
+    Roll2.target_pos  += (Roll2.target_pos  > Remote_Pack.arm_angle.angle[5] ? -POS_INCREMENT : +POS_INCREMENT);
+    Clamp.target_pos  += (Clamp.target_pos  > Remote_Pack.arm_angle.angle[6] ? -POS_INCREMENT : +POS_INCREMENT);
 }
 static void HandleMode_Target_Set(void)
 {
