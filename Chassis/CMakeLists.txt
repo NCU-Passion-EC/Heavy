@@ -66,3 +66,44 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+# ==========================================
+# 自动抓取用户自己的源文件 (APP 和 BSP)
+# ==========================================
+# 递归抓取 APP/Src 和 BSP/Src 下的所有 .c 文件
+file(GLOB_RECURSE USER_APP_SOURCES "APP/Src/*.c")
+file(GLOB_RECURSE USER_BSP_SOURCES "BSP/Src/*.c")
+
+# 将抓取到的文件加入编译
+target_sources(${CMAKE_PROJECT_NAME} PRIVATE 
+    ${USER_APP_SOURCES} 
+    ${USER_BSP_SOURCES}
+)
+
+# 暴露头文件路径
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    APP/Inc
+    BSP/Inc
+)
+
+# 1. 引入 libs 目录（创建出上面定义的各个库目标）
+add_subdirectory(../libs ${CMAKE_CURRENT_BINARY_DIR}/libs_build)
+
+# 2. 按需链接你需要的模块
+# 假设你的 F4 工程用到了所有模块：
+set(MY_LIBS 
+    rm_algorithm 
+    rm_protocol 
+    rm_utility
+)
+
+# 3. 链接到主工程
+target_link_libraries(${CMAKE_PROJECT_NAME} ${MY_LIBS})
+
+# 4. 【极其关键】给需要接触硬件的库注入 MCU 宏和 HAL 库
+# 纯算法库不需要 HAL，但 driver 和 protocol 强依赖 HAL 及外设
+target_compile_definitions(rm_protocol PUBLIC RM_MCU_STM32F4)
+target_compile_definitions(rm_utility PUBLIC RM_MCU_STM32F4)
+
+target_link_libraries(rm_protocol PUBLIC STM32_Drivers)
+target_link_libraries(rm_utility PUBLIC STM32_Drivers)
