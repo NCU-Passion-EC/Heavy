@@ -35,7 +35,7 @@ volatile uint32_t FDCAN_Tx_Drop_Cnt;       //发送被拒收的帧数(参数非�
 volatile uint32_t FDCAN_Tx_Fail_Cnt;       //HAL_FDCAN_AddMessageToTxFifoQ 失败次数
 volatile uint32_t FDCAN_Tx_Sent_Cnt;       //成功写入硬件Tx FIFO的帧数
 volatile uint32_t FDCAN_Rx_Cnt;            //成功取出的接收帧数
-volatile uint32_t FDCAN_Init_Err_Flags;    //BSP_FDCAN_Init 失败位：bit0~3 FDCAN1，bit4~7 FDCAN2，bit8~11 FDCAN3
+volatile uint32_t FDCAN_Init_Err_Flags;    //BSP_FDCAN_Init 失败位：bit0~4 FDCAN1，bit5~9 FDCAN2，bit10~14 FDCAN3
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 
@@ -74,26 +74,34 @@ void BSP_FDCAN_Init(void)
 		FDCAN_Init_Err_Flags |= (1U << 2);
 	if(HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 3);
-	/*FDCAN2：bit4~7*/	
-	if(HAL_FDCAN_ConfigFilter(&hfdcan2, &fdcanFilter) != HAL_OK)
+	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_BUS_OFF, 0);
 		FDCAN_Init_Err_Flags |= (1U << 4);
+
+	/*FDCAN2：bit5~9*/	
+	if(HAL_FDCAN_ConfigFilter(&hfdcan2, &fdcanFilter) != HAL_OK)
+		FDCAN_Init_Err_Flags |= (1U << 5);
 	if(HAL_FDCAN_ConfigGlobalFilter(&hfdcan2, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_ACCEPT_IN_RX_FIFO0,
 	                                FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK)
-		FDCAN_Init_Err_Flags |= (1U << 5);
-	if(HAL_FDCAN_Start(&hfdcan2) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 6);
-	if(HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
+	if(HAL_FDCAN_Start(&hfdcan2) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 7);
-	/*FDCAN3：bit8~11*/	
-	if(HAL_FDCAN_ConfigFilter(&hfdcan3, &fdcanFilter) != HAL_OK)
+	if(HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 8);
+	HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_BUS_OFF, 0);
+		FDCAN_Init_Err_Flags |= (1U << 9);
+
+	/*FDCAN3：bi10~14*/	
+	if(HAL_FDCAN_ConfigFilter(&hfdcan3, &fdcanFilter) != HAL_OK)
+		FDCAN_Init_Err_Flags |= (1U << 10);
 	if(HAL_FDCAN_ConfigGlobalFilter(&hfdcan3, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_ACCEPT_IN_RX_FIFO0,
 	                                FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK)
-		FDCAN_Init_Err_Flags |= (1U << 9);
-	if(HAL_FDCAN_Start(&hfdcan3) != HAL_OK)
-		FDCAN_Init_Err_Flags |= (1U << 10);
-	if(HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 11);
+	if(HAL_FDCAN_Start(&hfdcan3) != HAL_OK)
+		FDCAN_Init_Err_Flags |= (1U << 12);
+	if(HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
+		FDCAN_Init_Err_Flags |= (1U << 13);
+	HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_BUS_OFF, 0);
+		FDCAN_Init_Err_Flags |= (1U << 14);
 }
 
 /**
@@ -162,6 +170,16 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 		}
 		else break;		//未知句柄，避免死循环
 	}
+}
+
+// bus-off重启总线
+void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorStatusITs)
+{
+    if ((ErrorStatusITs & FDCAN_IT_BUS_OFF) != 0U) {
+        HAL_FDCAN_Stop(hfdcan);
+        HAL_FDCAN_Start(hfdcan);       /* 清 INIT，自动重新上线 */
+        FDCAN_Tx_Fail_Cnt++;           /* 顺便记一笔，方便排查 */
+    }
 }
 
 /**
