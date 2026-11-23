@@ -12,8 +12,8 @@ name: CI
     branches:
       - main
   workflow_dispatch:
-  schedule:
-    - cron: '0 19 * * *'
+#  schedule:
+#    - cron: '0 19 * * *'
 
 # 同一分支连续 push 时取消上一次，省 runner
 concurrency:
