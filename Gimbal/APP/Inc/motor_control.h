@@ -25,7 +25,7 @@
 #define Gimbal_IMU_Pitch_Velocity   IMU.gyro[1]
 //云台yaw，pitch轴电机扭矩控制函数（为了便于移植与修改，这里使用宏函数）(电机的开关变量在这里起作用)
 #define Gimbal_Yaw_Torque_Control(x)     DM4310_Torque_Damp_Control(&hcan2,YAW_MOTOR_CANID,Switch_Var.Yaw_Motor*x,Switch_Var.Yaw_Motor*0.1)   
-#define Gimbal_Pitch_Torque_Control(x)   DM4310_Torque_Damp_Control(&hcan1,PITCH_MOTOR_CANID,-Switch_Var.Pitch_Motor*x,Switch_Var.Pitch_Motor*0.5) 
+#define Gimbal_Pitch_Torque_Control(x)   DM4310_Torque_Damp_Control(&hcan2,PITCH_MOTOR_CANID,-Switch_Var.Pitch_Motor*x,Switch_Var.Pitch_Motor*0.5) 
 
 //下面是关于发射的
 /* 弹速 （摩擦轮）*/
@@ -38,10 +38,17 @@
 //云台摩擦轮，拨盘电机控制函数、拨盘位置与转速（为了便于移植与修改，这里使用宏函数）
 #define Dial_Motor_Get_Pos           Dial_Motor.Pos_Total//rad
 #define Dial_Motor_Get_Speed         Dial_Motor.Vel  //单位rad/s
-#define Friction_Motor_L_Get_Speed   Friction_Motor_L.speed_rpm//单位转每分
-#define Friction_Motor_R_Get_Speed   Friction_Motor_R.speed_rpm//单位转每分
-#define Friction_Motor_M_Get_Speed   Friction_Motor_M.speed_rpm//单位转每分
-#define Gimbal_Friction_Current_Control(x,y,z)    M3508_Current_Control(&hcan1,FRICTION_CANID,0,Switch_Var.Friction_Motor*x,Switch_Var.Friction_Motor*z,Switch_Var.Friction_Motor*y)//x是左摩擦轮，y是右摩擦轮   
+
+#define Friction_Motor_L1_Get_Speed   Friction_Motor_L1.speed_rpm//单位转每分
+#define Friction_Motor_R1_Get_Speed   Friction_Motor_R1.speed_rpm//单位转每分
+#define Friction_Motor_M1_Get_Speed   Friction_Motor_M1.speed_rpm//单位转每分
+
+#define Friction_Motor_L2_Get_Speed   Friction_Motor_L2.speed_rpm//单位转每分
+#define Friction_Motor_R2_Get_Speed   Friction_Motor_R2.speed_rpm//单位转每分
+#define Friction_Motor_M2_Get_Speed   Friction_Motor_M2.speed_rpm//单位转每分
+
+#define Gimbal_Friction_First_Current_Control(x,y,z)    M3508_Current_Control(&hcan1,FRICTION_FIRST_CANID,0,Switch_Var.Friction_Motor*x,Switch_Var.Friction_Motor*z,Switch_Var.Friction_Motor*y)//x是左摩擦轮，y是右摩擦轮   
+#define Gimbal_Friction_Second_Current_Control(x,y,z)    M3508_Current_Control(&hcan1,FRICTION_SECOND_CANID,0,Switch_Var.Friction_Motor*x,Switch_Var.Friction_Motor*z,Switch_Var.Friction_Motor*y)//x是左摩擦轮，y是右摩擦轮   
 #define Gimbal_Dial_Torque_Control(x)             DM4310_Torque_Damp_Control(&hcan2,DIAL_MOTOR_CANID,Switch_Var.Dial_Motor*x,Switch_Var.Dial_Motor*0.5f)
 
 /* 本模块向外部提供的结构体/枚举定义 ----------------------------------------*/

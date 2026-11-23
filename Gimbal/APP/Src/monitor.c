@@ -39,13 +39,17 @@ void Monitor(void)
     //检测电机是否使能
     Detection_Flag.Motor_Enable = (Yaw_Motor.Error==1?1:0) && (Pitch_Motor.Error==1?1:0);
     //检测摩擦轮转速是否接近预期
-    //检测摩擦轮转速是否接近预期：摩擦轮已开 + 三路都转起来 + PID误差接近0
+    //检测摩擦轮转速是否接近预期：摩擦轮已开 + 六路都转起来 + PID误差接近0
 	Detection_Flag.Friction_Speed =
 		(Switch_Var.Friction == ON) &&
-		(fabsf(LFriction.ppid->err[0] + RFriction.ppid->err[0] + MFriction.ppid->err[0]) < 200) &&
-		(fabsf((float)Friction_Motor_L_Get_Speed) > 500.0f) &&
-		(fabsf((float)Friction_Motor_M_Get_Speed) > 500.0f) &&
-		(fabsf((float)Friction_Motor_R_Get_Speed) > 500.0f) ? 1 : 0;
+		(fabsf(L1Friction.ppid->err[0] + R1Friction.ppid->err[0] + M1Friction.ppid->err[0]) < 200) &&
+		(fabsf((float)Friction_Motor_L1_Get_Speed) > 500.0f) &&
+		(fabsf((float)Friction_Motor_M1_Get_Speed) > 500.0f) &&
+		(fabsf((float)Friction_Motor_R1_Get_Speed) > 500.0f) &&
+		(fabsf(L2Friction.ppid->err[0] + R2Friction.ppid->err[0] + M2Friction.ppid->err[0]) < 200) &&
+		(fabsf((float)Friction_Motor_L2_Get_Speed) > 500.0f) &&
+		(fabsf((float)Friction_Motor_M2_Get_Speed) > 500.0f) &&
+		(fabsf((float)Friction_Motor_R2_Get_Speed) > 500.0f) ? 1 : 0;
 
 	//检测拨盘是否堵转
     Detection_Flag.Dial_Stall = Dial_Stall_Detect();

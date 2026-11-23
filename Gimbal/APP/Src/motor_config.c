@@ -10,18 +10,21 @@
 
 // 电机例化
 DM4310_Pack_t Yaw_Motor, Pitch_Motor, Dial_Motor;
-M3508_motor_measure_t Friction_Motor_L, Friction_Motor_R, Friction_Motor_M;
-Motor_Config_t LFriction, RFriction, MFriction, Yaw, Pitch, Dial;
+M3508_motor_measure_t Friction_Motor_L1, Friction_Motor_R1, Friction_Motor_M1, Friction_Motor_L2, Friction_Motor_R2, Friction_Motor_M2;
+Motor_Config_t L1Friction, R1Friction, M1Friction, L2Friction, R2Friction, M2Friction, Yaw, Pitch, Dial;
 
 // 以下变量本来可以设为static，但是为了方便调参，还是设为全局变量
 // pid结构体
-pid_t Friction_Motor_L_Speed_PID,Friction_Motor_R_Speed_PID,Friction_Motor_M_Speed_PID; //摩擦轮PID
+pid_t Friction_Motor_L1_Speed_PID,Friction_Motor_R1_Speed_PID,Friction_Motor_M1_Speed_PID; //摩擦轮PID
+pid_t Friction_Motor_L2_Speed_PID,Friction_Motor_R2_Speed_PID,Friction_Motor_M2_Speed_PID;
 pid_t Dial_Motor_Pos_PID; //拨盘PID
 pid_t Gimbal_InitMode_Yaw_PID,Gimbal_SeparationMode_Yaw_PID,Gimbal_FollowMode_Yaw_PID,Gimbal_AutoAimMode_Yaw_PID;         //Yaw轴位置控制PID结构体
 pid_t Gimbal_InitMode_Pitch_PID,Gimbal_SeparationMode_Pitch_PID,Gimbal_FollowMode_Pitch_PID,Gimbal_AutoAimMode_Pitch_PID; //Pitch轴位置控制PID结构体
 // 电机目标值设置变量
 static float Dial_Target_Pos, Yaw_Target_Pos, Pitch_Target_Pos;
-static float Friction_Target_Speed, LFriction_Target_Speed, RFriction_Target_Speed, MFriction_Target_Speed;
+static float Friction_First_Target_Speed, Friction_Second_Target_Speed;
+static float L1Friction_Target_Speed, R1Friction_Target_Speed, M1Friction_Target_Speed;
+static float L2Friction_Target_Speed, R2Friction_Target_Speed, M2Friction_Target_Speed;
 static float Dial_Magazine_Pos[DIAL_CAPACITY+1];//拨盘弹槽位置
 static float Dial_Magazine_Init_Pos;            //拨盘上电选择的初始位置
 static uint8_t Dial_Init_Flag;                  //拨盘初始位置是否已经根据电机反馈计算过
@@ -45,9 +48,14 @@ static void Gimbal_PID_Init(void)
     PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
 
     //摩擦轮电机PID初始化
-    PID_Param_Init(&Friction_Motor_L_Speed_PID,POSITION_PID,16384,1200,13,0,0);	
-    PID_Param_Init(&Friction_Motor_R_Speed_PID,POSITION_PID,16384,1200,13,0,0);
-    PID_Param_Init(&Friction_Motor_M_Speed_PID,POSITION_PID,16384,1200,13,0,0);
+    //第一级
+    PID_Param_Init(&Friction_Motor_L1_Speed_PID,POSITION_PID,16384,1200,13,0,0);	
+    PID_Param_Init(&Friction_Motor_R1_Speed_PID,POSITION_PID,16384,1200,13,0,0);
+    PID_Param_Init(&Friction_Motor_M1_Speed_PID,POSITION_PID,16384,1200,13,0,0);
+    //第二级
+    PID_Param_Init(&Friction_Motor_L2_Speed_PID,POSITION_PID,16384,1200,13,0,0);	
+    PID_Param_Init(&Friction_Motor_R2_Speed_PID,POSITION_PID,16384,1200,13,0,0);
+    PID_Param_Init(&Friction_Motor_M2_Speed_PID,POSITION_PID,16384,1200,13,0,0);
     //拨盘电机PID初始化	
     PID_Improve_Param_Init(&Dial_Motor_Pos_PID, 7.0f, 1.0f, 0.0f, 30, 0, 0.05);
 }
@@ -55,12 +63,17 @@ static void Gimbal_PID_Init(void)
 static void Motor_PID_Init(void)
 {
     Gimbal_PID_Init();
-    LFriction.ppid = &Friction_Motor_L_Speed_PID;
-    RFriction.ppid = &Friction_Motor_R_Speed_PID;
-    MFriction.ppid = &Friction_Motor_M_Speed_PID;
     Dial.ppid      = &Dial_Motor_Pos_PID;
     Yaw.ppid       = &Gimbal_InitMode_Yaw_PID;
     Pitch.ppid     = &Gimbal_InitMode_Pitch_PID;
+
+    L1Friction.ppid = &Friction_Motor_L1_Speed_PID;
+    R1Friction.ppid = &Friction_Motor_R1_Speed_PID;
+    M1Friction.ppid = &Friction_Motor_M1_Speed_PID;
+
+    L2Friction.ppid = &Friction_Motor_L2_Speed_PID;
+    R2Friction.ppid = &Friction_Motor_R2_Speed_PID;
+    M2Friction.ppid = &Friction_Motor_M2_Speed_PID;
 }
 
 static void Motor_PID_Update(void)
@@ -157,7 +170,8 @@ static void Dial_Magazine_Init_Pos_Get(void)
 static void Motor_Target_Init(void)
 {
     // 对目标变量赋值
-    Friction_Target_Speed  = FRICTION_SPEED_DEFAULT;    // 全局变量默认为0,这里不对3个摩擦论目标速度赋初值
+    Friction_First_Target_Speed  = FRICTION_FIRST_SPEED_DEFAULT;
+    Friction_Second_Target_Speed = FRICTION_SECOND_SPEED_DEFAULT;
     Dial_Target_Pos        =  Dial_Magazine_Init_Pos;   //拨盘初始槽位在收到电机反馈后再计算
     Yaw_Target_Pos         =  GIMBAL_YAW_MIDDLE_ANGLE;
     Pitch_Target_Pos       =  GIMBAL_PITCH_MIDDLE_ANGLE;
@@ -168,12 +182,17 @@ static void Motor_Target_Init(void)
     Gimbal_Target_Angle.follow_yaw       = Gimbal_IMU_Yaw;
     Gimbal_Target_Angle.follow_pitch     = Gimbal_IMU_Pitch;
     // 初始化目标指针变量，指向目标变量
-    LFriction.target = &LFriction_Target_Speed;
-    RFriction.target = &RFriction_Target_Speed;
-    MFriction.target = &MFriction_Target_Speed;
     Dial.target      = &Dial_Target_Pos;
     Yaw.target       = &Yaw_Target_Pos;
     Pitch.target     = &Pitch_Target_Pos;
+
+    L1Friction.target = &L1Friction_Target_Speed;
+    R1Friction.target = &R1Friction_Target_Speed;
+    M1Friction.target = &M1Friction_Target_Speed;
+
+    L2Friction.target = &L2Friction_Target_Speed;
+    R2Friction.target = &R2Friction_Target_Speed;
+    M2Friction.target = &M2Friction_Target_Speed;
 }
 
 /* 判断当前是否处于自瞄模式（装甲板/小能量机关/大能量机关） */
@@ -209,11 +228,18 @@ static void Motor_Target_Update(void)
     //遥控断流时该系数从1.0衰减到0，避免云台/摩擦轮继续按最后一帧的量累加
     float remote_scale = Remote_Input_Get_Scale();
     //发射
-    Friction_Target_Speed += Remote_Pack.mouse.z * remote_scale / 100;
-    Friction_Target_Speed  = Limit_Range(Friction_Target_Speed,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//限幅
-    LFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
-    RFriction_Target_Speed =  Friction_Target_Speed * Switch_Var.Friction;
-    MFriction_Target_Speed = -Friction_Target_Speed * Switch_Var.Friction;
+    // Friction_Target_Speed += Remote_Pack.mouse.z * remote_scale / 100;   // 这个是原来单级摩擦轮调速用的，先注释掉
+    // Friction_Target_Speed  = Limit_Range(Friction_Target_Speed,FRICTION_SPEED_DEFAULT-500,FRICTION_SPEED_DEFAULT+500);//限幅
+
+    // Friction_First_Target_Speed  = FRICTION_FIRST_SPEED_DEFAULT;     // 双级摩擦轮不好像之前那样调速，要测冷热两种甚至多种工况的转速再切换
+    L1Friction_Target_Speed = -Friction_First_Target_Speed * Switch_Var.Friction;
+    R1Friction_Target_Speed =  Friction_First_Target_Speed * Switch_Var.Friction;
+    M1Friction_Target_Speed = -Friction_First_Target_Speed * Switch_Var.Friction;
+
+    // Friction_Second_Target_Speed = FRICTION_SECOND_SPEED_DEFAULT;    // 这里也先注释，后续调试后再改
+    L2Friction_Target_Speed = -Friction_Second_Target_Speed * Switch_Var.Friction;
+    R2Friction_Target_Speed =  Friction_Second_Target_Speed * Switch_Var.Friction;
+    M2Friction_Target_Speed = -Friction_Second_Target_Speed * Switch_Var.Friction;
     //拨盘上电时电机可能还没有反馈，等收到第一帧反馈后再确定初始槽位，避免按0角度选槽
     if(Dial_Init_Flag == 0 && Dial_Motor.Error != 0)
     {

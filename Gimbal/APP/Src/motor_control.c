@@ -177,9 +177,15 @@ static void Shoot_Data_Update(void)
 static void Motor_PID_Calc(void)
 {
     //发射
-    PID_Calc(LFriction.ppid, Friction_Motor_L_Get_Speed, *LFriction.target);//左边摩擦轮速度
-    PID_Calc(RFriction.ppid, Friction_Motor_R_Get_Speed, *RFriction.target);//右边摩擦轮速度 
-    PID_Calc(MFriction.ppid, Friction_Motor_M_Get_Speed, *MFriction.target);//中间摩擦轮速度
+	//第一级摩擦轮
+    PID_Calc(L1Friction.ppid, Friction_Motor_L1_Get_Speed, *L1Friction.target);//左边摩擦轮速度
+    PID_Calc(R1Friction.ppid, Friction_Motor_R1_Get_Speed, *R1Friction.target);//右边摩擦轮速度 
+    PID_Calc(M1Friction.ppid, Friction_Motor_M1_Get_Speed, *M1Friction.target);//中间摩擦轮速度
+	//第二级摩擦轮
+    PID_Calc(L2Friction.ppid, Friction_Motor_L2_Get_Speed, *L2Friction.target);//左边摩擦轮速度
+    PID_Calc(R2Friction.ppid, Friction_Motor_R2_Get_Speed, *R2Friction.target);//右边摩擦轮速度 
+    PID_Calc(M2Friction.ppid, Friction_Motor_M2_Get_Speed, *M2Friction.target);//中间摩擦轮速度
+
     PID_Improve_Calc(Dial.ppid, Dial_Motor_Get_Pos, Dial_Motor_Get_Speed, *Dial.target);
     //云台
     PID_Improve_Calc(Yaw.ppid,   *pYaw_Get_Pos,   *pYaw_Get_Vel,   *Yaw.target);
@@ -203,8 +209,8 @@ static void Motor_Enable(void)
 	}
 	if(Pitch_Motor.Error != 1)
 	{
-		DM4310_ClearError(&hcan1, PITCH_MOTOR_CANID);
-		DM4310_Enable(&hcan1, PITCH_MOTOR_CANID);
+		DM4310_ClearError(&hcan2, PITCH_MOTOR_CANID);
+		DM4310_Enable(&hcan2, PITCH_MOTOR_CANID);
 	}
 	if(Dial_Motor.Error != 1)
 	{
@@ -221,13 +227,16 @@ void Motor_Control(void)
 	Motor_PID_Calc();
 	//调试阶段先给0力矩，防止首次上电云台乱动；确认方向/限位后再换成各轴PID输出
 	Gimbal_Yaw_Torque_Control(Yaw.ppid->pos_out);		//Yaw.ppid->pos_out		can2
-	Gimbal_Pitch_Torque_Control(Pitch.ppid->pos_out);	//Pitch.ppid->pos_out   can1
+	Gimbal_Pitch_Torque_Control(Pitch.ppid->pos_out);	//Pitch.ppid->pos_out   can2
 	Gimbal_Dial_Torque_Control(Dial.ppid->pos_out);		//Dial.ppid->pos_out    can2
-	Gimbal_Friction_Current_Control(LFriction.ppid->pos_out, RFriction.ppid->pos_out, MFriction.ppid->pos_out);   // can1
+	Gimbal_Friction_First_Current_Control(L1Friction.ppid->pos_out, R1Friction.ppid->pos_out, M1Friction.ppid->pos_out);   // can1
+	Gimbal_Friction_Second_Current_Control(L2Friction.ppid->pos_out, R2Friction.ppid->pos_out, M2Friction.ppid->pos_out);   // can1
+
 	// Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out		can2
 	// Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out   can1
 	// Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out    can2
-	// Gimbal_Friction_Current_Control(0,0,0);
+	// Gimbal_Friction_First_Current_Control(0,0,0);   // can1
+	// Gimbal_Friction_Second_Current_Control(0,0,0);   // can1
 	
 	BSP_CAN_Tx_Process();   //兜底：发送完成中断之外，再补一次本周期入队的帧
 }

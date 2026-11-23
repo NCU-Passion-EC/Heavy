@@ -112,20 +112,31 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 
 		switch(CAN1_Rx_Header.StdId)
 		{
-			case PITCH_MOTOR_MASTERID://Pitch电机
-				DM4310_Conversion(&Pitch_Motor ,CAN1_RX_Data);
+			// case PITCH_MOTOR_MASTERID://Pitch电机
+			// 	DM4310_Conversion(&Pitch_Motor ,CAN1_RX_Data);
+			// 	break;
+			// 第一级摩擦轮
+			case Friction_Motor_L1_MASTERID://左摩擦轮
+				M3508_Conversion(&Friction_Motor_L1, CAN1_RX_Data);
 				break;
-			case Friction_Motor_L_MASTERID://左摩擦轮
-				M3508_Conversion(&Friction_Motor_L ,CAN1_RX_Data);
+			case Friction_Motor_R1_MASTERID://右摩擦轮
+				M3508_Conversion(&Friction_Motor_R1, CAN1_RX_Data);
 				break;
-			case Friction_Motor_R_MASTERID://右摩擦轮
-				M3508_Conversion(&Friction_Motor_R ,CAN1_RX_Data);
+			case Friction_Motor_M1_MASTERID://右摩擦轮
+				M3508_Conversion(&Friction_Motor_M1, CAN1_RX_Data);
+				break;	
+			// 第二级摩擦轮
+			case Friction_Motor_L2_MASTERID://左摩擦轮
+				M3508_Conversion(&Friction_Motor_L2, CAN1_RX_Data);
 				break;
-			case Friction_Motor_M_MASTERID://右摩擦轮
-				M3508_Conversion(&Friction_Motor_M ,CAN1_RX_Data);
+			case Friction_Motor_R2_MASTERID://右摩擦轮
+				M3508_Conversion(&Friction_Motor_R2, CAN1_RX_Data);
+				break;
+			case Friction_Motor_M2_MASTERID://右摩擦轮
+				M3508_Conversion(&Friction_Motor_M2, CAN1_RX_Data);
 				break;
 			default: break;
-		} 
+		}
 	}
 	//CAN2
 	else if(hcan==&hcan2)
@@ -135,6 +146,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		{
 			case YAW_MOTOR_MASTERID://Yaw电机
 				DM4310_Conversion(&Yaw_Motor ,CAN2_RX_Data);
+				break;
+			case PITCH_MOTOR_MASTERID://Pitch电机
+				DM4310_Conversion(&Pitch_Motor ,CAN2_RX_Data);
 				break;
 			// case REFEREE_DATA_CAN_ID://底盘发送的裁判系统数据
 			// 	 Referee_Data_Conversion(CAN2_RX_Data);
