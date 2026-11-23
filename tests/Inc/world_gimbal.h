@@ -34,7 +34,7 @@ void world_set_vision(uint8_t state, float yaw, float pitch, uint8_t fire);
 /* ---- 电机反馈 ---- */
 void world_set_gimbal_feedback(float yaw_total, float pitch_total, float yaw_vel, float pitch_vel);
 void world_set_dial_feedback(float pos_total, float vel, float torque);
-void world_set_friction_speed(float l, float m, float r);
+void world_set_friction_speed(float first_rpm, float second_rpm);
 
 /* ---- 推进 ---- */
 void world_run(unsigned cycles);                     /* 每周期 2ms，Monitor 每 5 周期一次 */

@@ -100,9 +100,12 @@ void world_gimbal_reset(void)
     memset(&Yaw_Motor, 0, sizeof(Yaw_Motor));
     memset(&Pitch_Motor, 0, sizeof(Pitch_Motor));
     memset(&Dial_Motor, 0, sizeof(Dial_Motor));
-    memset(&Friction_Motor_L, 0, sizeof(Friction_Motor_L));
-    memset(&Friction_Motor_R, 0, sizeof(Friction_Motor_R));
-    memset(&Friction_Motor_M, 0, sizeof(Friction_Motor_M));
+    memset(&Friction_Motor_L1, 0, sizeof(Friction_Motor_L1));
+    memset(&Friction_Motor_R1, 0, sizeof(Friction_Motor_R1));
+    memset(&Friction_Motor_M1, 0, sizeof(Friction_Motor_M1));
+    memset(&Friction_Motor_L2, 0, sizeof(Friction_Motor_L2));
+    memset(&Friction_Motor_R2, 0, sizeof(Friction_Motor_R2));
+    memset(&Friction_Motor_M2, 0, sizeof(Friction_Motor_M2));
 
     minipc_tx_mode = 0;
     s_input_scale  = 1.0f;
@@ -218,11 +221,20 @@ void world_set_dial_feedback(float pos_total, float vel, float torque)
     Dial_Motor.Tor       = torque;
 }
 
-void world_set_friction_speed(float l, float m, float r)
+void world_set_friction_speed(float first_rpm, float second_rpm)
 {
-    Friction_Motor_L.speed_rpm = (int16_t)l;
-    Friction_Motor_M.speed_rpm = (int16_t)m;
-    Friction_Motor_R.speed_rpm = (int16_t)r;
+    /* 两级摩擦轮各三个电机：L / R / M。
+       转向约定（与 motor_config.c 的 Motor_Target_Update 一致）：
+       左侧与中间同向（目标为负），右侧反向（目标为正）。
+       所以"已经跟到位"的反馈必须按这个符号喂，否则 PID 误差会差两倍目标值，
+       Monitor 的到速判定永远不会成立。 */
+    Friction_Motor_L1.speed_rpm = (int16_t)(-first_rpm);
+    Friction_Motor_M1.speed_rpm = (int16_t)(-first_rpm);
+    Friction_Motor_R1.speed_rpm = (int16_t)(first_rpm);
+
+    Friction_Motor_L2.speed_rpm = (int16_t)(-second_rpm);
+    Friction_Motor_M2.speed_rpm = (int16_t)(-second_rpm);
+    Friction_Motor_R2.speed_rpm = (int16_t)(second_rpm);
 }
 
 /*==============================================================================

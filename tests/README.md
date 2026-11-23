@@ -52,7 +52,7 @@ make clean
 
 | 套件 | 被测源码 | 关注点 |
 | --- | --- | --- |
-| `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control}.c` | 三档控制映射、遥控断联强制停机、单发摩擦轮门控、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧 |
+| `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control}.c` | 三档控制映射、遥控断联强制停机、单发门控（**两级共 6 个摩擦轮全部到速才供弹**）、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧、两级摩擦轮电流落到各自 CAN 帧 |
 | `manipulator_test` | `Manipulator/APP/Src/{esp32_receive,mode_manager}.c` | 17 字节手柄帧解包、坏 CRC/帧头/长度拒绝、连帧、A/B/X 切模式、组合键互斥、电机开关跟随模式 |
 | `arm_link_test` | `Custom-Controller/APP/Src/manipulator_comm.c` | 0x0311 帧逐字节布局、**打包 → 云端解码的跨仓闭环**、20ms 限频与 DMA 忙保护、0x0310 补零/截断/分片、夹爪换算 |
 

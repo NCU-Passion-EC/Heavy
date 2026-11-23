@@ -53,6 +53,22 @@ static const test_bus_frame_t *find_frame(uint16_t id)
     return NULL;
 }
 
+/** @brief 取摩擦轮电流帧的三路电流（槽位映射：2=左、3=中、4=右） */
+static void friction_frame_slots(uint16_t canid, int16_t slots[3])
+{
+    const test_bus_frame_t *f = find_frame(canid);
+
+    slots[0] = 0;
+    slots[1] = 0;
+    slots[2] = 0;
+    if (f == NULL) {
+        return;
+    }
+    slots[0] = (int16_t)(((uint16_t)f->data[2] << 8) | f->data[3]);   /* 左 */
+    slots[1] = (int16_t)(((uint16_t)f->data[4] << 8) | f->data[5]);   /* 中 */
+    slots[2] = (int16_t)(((uint16_t)f->data[6] << 8) | f->data[7]);   /* 右 */
+}
+
 /*==============================================================================
  * 一、模式切换
  *============================================================================*/
@@ -205,16 +221,16 @@ static void case_remote_timeout_forces_stop(void)
  *    1) 拨到射击档，模式进单发；
  *    2) 空转 250ms 让"单发最小间隔"这个 static 计数器归零（跨用例残留清零）；
  *    3) 第一次按扳机只拉起摩擦轮（此刻转速为 0，不供弹）；
- *    4) 把转速喂到目标值，等 Monitor 判定到位。
- *  rpm 传目标转速的绝对值：三路摩擦轮转向相反（L、M 为负，R 为正），
- *  这里按"已经跟到位"的符号喂进去，否则 PID 误差会差两倍目标值。
+ *    4) 把两级转速喂到目标值，等 Monitor 判定到位。
+ *  friction_ready = 0 表示摩擦轮转不起来；1 表示两级都到速。
+ *  转速用宏而不是写死数字：改了默认弹速，用例自动跟着走。
  */
-static void enter_single_fire_ready(float rpm)
+static void enter_single_fire_ready(int friction_ready)
 {
     world_gimbal_reset();
     world_set_toggle(ST_MID);
     world_set_mode_button(TRIGGER_BUTTON_PRESS);    /* 射击档扳机 = 只切单发 */
-    world_set_friction_speed(0.0f, 0.0f, 0.0f);
+    world_set_friction_speed(0.0f, 0.0f);
 
     world_run(1);
     CHECK_INT(Shoot_Mode_Get(), SINGLE_FIRE_MODE);
@@ -227,22 +243,31 @@ static void enter_single_fire_ready(float rpm)
     world_run(12);
     CHECK_INT(Shoot_Heat_Data.bullet_num, 0);
 
-    /* 摩擦轮到速（Monitor 是 10ms 任务，要跑满几个控制周期才会被调用） */
-    world_set_friction_speed(-rpm, -rpm, rpm);
+    /* 两级都到速（Monitor 是 10ms 任务，要跑满几个控制周期才会被调用） */
+    if (friction_ready != 0) {
+        world_set_friction_speed(FRICTION_FIRST_SPEED_DEFAULT, FRICTION_SECOND_SPEED_DEFAULT);
+    }
     world_run(12);
 }
 
 static void case_single_fire_gating(void)
 {
     /* 摩擦轮转不起来时按扳机：只开摩擦轮，一发都不许出 */
-    enter_single_fire_ready(0.0f);
+    enter_single_fire_ready(0);
 
     CHECK_INT(Switch_Var.Friction, ON);
     CHECK_INT(Detection_Flag.Friction_Speed, 0);
     CHECK_INT(Shoot_Heat_Data.bullet_num, 0);
 
-    /* 摩擦轮到速后再按一次扳机才真正供弹 */
-    world_set_friction_speed(-4420.0f, -4420.0f, 4420.0f);
+    /* 只有第一级转起来、第二级还没到速：仍然不许供弹。
+       这是 6 摩擦引入的新失效模式——只判一级就放行，弹丸会被夹在两级之间。 */
+    world_set_friction_speed(FRICTION_FIRST_SPEED_DEFAULT, 0.0f);
+    world_run(12);
+    CHECK_INT(Detection_Flag.Friction_Speed, 0);
+    CHECK_INT(Shoot_Heat_Data.bullet_num, 0);
+
+    /* 两级都到速后才放行 */
+    world_set_friction_speed(FRICTION_FIRST_SPEED_DEFAULT, FRICTION_SECOND_SPEED_DEFAULT);
     world_run(12);
     CHECK_INT(Detection_Flag.Friction_Speed, 1);
 
@@ -253,7 +278,7 @@ static void case_single_fire_gating(void)
 
 static void case_single_fire_interval(void)
 {
-    enter_single_fire_ready(4420.0f);
+    enter_single_fire_ready(1);
     CHECK_INT(Detection_Flag.Friction_Speed, 1);
     CHECK_INT(Shoot_Heat_Data.bullet_num, 0);
 
@@ -282,7 +307,7 @@ static void case_dial_stall_reverse(void)
 {
     int32_t bullets_before;
 
-    enter_single_fire_ready(4420.0f);
+    enter_single_fire_ready(1);
     world_set_trigger(1U);
     world_run(1);
     bullets_before = Shoot_Heat_Data.bullet_num;
@@ -370,32 +395,40 @@ static void case_stop_mode_sends_zero_torque(void)
     world_gimbal_reset();
     world_set_gimbal_feedback(0.0f, 0.0f, 0.0f, 0.0f);
     world_set_dial_feedback(0.0f, 0.0f, 0.0f);
-    world_set_friction_speed(0.0f, 0.0f, 0.0f);
+    world_set_friction_speed(0.0f, 0.0f);
     world_run(1);
 
     test_bus_reset();
     world_run(1);
 
-    CHECK_INT(test_bus_count(), 4);        /* yaw / pitch / dial / 摩擦轮各一帧 */
+    /* yaw / pitch / dial 三帧力矩 + 两级摩擦轮各一帧电流 = 5 帧 */
+    CHECK_INT(test_bus_count(), 5);
     CHECK_INT(test_bus_dropped(), 0);
 
     CHECK(find_frame(YAW_MOTOR_CANID) != NULL);
     CHECK(find_frame(PITCH_MOTOR_CANID) != NULL);
     CHECK(find_frame(DIAL_MOTOR_CANID) != NULL);
-    CHECK(find_frame(FRICTION_CANID) != NULL);
+    CHECK(find_frame(FRICTION_FIRST_CANID) != NULL);
+    CHECK(find_frame(FRICTION_SECOND_CANID) != NULL);
 
     CHECK_INT(dm_torque_code(find_frame(YAW_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
     CHECK_INT(dm_torque_code(find_frame(PITCH_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
     CHECK_INT(dm_torque_code(find_frame(DIAL_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
 
-    /* 摩擦轮电流帧：三路都必须是 0 */
+    /* 两级摩擦轮电流帧：每帧的四个槽位都必须是 0 */
     {
-        const uint8_t *d = find_frame(FRICTION_CANID)->data;
-        CHECK_INT(d[0], 0);
-        CHECK_INT(d[1], 0);
-        CHECK_INT(d[3], 0);
-        CHECK_INT(d[5], 0);
-        CHECK_INT(d[7], 0);
+        int16_t first[3];
+        int16_t second[3];
+
+        friction_frame_slots(FRICTION_FIRST_CANID, first);
+        friction_frame_slots(FRICTION_SECOND_CANID, second);
+        for (int i = 0; i < 3; i++) {
+            CHECK_INT(first[i], 0);
+            CHECK_INT(second[i], 0);
+        }
+        /* 槽位 1 恒为 0（保留给同组第 4 个电机） */
+        CHECK_INT(find_frame(FRICTION_FIRST_CANID)->data[0], 0);
+        CHECK_INT(find_frame(FRICTION_SECOND_CANID)->data[0], 0);
     }
 }
 
@@ -428,9 +461,13 @@ static void case_separation_mode_drives_towards_target(void)
 
 static void case_friction_and_dial_gating_in_frames(void)
 {
-    /* 自瞄 + 单发（此时电机全部使能），检查摩擦轮 PID 输出真的落到了电流帧上。
-       注意 Gimbal_Friction_Current_Control(x,y,z) 的映射是 (左, 右, 中) ->
-       帧内槽位 2=左、3=中、4=右，中间的槽位在最后。 */
+    /* 自瞄 + 单发（此时电机全部使能），检查两级摩擦轮的 PID 输出真的落到了电流帧上。
+       两级各占一帧：第一级 0x200、第二级 0x1FF；
+       帧内槽位映射（宏 Gimbal_Friction_*_Current_Control(x,y,z) 的参数是 左/右/中）：
+       槽位1 恒 0，槽位2=左、槽位3=中、槽位4=右。 */
+    int16_t first[3];
+    int16_t second[3];
+
     world_gimbal_reset();
     world_set_toggle(ST_MID);
     world_set_mode_button(RIGHT_BUTTON_PRESS);   /* 自瞄 + 单发 */
@@ -439,32 +476,37 @@ static void case_friction_and_dial_gating_in_frames(void)
     CHECK_INT(Gimbal_Mode_Get(), AUTO_AIM_ARMOR_MODE);
     CHECK_INT(Shoot_Mode_Get(), SINGLE_FIRE_MODE);
 
-    /* 摩擦轮差速很大 -> 电流打满 */
-    world_set_friction_speed(0.0f, 0.0f, 0.0f);
+    /* 反馈为 0、目标为默认转速 -> 误差很大，两级都应打满 */
+    world_set_friction_speed(0.0f, 0.0f);
     test_bus_reset();
     world_run(1);
 
-    {
-        const uint8_t *d = find_frame(FRICTION_CANID)->data;
-        int16_t left  = (int16_t)(((uint16_t)d[2] << 8) | d[3]);
-        int16_t mid   = (int16_t)(((uint16_t)d[4] << 8) | d[5]);
-        int16_t right = (int16_t)(((uint16_t)d[6] << 8) | d[7]);
+    CHECK(find_frame(FRICTION_FIRST_CANID) != NULL);
+    CHECK(find_frame(FRICTION_SECOND_CANID) != NULL);
+    friction_frame_slots(FRICTION_FIRST_CANID, first);
+    friction_frame_slots(FRICTION_SECOND_CANID, second);
 
-        CHECK(left != 0);
-        CHECK(right != 0);
-        /* 左右摩擦轮反向转（把弹丸夹住往前推），中间那路与左侧同向 */
-        CHECK((left > 0) != (right > 0));
-        CHECK((left > 0) == (mid > 0));
+    /* 每一级内部：左右反向（把弹丸夹住往前推），中间那路与左侧同向 */
+    for (int stage = 0; stage < 2; stage++) {
+        const int16_t *sl = (stage == 0) ? first : second;
+
+        CHECK(sl[0] != 0);                       /* 左 */
+        CHECK(sl[2] != 0);                       /* 右 */
+        CHECK((sl[0] > 0) != (sl[2] > 0));       /* 左右方向相反 */
+        CHECK((sl[0] > 0) == (sl[1] > 0));       /* 中间与左侧同向 */
     }
 
-    /* 转速到达目标后误差归零，电流应回到 0 */
-    world_set_friction_speed(-4420.0f, -4420.0f, 4420.0f);
+    /* 两级转速都到达各自目标后误差归零，电流应回到 0 附近。
+       注意两个默认转速不同（4420 / 5000），必须按级喂，不能给同一个数。 */
+    world_set_friction_speed(FRICTION_FIRST_SPEED_DEFAULT, FRICTION_SECOND_SPEED_DEFAULT);
     test_bus_reset();
     world_run(1);
-    {
-        const uint8_t *d = find_frame(FRICTION_CANID)->data;
-        int16_t left = (int16_t)(((uint16_t)d[2] << 8) | d[3]);
-        CHECK_NEAR(left, 0.0, 200.0);
+
+    friction_frame_slots(FRICTION_FIRST_CANID, first);
+    friction_frame_slots(FRICTION_SECOND_CANID, second);
+    for (int i = 0; i < 3; i++) {
+        CHECK_NEAR(first[i], 0.0, 200.0);
+        CHECK_NEAR(second[i], 0.0, 200.0);
     }
 }
 
