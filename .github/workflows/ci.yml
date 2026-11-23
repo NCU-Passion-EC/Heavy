@@ -1,10 +1,17 @@
 name: CI
 
-# 两类检查，都通过才算 CI 绿：
+# 三个 job，全绿才算 CI 通过：
+#   changes    读 git diff，决定这次编哪几块板、跑不跑 SIL（秒级，不装任何依赖）
 #   SIL        主机上跑 APP 层的软件在环测试（秒级，抓状态机/协议错误）
-#   Firmware   用 arm-none-eabi 真编三块板的固件（分钟级，抓编译/链接/内存占用）
-# 两个 job 并行、互不等待；firmware 用 matrix 展开三块板，fail-fast=false，
-# 一块板挂了另外两块照样给出结论。
+#   Firmware   用 arm-none-eabi 真编改动到的板子（分钟级，抓编译/链接/内存占用）
+#
+# 按需编译：只动一块板就只编一块板，只改文档就整体跳过，不再每次全量等十几分钟。
+# 改动→动作的映射规则全部写在 .github/scripts/detect-changes.sh 里，
+# 加减板子、调整触发阈值只改那一个文件，workflow 本身不用动。
+#
+# 为什么不用 dorny/paths-filter：需要「改动路径 → matrix」这层映射，
+# 而 matrix 的元素没法靠 job 级 if 剔除，只能 fromJSON 动态喂；既然无论如何
+# 都要自己拼 JSON，直接用 git diff 出清单最省事，也符合本仓不引第三方 action 的习惯。
 
 "on":
   pull_request:
@@ -21,8 +28,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ---------------------------------------------------------------- 改动检测
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+      firmware: ${{ steps.detect.outputs.firmware }}
+      sil: ${{ steps.detect.outputs.sil }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 要做 git diff，必须拿到基准提交：浅克隆只有 1 层历史，
+          # 拉到 PR 的 base 或 push 的 before 时就会失败，所以这里全量拉。
+          # 子模块用不到（只比路径），不拉，省时间。
+          fetch-depth: 0
+          submodules: false
+
+      - name: Detect changed projects
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          # PR 用 base 分支的提交；push 用本次推送前的提交；
+          # dispatch 两个都是空，脚本按「全量」处理。
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash .github/scripts/detect-changes.sh
+
+  # ------------------------------------------------------------ 主机侧测试
   sil:
     name: SIL (host)
+    needs: changes
+    # tests/** 或三块被测板的源码有改动才跑；只改底盘/文档时跳过
+    if: needs.changes.outputs.sil == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,20 +83,17 @@ jobs:
         working-directory: tests
         run: make ubsan
 
+  # ------------------------------------------------------------ 固件编译
   firmware:
     name: Firmware / ${{ matrix.project }}
+    needs: changes
+    # matrix 为空时 fromJSON 会直接报错，所以先用 firmware 这个布尔量挡一层
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
-      fail-fast: false        # 三块板互相独立，一块挂了另外两块照样给出结论
-      matrix:
-        include:
-          - project: Gimbal
-            mcu: STM32F407VGT6
-          - project: Manipulator
-            mcu: STM32H723ZGT6
-          - project: Custom-Controller
-            mcu: STM32F427IIH6
+      fail-fast: false        # 各板互相独立，一块挂了另外几块照样给出结论
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,6 +156,7 @@ jobs:
             ${{ matrix.project }}/build/ci/*.map
           if-no-files-found: error
 
+  # ------------------------------------------------------------ 重武器（手动/定时）
   extended:
     name: Extended sanitizers
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
