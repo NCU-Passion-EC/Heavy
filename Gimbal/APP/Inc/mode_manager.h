@@ -22,6 +22,7 @@ typedef struct
 	bool Pitch_Motor;            //Pitch电机
 	bool Friction_Motor;         //摩擦轮电机
 	bool Dial_Motor;             //拨盘电机
+	bool TakeHead_Motor;         //取头电机
 	
 }Switch_Var_t;//开关变量(ON：1为开，OFF：0为关)
 
@@ -31,11 +32,8 @@ typedef enum
 	INIT_MODE,          //初始化模式（控制云台转到默认位置）
 	FOLLOW_MODE,        //跟随模式（角度以IMU为准）
 	SEPARATION_MODE,    //分离模式（角度以电机编码器为准）
+	TAKEHEAD_MODE,		//取头模式
 	AUTO_AIM_ARMOR_MODE,         //自瞄模式（打装甲板）
-	AUTO_AIM_SMALL_BUFF_MODE,    //自瞄模式（打小能量机关）
-	AUTO_AIM_BIG_BUFF_MODE,      //自瞄模式（打大能量机关）
-	TUNNEL_MODE,        //隧道模式（过狗洞）
-	LITTLE_TOP_MODE,    //小陀螺模式（底盘自旋）
 
 }Gimbal_Mode_enum;      //云台模式
 

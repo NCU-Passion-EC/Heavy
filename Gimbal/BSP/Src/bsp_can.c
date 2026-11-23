@@ -3,14 +3,15 @@
  *******************************************************************************
   文 件 名   : bsp_can.c
   版 本 号   : V1.0
-  作    者   : 胡俊杰
-  生成日期   : 2025.1.21
+  作    者   : 
+  生成日期   : 
   最近修改   :
   功能描述   : 
   函数列表   : 
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "FreeRTOS.h"
+#include "M2006.h"
 #include "task.h"
 #include "bsp_can.h"
 #include "can_port.h"
@@ -112,27 +113,24 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 
 		switch(CAN1_Rx_Header.StdId)
 		{
-			// case PITCH_MOTOR_MASTERID://Pitch电机
-			// 	DM4310_Conversion(&Pitch_Motor ,CAN1_RX_Data);
-			// 	break;
 			// 第一级摩擦轮
-			case Friction_Motor_L1_MASTERID://左摩擦轮
+			case FRICTION_MOTOR_L1_MASTERID://左摩擦轮
 				M3508_Conversion(&Friction_Motor_L1, CAN1_RX_Data);
 				break;
-			case Friction_Motor_R1_MASTERID://右摩擦轮
+			case FRICTION_MOTOR_R1_MASTERID://右摩擦轮
 				M3508_Conversion(&Friction_Motor_R1, CAN1_RX_Data);
 				break;
-			case Friction_Motor_M1_MASTERID://右摩擦轮
+			case FRICTION_MOTOR_M1_MASTERID://右摩擦轮
 				M3508_Conversion(&Friction_Motor_M1, CAN1_RX_Data);
 				break;	
 			// 第二级摩擦轮
-			case Friction_Motor_L2_MASTERID://左摩擦轮
+			case FRICTION_MOTOR_L2_MASTERID://左摩擦轮
 				M3508_Conversion(&Friction_Motor_L2, CAN1_RX_Data);
 				break;
-			case Friction_Motor_R2_MASTERID://右摩擦轮
+			case FRICTION_MOTOR_R2_MASTERID://右摩擦轮
 				M3508_Conversion(&Friction_Motor_R2, CAN1_RX_Data);
 				break;
-			case Friction_Motor_M2_MASTERID://右摩擦轮
+			case FRICTION_MOTOR_M2_MASTERID://右摩擦轮
 				M3508_Conversion(&Friction_Motor_M2, CAN1_RX_Data);
 				break;
 			default: break;
@@ -150,12 +148,19 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 			case PITCH_MOTOR_MASTERID://Pitch电机
 				DM4310_Conversion(&Pitch_Motor ,CAN2_RX_Data);
 				break;
-			// case REFEREE_DATA_CAN_ID://底盘发送的裁判系统数据
-			// 	 Referee_Data_Conversion(CAN2_RX_Data);
-			// 	break;
 			case DIAL_MOTOR_MASTERID://拨盘电机数据
 				DM4310_Conversion(&Dial_Motor ,CAN2_RX_Data);
 				break;
+			case TRACK_MOTOR_MASTERID:
+				M2006_Conversion(&Track_Motor, CAN2_RX_Data);
+				break;
+			case CLAMP_MOTOR_MASTERID:
+				M2006_Conversion(&Clamp_Motor, CAN2_RX_Data);
+				break;
+			// case REFEREE_DATA_CAN_ID://底盘发送的裁判系统数据
+			// 	 Referee_Data_Conversion(CAN2_RX_Data);
+			// 	break;
+			
 			default: break;
 		}
 	}

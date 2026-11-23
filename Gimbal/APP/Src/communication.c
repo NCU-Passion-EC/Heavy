@@ -1,8 +1,8 @@
 /*******************************************************************************
   文 件 名   : auto_aim.c
   版 本 号   : V1.0
-  作    者   : 胡俊杰
-  生成日期   : 2025.10.20
+  作    者   : 
+  生成日期   : 
   最近修改   : 
   功能描述   : 解包与发包
 *******************************************************************************/
@@ -86,10 +86,6 @@ void Gimbal_MiniPC_Data_Send(void)
 	minipc_tx.frame_tail    = 0xFE;
 	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE)//自瞄模式（打装甲板）
 		minipc_tx.mode = 2;
-	if(Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE)//自瞄模式（打小能量机关）
-		minipc_tx.mode = 1;
-	if(Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE)//自瞄模式（打大能量机关）
-		minipc_tx.mode = 3;
 	//通过串口发送数据给minipc
 	HAL_UART_Transmit_DMA(&MINIPC_HUART,(uint8_t *)&minipc_tx,sizeof(minipc_tx));
 }

@@ -3,8 +3,8 @@
  *******************************************************************************
   文 件 名   : 
   版 本 号   : V1.0
-  作    者   : 胡俊杰
-  生成日期   : 2025.9.20
+  作    者   : 
+  生成日期   : 
   最近修改   : 
   功能描述   :  
 *******************************************************************************/
@@ -13,6 +13,7 @@
 #include "bsp_usart.h"
 #include "monitor.h"
 #include "motor_control.h"
+#include "remote_data.h"
 
 /* 内部宏定义 ----------------------------------------------------------------*/
 
@@ -83,21 +84,22 @@ static void Shoot_Mode_Change(Shoot_Mode_enum Mode)
 
 /* ------------------------------- 各模式设置 ------------------------------------ */
 //电机开关
-static void Motor_Switch(bool friction_motor_switch, bool dial_motor_switch, bool yaw_motor_switch, bool pitch_motor_switch)
+static void Motor_Switch(bool friction, bool dial, bool yaw, bool pitch, bool takehead)
 {
-    Switch_Var.Friction_Motor = friction_motor_switch;
-    Switch_Var.Dial_Motor     = dial_motor_switch;
-    Switch_Var.Yaw_Motor      = yaw_motor_switch;
-    Switch_Var.Pitch_Motor    = pitch_motor_switch;
+    Switch_Var.Friction_Motor = friction;
+    Switch_Var.Dial_Motor     = dial;
+    Switch_Var.Yaw_Motor      = yaw;
+    Switch_Var.Pitch_Motor    = pitch;
+    Switch_Var.TakeHead_Motor = takehead;
 }
 //初始化模式设置
 static void Gimbal_InitMode_Set(void)
 {
-    Motor_Switch(OFF, OFF, ON, ON);
+    Motor_Switch(OFF, OFF, ON, ON, OFF);
 
     static uint32_t Init_Cnt = 0;
     Init_Cnt++;
-    if(0)   //这里做电机上电检测
+    if(0)   //这里做电机上电检测，记得补上
     {
         Init_Cnt = 0;
         return;
@@ -144,18 +146,18 @@ static void Mode_Set(void)
     switch(Gimbal_Mode) // 除了初始化模式要做检测，其他都只是做电机的开关
     {
         case STOP_MODE:
-            Motor_Switch(OFF, OFF, OFF, OFF);
+            Motor_Switch(OFF, OFF, OFF, OFF, OFF);
             break;
         case INIT_MODE:
             Gimbal_InitMode_Set();
             break;
         case SEPARATION_MODE:
         case FOLLOW_MODE:
-        case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
-        case AUTO_AIM_SMALL_BUFF_MODE:
-        case AUTO_AIM_BIG_BUFF_MODE:
-            Motor_Switch(ON, ON, ON, ON);
+            Motor_Switch(ON, ON, ON, ON, OFF);
+            break;
+        case TAKEHEAD_MODE:
+            Motor_Switch(OFF, OFF, ON, ON, ON);
             break;
         default: break;
     }
@@ -186,7 +188,6 @@ static void Remote_Control_Set(void)
     switch(Remote_Pack.rc.mode_selection)
     {
         case LEFT_BUTTON_PRESS:
-        case PAUSE_BUTTON_PRESS:
             Gimbal_Mode_Change(STOP_MODE);  // 全局停止，所有电机失力
             break;
         case RIGHT_BUTTON_PRESS:
@@ -195,8 +196,27 @@ static void Remote_Control_Set(void)
         case TRIGGER_BUTTON_PRESS:
             Gimbal_Mode_Change(FOLLOW_MODE);        //切跟随模式
             break;
+        case PAUSE_BUTTON_PRESS:
+            Gimbal_Mode_Change(TAKEHEAD_MODE);      //切取头模式
         default: break;
     }
+
+    // 虽然上说遥控器没接应该不会有值，但是保险起见还是把不用的一个给注释掉
+    // //旧遥控器
+    // if(Remote_Pack.rc.s1 == SW_DOWN)
+    // {
+    //     if(Remote_Pack.rc.s2 == SW_DOWN)
+    //         Gimbal_Mode_Change(STOP_MODE);  // 全局停止，所有电机失力
+    //     else if(Remote_Pack.rc.s2 == SW_UP)
+    //         Gimbal_Mode_Change(SEPARATION_MODE);    //切分离模式
+    //     else if(Remote_Pack.rc.s2 == SW_MID)
+    //         Gimbal_Mode_Change(FOLLOW_MODE);        //切跟随模式
+    // }
+    // else if(Remote_Pack.rc.s1 == SW_MID)
+    // {
+    //     if(Remote_Pack.rc.s2 == SW_UP)
+    //         Gimbal_Mode_Change(TAKEHEAD_MODE);      //切取头模式
+    // }
 }
 static void Shoot_Contorl_Set(void)
 {
@@ -248,6 +268,11 @@ static void MouseKey_Control_Set(void)
             Gimbal_Mode_Change(STOP_MODE);
             Shoot_Mode_Change(STOP_FIRE_MODE);
         }
+        if(Remote_Pack.key.press_g)
+        {
+            Gimbal_Mode_Change(TAKEHEAD_MODE);
+            Shoot_Mode_Change(STOP_FIRE_MODE);  // 其实在取头模式的时候已经把发射电机关了，不过这里再设一遍停止开火
+        }
     }
     press_r_last = Remote_Pack.mouse.press_r;
 
@@ -281,13 +306,14 @@ static void Control_Mode_Select(void)
             break;
         default: break;
     }
+
     // switch(Remote_Pack.rc.s1)
     // {
+    //     // 大弹丸和小弹丸的发射逻辑区别有点大，要改成用旧遥控器处理起来有点麻烦，而且比赛的时候肯定是用新遥控器
+    //     // 所以这里就不写用旧遥控器的发射了，要发射也可以直接用键鼠
     //     case SW_DOWN:
-    //         Remote_Control_Set();
-    //         break;
     //     case SW_MID:
-    //         Shoot_Contorl_Set();
+    //         Remote_Control_Set();
     //         break;
     //     case SW_UP:
     //         MouseKey_Control_Set();

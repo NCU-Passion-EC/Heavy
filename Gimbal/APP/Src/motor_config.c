@@ -1,4 +1,5 @@
 #include "motor_config.h"
+#include "M2006.h"
 #include "motor_control.h"
 #include "mode_manager.h"
 #include "bsp_usart.h"
@@ -11,7 +12,8 @@
 // 电机例化
 DM4310_Pack_t Yaw_Motor, Pitch_Motor, Dial_Motor;
 M3508_motor_measure_t Friction_Motor_L1, Friction_Motor_R1, Friction_Motor_M1, Friction_Motor_L2, Friction_Motor_R2, Friction_Motor_M2;
-Motor_Config_t L1Friction, R1Friction, M1Friction, L2Friction, R2Friction, M2Friction, Yaw, Pitch, Dial;
+M2006_motor_measure_t Track_Motor, Clamp_Motor;
+Motor_Config_t L1Friction, R1Friction, M1Friction, L2Friction, R2Friction, M2Friction, Track, Clamp, Yaw, Pitch, Dial;
 
 // 以下变量本来可以设为static，但是为了方便调参，还是设为全局变量
 // pid结构体
@@ -20,11 +22,13 @@ pid_t Friction_Motor_L2_Speed_PID,Friction_Motor_R2_Speed_PID,Friction_Motor_M2_
 pid_t Dial_Motor_Pos_PID; //拨盘PID
 pid_t Gimbal_InitMode_Yaw_PID,Gimbal_SeparationMode_Yaw_PID,Gimbal_FollowMode_Yaw_PID,Gimbal_AutoAimMode_Yaw_PID;         //Yaw轴位置控制PID结构体
 pid_t Gimbal_InitMode_Pitch_PID,Gimbal_SeparationMode_Pitch_PID,Gimbal_FollowMode_Pitch_PID,Gimbal_AutoAimMode_Pitch_PID; //Pitch轴位置控制PID结构体
+pid_t Track_Motor_PID,Clamp_Motor_PID; //取头机构PID结构体
 // 电机目标值设置变量
 static float Dial_Target_Pos, Yaw_Target_Pos, Pitch_Target_Pos;
 static float Friction_First_Target_Speed, Friction_Second_Target_Speed;
 static float L1Friction_Target_Speed, R1Friction_Target_Speed, M1Friction_Target_Speed;
 static float L2Friction_Target_Speed, R2Friction_Target_Speed, M2Friction_Target_Speed;
+static float Track_Target_Speed, Clamp_Target_Speed;
 static float Dial_Magazine_Pos[DIAL_CAPACITY+1];//拨盘弹槽位置
 static float Dial_Magazine_Init_Pos;            //拨盘上电选择的初始位置
 static uint8_t Dial_Init_Flag;                  //拨盘初始位置是否已经根据电机反馈计算过
@@ -58,6 +62,10 @@ static void Gimbal_PID_Init(void)
     PID_Param_Init(&Friction_Motor_M2_Speed_PID,POSITION_PID,16384,1200,13,0,0);
     //拨盘电机PID初始化	
     PID_Improve_Param_Init(&Dial_Motor_Pos_PID, 7.0f, 1.0f, 0.0f, 30, 0, 0.05);
+
+    //取头机构电机PID初始化
+    PID_Param_Init(&Track_Motor_PID,POSITION_PID,10000,1000,1,0,0);
+	PID_Param_Init(&Clamp_Motor_PID,POSITION_PID,10000,1000,1,0,0);
 }
 
 static void Motor_PID_Init(void)
@@ -74,6 +82,9 @@ static void Motor_PID_Init(void)
     L2Friction.ppid = &Friction_Motor_L2_Speed_PID;
     R2Friction.ppid = &Friction_Motor_R2_Speed_PID;
     M2Friction.ppid = &Friction_Motor_M2_Speed_PID;
+
+    Track.ppid = &Track_Motor_PID;
+	Clamp.ppid = &Clamp_Motor_PID;
 }
 
 static void Motor_PID_Update(void)
@@ -88,12 +99,12 @@ static void Motor_PID_Update(void)
         Yaw.ppid   = &Gimbal_SeparationMode_Yaw_PID;
         Pitch.ppid = &Gimbal_SeparationMode_Pitch_PID;
     }
-    else if(Gimbal_Mode_Get() == FOLLOW_MODE || Gimbal_Mode_Get() == LITTLE_TOP_MODE)
+    else if(Gimbal_Mode_Get() == FOLLOW_MODE)
     {
         Yaw.ppid    = &Gimbal_FollowMode_Yaw_PID;
         Pitch.ppid  = &Gimbal_FollowMode_Pitch_PID;
     }
-    else if(Gimbal_Mode_Get() == AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get() == AUTO_AIM_SMALL_BUFF_MODE || Gimbal_Mode_Get() == AUTO_AIM_BIG_BUFF_MODE)
+    else if(Gimbal_Mode_Get() == AUTO_AIM_ARMOR_MODE)
     {
         Yaw.ppid    = &Gimbal_AutoAimMode_Yaw_PID;
         Pitch.ppid  = &Gimbal_AutoAimMode_Pitch_PID;
@@ -193,12 +204,9 @@ static void Motor_Target_Init(void)
     L2Friction.target = &L2Friction_Target_Speed;
     R2Friction.target = &R2Friction_Target_Speed;
     M2Friction.target = &M2Friction_Target_Speed;
-}
 
-/* 判断当前是否处于自瞄模式（装甲板/小能量机关/大能量机关） */
-static bool Gimbal_AutoAim_Mode(void)
-{
-    return (Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE || Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE);
+    Track.target = &Track_Target_Speed;
+	Clamp.target = &Clamp_Target_Speed;
 }
 
 /* 把手动增量加到当前模式对应的目标角上：分离类模式用编码器系，跟随类模式用IMU系 */
@@ -209,10 +217,7 @@ static void Motor_Target_Add(float yaw_add, float pitch_add)
         case INIT_MODE:     //初始化模式不接受手动输入，避免干扰回中
             break;
         case FOLLOW_MODE:
-        case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
-        case AUTO_AIM_SMALL_BUFF_MODE:
-        case AUTO_AIM_BIG_BUFF_MODE:
             Gimbal_Target_Angle.follow_yaw   += yaw_add;
             Gimbal_Target_Angle.follow_pitch += pitch_add;
             break;
@@ -240,6 +245,7 @@ static void Motor_Target_Update(void)
     L2Friction_Target_Speed = -Friction_Second_Target_Speed * Switch_Var.Friction;
     R2Friction_Target_Speed =  Friction_Second_Target_Speed * Switch_Var.Friction;
     M2Friction_Target_Speed = -Friction_Second_Target_Speed * Switch_Var.Friction;
+
     //拨盘上电时电机可能还没有反馈，等收到第一帧反馈后再确定初始槽位，避免按0角度选槽
     if(Dial_Init_Flag == 0 && Dial_Motor.Error != 0)
     {
@@ -249,7 +255,7 @@ static void Motor_Target_Update(void)
     //拨盘目标是绝对位置：初始槽位 + 已打弹数*单发角度
     Dial_Target_Pos        = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
     //云台：手动增量直接累加到目标角上，限幅和最终目标的选择在Gimbal_Data_Update里完成
-    if((!(Gimbal_AutoAim_Mode() && minipc_rx.state_flag==1)) || Gimbal_Mode_Get() != STOP_MODE)
+    if((!(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE && minipc_rx.state_flag==1)) || Gimbal_Mode_Get() != STOP_MODE)
     {
         switch(Control_Mode)
         {
@@ -274,6 +280,9 @@ static void Motor_Target_Update(void)
             default: break;
         }
     }
+
+    Track_Target_Speed = TRACK_SPEED_DEFAULT;
+    Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
 }
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
 
@@ -301,10 +310,7 @@ void Motor_Target_Output(void)
             Pitch_Target_Pos = GIMBAL_PITCH_MIDDLE_ANGLE;
             break;
         case FOLLOW_MODE:
-        case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
-        case AUTO_AIM_SMALL_BUFF_MODE:
-        case AUTO_AIM_BIG_BUFF_MODE:
             Yaw_Target_Pos   = Gimbal_Target_Angle.follow_yaw;
             Pitch_Target_Pos = Gimbal_Target_Angle.follow_pitch;
             break;

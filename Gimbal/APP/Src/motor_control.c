@@ -66,10 +66,7 @@ static void Gimbal_Get_Angle_Select(void)
             pPitch_Get_Vel = &Gimbal_Get_Angle.separation_pitch_velocity;
             break;
         case FOLLOW_MODE:
-        case LITTLE_TOP_MODE:
         case AUTO_AIM_ARMOR_MODE:
-        case AUTO_AIM_SMALL_BUFF_MODE:
-        case AUTO_AIM_BIG_BUFF_MODE:
             pYaw_Get_Pos   = &Gimbal_Get_Angle.follow_yaw;
             pYaw_Get_Vel   = &Gimbal_Get_Angle.follow_yaw_velocity;
             pPitch_Get_Pos = &Gimbal_Get_Angle.follow_pitch;
@@ -99,7 +96,7 @@ static void Gimbal_Data_Update(void)
 	Gimbal_Get_Angle.separation_yaw_velocity = Gimbal_IMU_Yaw_Velocity;    //由于编码器传回的速度经常精度比IMU测的低，所以这里还是用IMU测的
 	Gimbal_Get_Angle.separation_pitch_velocity = Gimbal_IMU_Pitch_Velocity;//由于编码器传回的速度经常精度比IMU测的低，所以这里还是用IMU测的
 	
-	if(Gimbal_Mode_Get()!=FOLLOW_MODE && Gimbal_Mode_Get()!=LITTLE_TOP_MODE && Gimbal_Mode_Get()!=AUTO_AIM_SMALL_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_BIG_BUFF_MODE && Gimbal_Mode_Get()!=AUTO_AIM_ARMOR_MODE)
+	if(Gimbal_Mode_Get()!=FOLLOW_MODE && Gimbal_Mode_Get()!=AUTO_AIM_ARMOR_MODE)
 	{   //这里让不处于的模式下的Get和Target相等，可以防止模式切换时可能出现的角度跳变而引发的事故
 	 	Gimbal_Target_Angle.follow_yaw   = Gimbal_Get_Angle.follow_yaw; 
         Gimbal_Target_Angle.follow_pitch = Gimbal_Get_Angle.follow_pitch;
@@ -111,7 +108,7 @@ static void Gimbal_Data_Update(void)
         Gimbal_Target_Angle.separation_pitch = Gimbal_Get_Angle.separation_pitch;
 	}
 	//自瞄角度
-	if(Gimbal_Mode_Get()==AUTO_AIM_SMALL_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_BIG_BUFF_MODE || Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE)
+	if(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE)
 	{
 		if(minipc_rx.state_flag==1)//自瞄如果有识别到
 		{
@@ -190,6 +187,10 @@ static void Motor_PID_Calc(void)
     //云台
     PID_Improve_Calc(Yaw.ppid,   *pYaw_Get_Pos,   *pYaw_Get_Vel,   *Yaw.target);
     PID_Improve_Calc(Pitch.ppid, *pPitch_Get_Pos, *pPitch_Get_Vel, *Pitch.target);
+
+	//取头
+	PID_Calc(Track.ppid, Track_Motor_Get_Speed, *Track.target);
+	PID_Calc(Clamp.ppid, Clamp_Motor_Get_Speed, *Clamp.target);
 }
 static void Motor_Enable(void)
 {
@@ -231,12 +232,14 @@ void Motor_Control(void)
 	Gimbal_Dial_Torque_Control(Dial.ppid->pos_out);		//Dial.ppid->pos_out    can2
 	Gimbal_Friction_First_Current_Control(L1Friction.ppid->pos_out, R1Friction.ppid->pos_out, M1Friction.ppid->pos_out);   // can1
 	Gimbal_Friction_Second_Current_Control(L2Friction.ppid->pos_out, R2Friction.ppid->pos_out, M2Friction.ppid->pos_out);   // can1
+	TakeHead_Current_Control(Track.ppid->pos_out, Clamp.ppid->pos_out);
 
 	// Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out		can2
-	// Gimbal_Pitch_Torque_Control(0);	//Pitch.ppid->pos_out   can1
+	// Gimbal_Pitch_Torque_Control(0);		//Pitch.ppid->pos_out   can2
 	// Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out    can2
-	// Gimbal_Friction_First_Current_Control(0,0,0);   // can1
+	// Gimbal_Friction_First_Current_Control(0,0,0);    // can1
 	// Gimbal_Friction_Second_Current_Control(0,0,0);   // can1
+	// TakeHead_Current_Control(0, 0);	// can2
 	
 	BSP_CAN_Tx_Process();   //兜底：发送完成中断之外，再补一次本周期入队的帧
 }
