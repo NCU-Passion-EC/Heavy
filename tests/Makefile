@@ -54,6 +54,7 @@ gimbal_test_SRC := $(PROJ)/Gimbal/APP/Src/mode_manager.c \
                    $(COMMON)/algorithm/Src/pid.c \
                    $(COMMON)/protocol/Src/DM4310.c \
                    $(COMMON)/protocol/Src/M3508.c \
+                   $(COMMON)/protocol/Src/M2006.c \
                    Src/world_gimbal.c
 
 manipulator_test_INC := -I$(PROJ)/Manipulator/APP/Inc -I$(PROJ)/Manipulator/BSP/Inc

@@ -42,39 +42,40 @@ make clean
 框架缺失时 Makefile 会直接报错并提示更新子仓。
 
 > **CI 注意**：`libs/rm-common` 是**私有**仓，`actions/checkout` 只能拿到本仓的
-> `github.token`，跨仓拉子模块会失败。所以 `.github/workflows/sil.yml` 里显式写了
+> `github.token`，跨仓拉子模块会失败。所以 `.github/workflows/ci.yml` 里显式写了
 > `token: ${{ secrets.HEAVY }}`：仓库 Settings → Secrets and variables → Actions 里
 > 必须存在名为 `HEAVY` 的 PAT，且有 `Heavy` 与 `rm-common` 两个仓的 **Contents: Read** 权限
 > （checkout 主仓和子模块用的是同一个 token，权限少一个就有一边拉不下来）。
 > token 的值只放 Secrets，任何情况下都不要写进工作流文件。
 
-当前状态：**3 个套件 / 29 个用例 / 236 条断言**，全部通过。
+当前状态：**3 个套件 / 30 个用例 / 273 条断言**，全部通过。
 
 | 套件 | 被测源码 | 关注点 |
 | --- | --- | --- |
-| `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control}.c` | 三档控制映射、遥控断联强制停机、单发门控（**两级共 6 个摩擦轮全部到速才供弹**）、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧、两级摩擦轮电流落到各自 CAN 帧 |
+| `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control}.c` | 三档控制映射、取头模式（云台两轴带电 + 2006 导轨/夹爪开、发射电机关）、遥控断联强制停机、单发门控（**两级共 6 个摩擦轮全部到速才供弹**）、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧（含 2006 零电流帧）、两级摩擦轮电流落到各自 CAN 帧 |
 | `manipulator_test` | `Manipulator/APP/Src/{esp32_receive,mode_manager}.c` | 17 字节手柄帧解包、坏 CRC/帧头/长度拒绝、连帧、A/B/X 切模式、组合键互斥、电机开关跟随模式 |
 | `arm_link_test` | `Custom-Controller/APP/Src/manipulator_comm.c` | 0x0311 帧逐字节布局、**打包 → 云端解码的跨仓闭环**、20ms 限频与 DMA 忙保护、0x0310 补零/截断/分片、夹爪换算 |
 
 ## CI
 
-`.github/workflows/ci.yml` 两个 job，都通过才算绿：
+`.github/workflows/ci.yml` 三个 job，都通过才算绿：
 
 | job | 做什么 | 耗时 |
 | --- | --- | --- |
+| `Detect changes` | `git diff` 出改动清单，决定编哪几块板、跑不跑 SIL（规则在 `.github/scripts/detect-changes.sh`） | 几秒 |
 | `SIL (host)` | `make check`（分层 + 头文件 + 3 套件）+ `make ubsan` | 十几秒 |
-| `Firmware / <板子>` | `cmake --preset Debug` + ninja 交叉编译，matrix 展开 Gimbal / Manipulator / Custom-Controller | 1~2 分钟 |
+| `Firmware / <板子>` | `cmake --preset Debug` + ninja 交叉编译，matrix 按改动展开 Chassis / Gimbal / Manipulator / Custom-Controller | 1~2 分钟 |
 
 固件产物在 Actions 那次运行的 **Artifacts → `firmware-<项目名>`** 里，包含
-`.elf`（调试器用）、`.bin` / `.hex`（直接烧录用）和 `.map`。每晚还会跑一次
-`Extended sanitizers`（ASan + UBSan）。
+`.elf`（调试器用）、`.bin` / `.hex`（直接烧录用）和 `.map`。手动触发
+`workflow_dispatch` 会全量编译四块板并额外跑一次 `Extended sanitizers`（ASan + UBSan）。
 
 本机想复现 CI 的全部动作：
 
 ```sh
 git clone --recurse-submodules <仓库> /tmp/ci_check && cd /tmp/ci_check
 (cd tests && make check)
-for p in Gimbal Manipulator Custom-Controller; do
+for p in Chassis Gimbal Manipulator Custom-Controller; do
   (cd $p && cmake --preset Debug -B build/ci && cmake --build build/ci --parallel)
 done
 ```

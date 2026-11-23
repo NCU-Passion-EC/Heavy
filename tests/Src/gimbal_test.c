@@ -53,10 +53,23 @@ static const test_bus_frame_t *find_frame(uint16_t id)
     return NULL;
 }
 
+/** @brief 按"总线 + ID"找帧
+ *  0x200 这个控制组号在两条总线上都出现过：can1 是摩擦轮，can2 是取头 2006。
+ *  只按 ID 找会拿到先发的那一帧，改一下发帧顺序就静默测错对象。 */
+static const test_bus_frame_t *find_frame_on(void *handle, uint16_t id)
+{
+    for (unsigned i = 0U; i < test_bus_count(); i++) {
+        if (test_bus_at(i)->handle == handle && test_bus_at(i)->id == id) {
+            return test_bus_at(i);
+        }
+    }
+    return NULL;
+}
+
 /** @brief 取摩擦轮电流帧的三路电流（槽位映射：2=左、3=中、4=右） */
 static void friction_frame_slots(uint16_t canid, int16_t slots[3])
 {
-    const test_bus_frame_t *f = find_frame(canid);
+    const test_bus_frame_t *f = find_frame_on(&hcan1, canid);
 
     slots[0] = 0;
     slots[1] = 0;
@@ -90,14 +103,14 @@ static void case_power_on_is_stop(void)
 
 static void case_remote_control_mapping(void)
 {
-    /* 遥控控制档（CNS 打到左边）：左/中键停，右键分离，扳机跟随 */
+    /* 遥控控制档（CNS 打到左边）：左键停，右键分离，扳机跟随，暂停键取头 */
     static const struct
     {
         uint8_t  selection;
         int      expect_mode;
     } k_cases[] = {
         { LEFT_BUTTON_PRESS,    STOP_MODE       },
-        { PAUSE_BUTTON_PRESS,   STOP_MODE       },
+        { PAUSE_BUTTON_PRESS,   TAKEHEAD_MODE   },
         { RIGHT_BUTTON_PRESS,   SEPARATION_MODE },
         { TRIGGER_BUTTON_PRESS, FOLLOW_MODE     },
     };
@@ -177,6 +190,37 @@ static void case_mouse_key_mapping(void)
     world_set_key(KEY_PRESSED_OFFSET_B);
     world_run(1);
     CHECK_INT(Gimbal_Mode_Get(), STOP_MODE);
+}
+
+static void case_takehead_mode_motor_switch(void)
+{
+    /* 取头模式：云台两轴要带电把头部对正，导轨/夹爪走 2006，
+       发射电机构必须全关——取头的时候摩擦轮转起来就是事故。 */
+    world_gimbal_reset();
+    world_set_toggle(ST_LEFT);
+    world_set_mode_button(PAUSE_BUTTON_PRESS);
+    world_run(1);
+    CHECK_INT(Gimbal_Mode_Get(), TAKEHEAD_MODE);
+    CHECK_INT(Switch_Var.Yaw_Motor, ON);
+    CHECK_INT(Switch_Var.Pitch_Motor, ON);
+    CHECK_INT(Switch_Var.TakeHead_Motor, ON);
+    CHECK_INT(Switch_Var.Friction_Motor, OFF);
+    CHECK_INT(Switch_Var.Dial_Motor, OFF);
+
+    /* 键鼠档 G 键也能进，并且要把发射模式一起压回停止 */
+    world_gimbal_reset();
+    world_set_toggle(ST_RIGHT);
+    world_set_key(KEY_PRESSED_OFFSET_G);
+    world_run(1);
+    CHECK_INT(Gimbal_Mode_Get(), TAKEHEAD_MODE);
+    CHECK_INT(Shoot_Mode_Get(), STOP_FIRE_MODE);
+    CHECK_INT(Switch_Var.TakeHead_Motor, ON);
+
+    /* 切走后取头电机必须失力，否则下一次上电导轨会自己走 */
+    world_set_key(KEY_PRESSED_OFFSET_B);
+    world_run(1);
+    CHECK_INT(Gimbal_Mode_Get(), STOP_MODE);
+    CHECK_INT(Switch_Var.TakeHead_Motor, OFF);
 }
 
 static void case_remote_timeout_forces_stop(void)
@@ -401,15 +445,17 @@ static void case_stop_mode_sends_zero_torque(void)
     test_bus_reset();
     world_run(1);
 
-    /* yaw / pitch / dial 三帧力矩 + 两级摩擦轮各一帧电流 = 5 帧 */
-    CHECK_INT(test_bus_count(), 5);
+    /* yaw / pitch / dial 三帧力矩 + 两级摩擦轮各一帧电流 + 取头 2006 一帧 = 6 帧。
+       取头帧在停止模式照样发（等于给 C610 一个零输出心跳），但四路电流必须全 0：
+       取头开关关掉时电流是乘 0 出来的，不是靠上层"记得别调"。 */
+    CHECK_INT(test_bus_count(), 6);
     CHECK_INT(test_bus_dropped(), 0);
 
     CHECK(find_frame(YAW_MOTOR_CANID) != NULL);
     CHECK(find_frame(PITCH_MOTOR_CANID) != NULL);
     CHECK(find_frame(DIAL_MOTOR_CANID) != NULL);
-    CHECK(find_frame(FRICTION_FIRST_CANID) != NULL);
-    CHECK(find_frame(FRICTION_SECOND_CANID) != NULL);
+    CHECK(find_frame_on(&hcan1, FRICTION_FIRST_CANID) != NULL);
+    CHECK(find_frame_on(&hcan1, FRICTION_SECOND_CANID) != NULL);
 
     CHECK_INT(dm_torque_code(find_frame(YAW_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
     CHECK_INT(dm_torque_code(find_frame(PITCH_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
@@ -427,8 +473,21 @@ static void case_stop_mode_sends_zero_torque(void)
             CHECK_INT(second[i], 0);
         }
         /* 槽位 1 恒为 0（保留给同组第 4 个电机） */
-        CHECK_INT(find_frame(FRICTION_FIRST_CANID)->data[0], 0);
-        CHECK_INT(find_frame(FRICTION_SECOND_CANID)->data[0], 0);
+        CHECK_INT(find_frame_on(&hcan1, FRICTION_FIRST_CANID)->data[0], 0);
+        CHECK_INT(find_frame_on(&hcan1, FRICTION_SECOND_CANID)->data[0], 0);
+    }
+
+    /* 取头 2006：can2 的 0x200 组帧，导轨/夹爪两路 + 预留两路全是 0。
+       注意它和 can1 的摩擦轮帧同 ID，必须按句柄区分。 */
+    {
+        const test_bus_frame_t *takehead = find_frame_on(&hcan2, TAKEHEAD_MOTOR_CANID);
+
+        CHECK(takehead != NULL);
+        if (takehead != NULL) {
+            for (int i = 0; i < 8; i++) {
+                CHECK_INT(takehead->data[i], 0);
+            }
+        }
     }
 }
 
@@ -544,6 +603,7 @@ int main(void)
     TEST_CASE("遥控档：四键映射")                  { case_remote_control_mapping(); }
     TEST_CASE("射击档：右键进自瞄并开火")          { case_shoot_control_mapping(); }
     TEST_CASE("键鼠档：自瞄进出与快捷键")          { case_mouse_key_mapping(); }
+    TEST_CASE("取头模式：电机使能与取头电机开关")  { case_takehead_mode_motor_switch(); }
     TEST_CASE("遥控断联强制停机")                  { case_remote_timeout_forces_stop(); }
     TEST_CASE("单发：摩擦轮未到速不供弹")          { case_single_fire_gating(); }
     TEST_CASE("单发：一次扳机一发 + 最小间隔")     { case_single_fire_interval(); }
