@@ -262,13 +262,15 @@ static void Motor_Target_Update(void)
             case MOUSEKEY_CONTROL:   //键鼠
                 if(Gimbal_Mode_Get() == SEPARATION_MODE)
                 {
+                    // 这里用 if/else if 防止不小心两个键都按下导致冲突
                     if(Remote_Pack.key.press_w)
                         Motor_Target_Add(0, -0.00005f);
-                    if(Remote_Pack.key.press_s)
+                    else if(Remote_Pack.key.press_s)
                         Motor_Target_Add(0, 0.00005f);
+
                     if(Remote_Pack.key.press_a)
                         Motor_Target_Add(0.00005f, 0);
-                    if(Remote_Pack.key.press_d)
+                    else if(Remote_Pack.key.press_d)
                         Motor_Target_Add(-0.00005f, 0);
                 }
                 Motor_Target_Add(-Remote_Pack.mouse.x * remote_scale / 2500.0f, -Remote_Pack.mouse.y * remote_scale / 2500.0f);
@@ -281,8 +283,20 @@ static void Motor_Target_Update(void)
         }
     }
 
-    Track_Target_Speed = TRACK_SPEED_DEFAULT;
-    Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
+    if(Gimbal_Mode_Get()==TAKEHEAD_MODE)
+    {
+        // 这里用 if/else if 防止不小心两个键都按下导致冲突
+        if(Remote_Pack.key.press_w)
+            Track_Target_Speed = TRACK_SPEED_DEFAULT;
+        else if(Remote_Pack.key.press_s)
+            Track_Target_Speed = -TRACK_SPEED_DEFAULT;
+
+        if(Remote_Pack.key.press_q)
+            Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
+        else if(Remote_Pack.key.press_e)
+            Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT;
+
+    }
 }
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
 
