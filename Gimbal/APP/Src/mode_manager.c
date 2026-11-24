@@ -259,16 +259,17 @@ static void MouseKey_Control_Set(void)
             Gimbal_Mode_Change(AutoAim_Return_Mode);
 
         //非自瞄状态下才响应模式切换按键
+        //这里用 if/else if 防止不小心两个键都按下导致冲突
         if(Remote_Pack.key.press_f)
             Gimbal_Mode_Change(FOLLOW_MODE);
-        if(Remote_Pack.key.press_r)
+        else if(Remote_Pack.key.press_r)
             Gimbal_Mode_Change(SEPARATION_MODE);
-        if(Remote_Pack.key.press_b)
+        else if(Remote_Pack.key.press_b)
         {
             Gimbal_Mode_Change(STOP_MODE);
             Shoot_Mode_Change(STOP_FIRE_MODE);
         }
-        if(Remote_Pack.key.press_g)
+        else if(Remote_Pack.key.press_g)
         {
             Gimbal_Mode_Change(TAKEHEAD_MODE);
             Shoot_Mode_Change(STOP_FIRE_MODE);  // 其实在取头模式的时候已经把发射电机关了，不过这里再设一遍停止开火
