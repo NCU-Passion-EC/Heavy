@@ -113,6 +113,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 
 		switch(CAN1_Rx_Header.StdId)
 		{
+			case PITCH_MOTOR_MASTERID://Pitch电机
+				DM4310_Conversion(&Pitch_Motor ,CAN1_RX_Data);
+				break;
 			// 第一级摩擦轮
 			case FRICTION_MOTOR_L1_MASTERID://左摩擦轮
 				M3508_Conversion(&Friction_Motor_L1, CAN1_RX_Data);
@@ -144,9 +147,6 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		{
 			case YAW_MOTOR_MASTERID://Yaw电机
 				DM4310_Conversion(&Yaw_Motor ,CAN2_RX_Data);
-				break;
-			case PITCH_MOTOR_MASTERID://Pitch电机
-				DM4310_Conversion(&Pitch_Motor ,CAN2_RX_Data);
 				break;
 			case DIAL_MOTOR_MASTERID://拨盘电机数据
 				DM4310_Conversion(&Dial_Motor ,CAN2_RX_Data);

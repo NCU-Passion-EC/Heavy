@@ -38,6 +38,7 @@ static void Mode_Set(void)
     }
 }
 
+/* ------------------------------- 机械臂控制模式 --------------------------------- */
 static void Remote_Control_Set(void)
 {
     if(Esp32_Pack.key.a && !Esp32_Pack.key.b && !Esp32_Pack.key.x)
@@ -49,10 +50,12 @@ static void Remote_Control_Set(void)
 }
 static void MouseKey_Control_Set(void)
 {
-    if(Remote_Pack.key.press_r)
+    if(Remote_Pack.key.press_r || Remote_Pack.key.press_f || Remote_Pack.key.press_c)   // 分别对应分离，跟随，抬升模式，都可以切换为自定义控制器模式
         Mode_Change(CUSTOM_MODE);
-    if(Remote_Pack.key.press_b)
+    else if(Remote_Pack.key.press_b)
         Mode_Change(STOP_MODE);
+    else if(Remote_Pack.key.press_f && Remote_Pack.key.press_ctrl)
+        Mode_Change(HANDLE_MODE);   // 比赛的时候肯定是用不了手柄的，加这个来当IDLE空闲，这个模式下机械臂会保持当前位置
 }
 
 static void Control_Mode_Select(void)
@@ -71,6 +74,7 @@ static void Control_Mode_Select(void)
         default: break;
     }
 }
+/* ------------------------------- 机械臂控制模式 --------------------------------- */
 
 void Mode_Manager(void)
 {
