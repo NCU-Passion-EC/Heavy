@@ -50,6 +50,7 @@ static void Remote_Control_Set(void)
             break;
         case RIGHT_BUTTON_PRESS:            // 云台按这个是切跟随模式，底盘在跟随模式下上台阶，所以给这个写成切为抬升模式
             Chassis_Mode_Change(RISE_MODE);
+            break;
         case TRIGGER_BUTTON_PRESS:          // 云台和底盘保持一致，切跟随模式
             Chassis_Mode_Change(FOLLOW_MODE);
             break;
