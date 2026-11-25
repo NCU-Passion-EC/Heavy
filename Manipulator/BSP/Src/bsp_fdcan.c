@@ -74,7 +74,7 @@ void BSP_FDCAN_Init(void)
 		FDCAN_Init_Err_Flags |= (1U << 2);
 	if(HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 3);
-	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_BUS_OFF, 0);
+	if(HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_BUS_OFF, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 4);
 
 	/*FDCAN2：bit5~9*/	
@@ -87,7 +87,7 @@ void BSP_FDCAN_Init(void)
 		FDCAN_Init_Err_Flags |= (1U << 7);
 	if(HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 8);
-	HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_BUS_OFF, 0);
+	if(HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_BUS_OFF, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 9);
 
 	/*FDCAN3：bi10~14*/	
@@ -100,7 +100,7 @@ void BSP_FDCAN_Init(void)
 		FDCAN_Init_Err_Flags |= (1U << 12);
 	if(HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 13);
-	HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_BUS_OFF, 0);
+	if(HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_BUS_OFF, 0) != HAL_OK)
 		FDCAN_Init_Err_Flags |= (1U << 14);
 }
 
