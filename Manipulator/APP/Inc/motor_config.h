@@ -7,18 +7,18 @@
 #include "DM8009.h"
 #include "pid.h"
 
-#define YAW_CANID    0x05
-#define PITCH1_CANID 0x02
-#define PITCH2_CANID 0x03
-#define PITCH3_CANID 0x06
-#define ROLL1_CANID  0x04
-#define M2006_CANID   0x200
+#define YAW_CANID    0x0a
+#define PITCH1_CANID 0x0b
+#define PITCH2_CANID 0x0c
+#define PITCH3_CANID 0x0d
+#define ROLL1_CANID  0x0e
+#define M2006_CANID  0x200
 
-#define YAW_MASTERID 0x305
-#define PITCH1_MASTERID 0x302
-#define PITCH2_MASTERID 0x303
-#define PITCH3_MASTERID 0x306
-#define ROLL1_MASTERID  0x304
+#define YAW_MASTERID     0x6a
+#define PITCH1_MASTERID  0x6b
+#define PITCH2_MASTERID  0x6c
+#define PITCH3_MASTERID  0x6d
+#define ROLL1_MASTERID   0x6e
 #define ROLL2_MASTERID   0x201
 #define CLAMP_MASTERID   0x202
 

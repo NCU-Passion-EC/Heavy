@@ -78,10 +78,17 @@ void Motor_Control(void)
     Motor_Enable();
     Compensation_Get();
     Motor_PID_Calc();
+    // Yaw_Torque_Control(Yaw.pid.pos_out);
+    // Pitch1_Torque_Control(Pitch1.pid.pos_out, Tor_Comp.Pitch1);
+    // Pitch2_Torque_Control(Pitch2.pid.pos_out, Tor_Comp.Pitch2);
+    // Pitch3_Torque_Control(Pitch3.pid.pos_out, Tor_Comp.Pitch3);
+    // Roll1_Torque_Control(Roll1.pid.pos_out);
+    // Tail_Torque_Control(Roll2.pid_spe.pos_out, Clamp.pid_spe.pos_out);
+
     Yaw_Torque_Control(Yaw.pid.pos_out);
-    Pitch1_Torque_Control(Pitch1.pid.pos_out, Tor_Comp.Pitch1);
-    Pitch2_Torque_Control(Pitch2.pid.pos_out, Tor_Comp.Pitch2);
-    Pitch3_Torque_Control(Pitch3.pid.pos_out, Tor_Comp.Pitch3);
+    Pitch1_Torque_Control(Pitch1.pid.pos_out,0);
+    Pitch2_Torque_Control(Pitch2.pid.pos_out,0);
+    Pitch3_Torque_Control(Pitch3.pid.pos_out,0);
     Roll1_Torque_Control(Roll1.pid.pos_out);
-    Tail_Torque_Control(Roll2.pid_spe.pos_out, Clamp.pid_spe.pos_out);
+    Tail_Torque_Control(0,0);
 }

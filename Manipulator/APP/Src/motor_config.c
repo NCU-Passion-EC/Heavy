@@ -3,7 +3,7 @@
 #include "esp32_receive.h"
 #include "mode_manager.h"
 
-#define POS_INCREMENT 0.001f
+#define POS_INCREMENT 0.005f
 
 M2006_motor_measure_t Roll2_Motor, Clamp_Motor;
 DM4310_Pack_t Pitch3_Motor, Roll1_Motor;
@@ -17,11 +17,11 @@ static float resistance_threshold[7] = {5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 1.0f, 1.0f
 static void Motor_PID_Init(void)
 {
     // 达妙电机
-    PID_Improve_Param_Init(&Yaw.pid,    12.0f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f);
-    PID_Improve_Param_Init(&Pitch1.pid, 20.0f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f);
-    PID_Improve_Param_Init(&Pitch2.pid, 12.0f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f);
-    PID_Improve_Param_Init(&Pitch3.pid, 5.0f,  0.1f, 0.0f, 0.0f, 0.0f, 0.0f);
-    PID_Improve_Param_Init(&Roll1.pid,  3.0f,  0.1f, 0.0f, 0.0f, 0.0f, 0.0f);
+    PID_Improve_Param_Init(&Yaw.pid,    12.0f, 0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
+    PID_Improve_Param_Init(&Pitch1.pid, 20.0f, 0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
+    PID_Improve_Param_Init(&Pitch2.pid, 12.0f, 0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
+    PID_Improve_Param_Init(&Pitch3.pid, 5.0f,  0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
+    PID_Improve_Param_Init(&Roll1.pid,  3.0f,  0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
     
     // M2006
     PID_Param_Init(&Roll2.pid_pos, POSITION_PID, 1.0f, 0.1f, 0.0f, 0.0f, 0.0f);
@@ -87,7 +87,7 @@ static void HandleMode_Target_Set(void)
     Pitch1.target_pos += Esp32_Pack.rc.std_ry * remote_scale * 0.001f;
     Pitch2.target_pos += Esp32_Pack.rc.std_ly * remote_scale * 0.001f;
     Roll1.target_pos  += Esp32_Pack.rc.std_rx * remote_scale * 0.001f;
-    Roll2.target_pos  += Esp32_Pack.rc.std_rx * remote_scale * 0.001f;
+    Roll2.target_pos  += Esp32_Pack.rc.std_lx * remote_scale * 0.001f;
 }
 static void Motor_Target_Update(void)
 {
