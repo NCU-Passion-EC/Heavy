@@ -27,10 +27,12 @@
 #define	REFEREE_DATA_ID 		0x130
 #define CUSTOM_DATA_ID			0x140	//自定义控制器 6 个关节角度（10bit × 6 压在一帧里）
 
-/* 两条广播的发送分频：控制周期 2ms，÷5 得 10ms 一帧（100Hz）。
-   源头 0x0311 上限 75Hz、底盘模式任务 100Hz，再快只是白占总线。 */
+/* 三条广播的发送分频：控制周期 2ms，÷5 得 10ms 一帧（100Hz）。
+   源头 0x0311 上限 75Hz、底盘模式任务 100Hz，再快只是白占总线。
+   视觉链路是独占串口，÷4 得 8ms 一帧（125Hz）就够。 */
 #define REMOTE_TX_DIV			5		//0x110 分频
 #define CUSTOM_TX_DIV			5		//0x140 分频
+#define MINIPC_TX_DIV			4		//串口视觉帧分频
 
 /* -------- 0x110 第 7 字节：云台侧链路在线位图（底盘侧同名宏必须一致） -------- */
 #define GIMBAL_FLAG_REMOTE_ONLINE   (1U << 0)	//遥控在线（DR16 或 VT13 任一有帧）
@@ -144,6 +146,7 @@ void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_spe
 void Gimbal_Remote_Data_Send(void);
 void Gimbal_Custom_Data_Send(void);
 void Referee_Data_Conversion(uint8_t * Data);
+void Gimbal_Communication_Cnt_Reset(void);	//分频计数归零，供测试用
 
 #endif
 

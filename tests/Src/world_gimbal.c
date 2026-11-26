@@ -40,11 +40,14 @@
 Remote_Pack_t          Remote_Pack;
 volatile uint32_t      Remote_Update_Time;
 volatile uint32_t      Remote_Rx_Err_Cnt;
+volatile uint32_t      VT13_Rx_Time;
 IMU_t                  IMU;
 
-Minipc_Rx_Struct       minipc_rx;
+/* minipc_rx / minipc_tx / Minipc_Rx_Buffer / Minipc_Rx_*_Cnt 已经由
+ * Gimbal/APP/Src/communication.c 自己定义（它进了 gimbal_test 的源码列表），
+ * 这里不能再定义一份，否则重复符号。
+ * last_minipc_rx 和 minipc_tx_mode 目前没有代码使用，保留只为和头文件的 extern 对上。 */
 Minipc_Rx_Struct       last_minipc_rx;
-Minipc_Tx_Struct       minipc_tx;
 uint8_t                minipc_tx_mode;
 
 /* CAN 发送兜底函数：主机上没有硬件队列，直接忽略。
@@ -88,6 +91,13 @@ void world_gimbal_reset(void)
     memset(&minipc_rx, 0, sizeof(minipc_rx));
     memset(&last_minipc_rx, 0, sizeof(last_minipc_rx));
     memset(&minipc_tx, 0, sizeof(minipc_tx));
+    /* 通信模块的运行态计数：不清会把上一个用例的收发记录带过来 */
+    Minipc_Rx_Ok_Cnt = 0U;
+    Minipc_Rx_Err_Cnt = 0U;
+    Minipc_Rx_Time = 0U;
+    /* 三条广播的分频计数也要归零：否则本用例下发帧数会带上一个用例的分频相位，
+       按帧数做精确断言的用例（如 case_stop_mode_sends_zero_torque）会随机差一帧 */
+    Gimbal_Communication_Cnt_Reset();
     memset(&Switch_Var, 0, sizeof(Switch_Var));
     memset(&Detection_Flag, 0, sizeof(Detection_Flag));
 
@@ -114,6 +124,9 @@ void world_gimbal_reset(void)
 
     stub_tick_set(1000U);                 /* 从 1s 起跳，避免 0 被当成"从未收到" */
     Remote_Update_Time = stub_tick_now(); /* 上电即有遥控数据 */
+    VT13_Rx_Time       = stub_tick_now(); /* 图传链路也在线，否则 0x110 的链路位图会缺 bit3 */
+    Minipc_Rx_Time     = stub_tick_now(); /* 视觉同理，避免上电瞬间判成离线 */
+    stub_uart_tx_reset();
 
     /* 电机反馈：先给一个"正常在线"的初值，Error=1 表示无故障 */
     Yaw_Motor.Error   = 1U;
@@ -251,6 +264,7 @@ void world_run(unsigned cycles)
         if (s_remote_online != 0) {
             /* 遥控器正常工作时每 2ms 都有一帧新数据 */
             Remote_Update_Time = stub_tick_now();
+            VT13_Rx_Time       = stub_tick_now();
         }
 
         if ((s_cycle % 5U) == 0U) {

@@ -15,6 +15,7 @@
 #include "imu.h"
 #include "bsp_usart.h"
 #include <math.h>
+#include <stddef.h>	//NULL：板上靠 HAL 头间接带入，主机测试没有，显式包含
 
 /* 内部宏定义 ----------------------------------------------------------------*/
 
@@ -27,10 +28,29 @@ uint8_t Minipc_Rx_Buffer[MINIPC_RX_LEN];
 uint32_t Minipc_Rx_Ok_Cnt;			//CRC 通过的帧数
 uint32_t Minipc_Rx_Err_Cnt;			//校验失败的帧数
 volatile uint32_t Minipc_Rx_Time;	//最近一次解包成功的时间
+
+/* 三条广播的分频计数器。放文件作用域而不是函数内 static，是为了能被
+ * Gimbal_Communication_Cnt_Reset() 归零 —— 主机测试要按下发帧数做精确断言，
+ * 函数内 static 的相位会从上一个用例带过来。 */
+static uint8_t Minipc_Tx_Cnt;
+static uint8_t Remote_Tx_Cnt;
+static uint8_t Custom_Tx_Cnt;
+
 /* 内部函数原型声明 ----------------------------------------------------------*/
 static int16_t Arm_Angle_Pack(float angle_rad);
 
 /* 函数主体部分 --------------------------------------------------------------*/
+/**
+  * @brief		三条广播的分频计数归零
+  * @attention  只在测试或人工重同步时调用；运行期归零最多让某一帧晚发一个分频周期。
+*/
+void Gimbal_Communication_Cnt_Reset(void)
+{
+	Minipc_Tx_Cnt = 0;
+	Remote_Tx_Cnt = 0;
+	Custom_Tx_Cnt = 0;
+}
+
 /**
   * @brief		视觉数据解包-uart
   * @param[out]	buff：接收数组
@@ -91,14 +111,10 @@ uint8_t Gimbal_MiniPC_Data_Get(uint8_t *buff, uint16_t len)
 */
 void Gimbal_MiniPC_Data_Send(void)
 {
-	//控制周期 2ms，每 4 次发一帧 → 8ms/125Hz；一帧 11 字节约 0.96ms，占用约 12% 带宽
-    static uint8_t cnt=0;
-	cnt++;
-	if(cnt<=3)
-		return;
-	else
-		cnt=0;
-	
+	//控制周期 2ms，÷4 → 8ms/125Hz；一帧 11 字节约 0.96ms，占用约 12% 带宽
+	if(++Minipc_Tx_Cnt < MINIPC_TX_DIV) return;
+	Minipc_Tx_Cnt = 0;
+
 	int16_t pitch_radian = IMU.pitch  * 1000;
 	int16_t yaw_radian   = IMU.yaw * 1000;
 	
@@ -150,10 +166,9 @@ static uint8_t Gimbal_Status_Flags_Get(void)
 void Gimbal_Remote_Data_Send(void)
 {
 	uint8_t CAN_TX_DATA[8];
-	static uint8_t send_cnt = 0;
 
-	if(++send_cnt < REMOTE_TX_DIV) return;	//分频发送，见 REMOTE_TX_DIV
-	send_cnt = 0;
+	if(++Remote_Tx_Cnt < REMOTE_TX_DIV) return;	//分频发送，见 REMOTE_TX_DIV
+	Remote_Tx_Cnt = 0;
 
 	CAN_TX_DATA[0] = Remote_Pack.key.v >> 8;
 	CAN_TX_DATA[1] = Remote_Pack.key.v;
@@ -191,10 +206,9 @@ void Gimbal_Custom_Data_Send(void)
 	uint8_t CAN_TX_DATA[8];
 	uint64_t bit_stream = 0;
 	uint8_t i;
-	static uint8_t send_cnt = 0;
 
-	if(++send_cnt < CUSTOM_TX_DIV) return;	//分频发送，见 CUSTOM_TX_DIV
-	send_cnt = 0;
+	if(++Custom_Tx_Cnt < CUSTOM_TX_DIV) return;	//分频发送，见 CUSTOM_TX_DIV
+	Custom_Tx_Cnt = 0;
 
 	for(i = 0; i < ARM_ANGLE_TX_NUM; i++)
 	{

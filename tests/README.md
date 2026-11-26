@@ -21,7 +21,7 @@ tests/
     ├── world_gimbal.c        遥控器 / IMU / 视觉 / 电机反馈 / 任务推进
     ├── world_manipulator.c   Remote_Pack + 字节流喂入
     ├── world_arm.c           七个关节反馈 + DMA 发送录制
-    ├── gimbal_test.c         Mode_Manager + Monitor + Motor_Control
+    ├── gimbal_test.c         Mode_Manager + Monitor + Motor_Control + communication
     ├── manipulator_test.c    esp32_receive + Mode_Manager
     └── arm_link_test.c       manipulator_comm（含与 rm-common 的跨仓闭环）
 ```
@@ -48,13 +48,13 @@ make clean
 > （checkout 主仓和子模块用的是同一个 token，权限少一个就有一边拉不下来）。
 > token 的值只放 Secrets，任何情况下都不要写进工作流文件。
 
-当前状态：**3 个套件 / 30 个用例 / 273 条断言**，全部通过。
+当前状态：**3 个套件 / 36 个用例 / 365 条断言**，全部通过。
 
 | 套件 | 被测源码 | 关注点 |
 | --- | --- | --- |
-| `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control}.c` | 三档控制映射、取头模式（云台两轴带电 + 2006 导轨/夹爪开、发射电机关）、遥控断联强制停机、单发门控（**两级共 6 个摩擦轮全部到速才供弹**）、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧（含 2006 零电流帧）、两级摩擦轮电流落到各自 CAN 帧 |
+| `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control,communication}.c` | 三档控制映射、取头模式（云台两轴带电 + 2006 导轨/夹爪开、发射电机关）、遥控断联强制停机、单发门控（**两级共 6 个摩擦轮全部到速才供弹**）、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧（含 2006 零电流帧）、两级摩擦轮电流落到各自 CAN 帧；通信层覆盖视觉帧 CRC16 收发（长度/空指针/帧头/帧尾/数据位/CRC 字节序六类拒绝）、0x110/0x140 的逐字节布局、10bit×6 角度打包与饱和、以及三条广播的分频周期 |
 | `manipulator_test` | `Manipulator/APP/Src/{esp32_receive,mode_manager}.c` | 17 字节手柄帧解包、坏 CRC/帧头/长度拒绝、连帧、A/B/X 切模式、组合键互斥、电机开关跟随模式 |
-| `arm_link_test` | `Custom-Controller/APP/Src/manipulator_comm.c` | 0x0311 帧逐字节布局、**打包 → 云端解码的跨仓闭环**、20ms 限频与 DMA 忙保护、0x0310 补零/截断/分片、夹爪换算 |
+| `arm_link_test` | `Custom-Controller/APP/Src/manipulator_comm.c` | 0x0311 帧逐字节布局、**打包 → 云端解码的跨仓闭环**、20ms 限频与 DMA 忙保护、0x0310 补零/截断/分片、夹爪换算。第 7 个 float（index 6）已改预留位，断言必须恒为 0 |
 
 ## CI
 
@@ -106,6 +106,12 @@ Monitor 是 10ms 任务这一事实很重要——只跑两三个周期它根本
 **跨仓闭环。**
 `arm_link_test` 把 Custom-Controller 打出的 69 字节直接喂给云台侧真实使用的
 rm-common 解码器，要求 7 个关节角一一对上。两端各测各的只能证明"我按我的理解打包了"。
+
+**分频计数器要能被测试归零。**
+三条广播都在函数内部做发送分频（`REMOTE_TX_DIV` / `CUSTOM_TX_DIV` / `MINIPC_TX_DIV`），
+计数器因此不能写成函数内 `static`：那样相位会从上一个用例带过来，
+"5 个周期正好一帧"这类断言会随机差一帧。计数器放在 `communication.c` 的文件作用域，
+由 `Gimbal_Communication_Cnt_Reset()` 归零，`world_gimbal_reset()` 里统一调用。
 
 ## 已知债务
 

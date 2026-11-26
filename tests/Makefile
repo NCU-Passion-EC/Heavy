@@ -51,10 +51,12 @@ gimbal_test_SRC := $(PROJ)/Gimbal/APP/Src/mode_manager.c \
                    $(PROJ)/Gimbal/APP/Src/monitor.c \
                    $(PROJ)/Gimbal/APP/Src/motor_config.c \
                    $(PROJ)/Gimbal/APP/Src/motor_control.c \
+                   $(PROJ)/Gimbal/APP/Src/communication.c \
                    $(COMMON)/algorithm/Src/pid.c \
                    $(COMMON)/protocol/Src/DM4310.c \
                    $(COMMON)/protocol/Src/M3508.c \
                    $(COMMON)/protocol/Src/M2006.c \
+                   $(COMMON)/utility/Src/crc_check.c \
                    Src/world_gimbal.c
 
 manipulator_test_INC := -I$(PROJ)/Manipulator/APP/Inc -I$(PROJ)/Manipulator/BSP/Inc
@@ -73,7 +75,7 @@ arm_link_test_SRC := $(PROJ)/Custom-Controller/APP/Src/manipulator_comm.c \
 
 # ---- 套件头文件自包含检查清单 ---------------------------------------------
 HEADERS := mode_manager.h monitor.h motor_config.h motor_control.h imu.h APP_Tasks.h \
-           esp32_receive.h manipulator_comm.h
+           communication.h esp32_receive.h manipulator_comm.h
 
 LAYERS := $(PROJ)/Gimbal $(PROJ)/Manipulator $(PROJ)/Custom-Controller
 

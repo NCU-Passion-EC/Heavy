@@ -30,6 +30,11 @@
 #include "motor_control.h"
 #include "motor_config.h"
 #include "remote_data.h"
+#include "communication.h"
+#include "imu.h"
+#include "bsp_usart.h"      /* Remote_Pack 的 extern 声明在这里 */
+#include "crc_check.h"
+#include "stub_hal.h"
 #include "test.h"
 #include "test_bus.h"
 #include "world_gimbal.h"
@@ -64,6 +69,35 @@ static const test_bus_frame_t *find_frame_on(void *handle, uint16_t id)
         }
     }
     return NULL;
+}
+
+/** @brief 数"总线 + ID"上的帧数，用来验证发送分频 */
+static unsigned count_frames_on(void *handle, uint16_t id)
+{
+    unsigned n = 0U;
+
+    for (unsigned i = 0U; i < test_bus_count(); i++) {
+        if (test_bus_at(i)->handle == handle && test_bus_at(i)->id == id) {
+            n++;
+        }
+    }
+    return n;
+}
+
+/** @brief 从 0x140 的 8 字节位流里取第 idx 个 10 位补码角度 */
+static int16_t arm_angle_unpack(const uint8_t data[8], unsigned idx)
+{
+    uint64_t bits = 0U;
+
+    for (unsigned i = 0U; i < 8U; i++) {
+        bits |= (uint64_t)data[i] << (8U * i);      /* 小端拼回 64 位 */
+    }
+    int16_t raw = (int16_t)((bits >> (ARM_ANGLE_TX_BITS * idx)) & ARM_ANGLE_TX_MASK);
+
+    if (raw & 0x0200) {                             /* 10 位补码符号扩展 */
+        raw = (int16_t)(raw - 0x0400);
+    }
+    return raw;
 }
 
 /** @brief 取摩擦轮电流帧的三路电流（槽位映射：2=左、3=中、4=右） */
@@ -607,6 +641,228 @@ static void case_target_follows_remote_sticks(void)
 }
 
 /*==============================================================================
+ * 五、通信层：视觉串口帧 / 板间广播帧
+ *============================================================================*/
+
+/** @brief 按固件里的格式组一帧视觉数据（含帧头、CRC16、帧尾） */
+static void vision_frame_build(uint8_t frame[MINIPC_RX_LEN],
+                               uint8_t state, int16_t yaw_mrad, int16_t pitch_mrad)
+{
+    uint16_t crc;
+
+    memset(frame, 0, MINIPC_RX_LEN);
+    frame[0] = MINIPC_FRAME_HEAD;
+    frame[1] = state;
+    frame[2] = (uint8_t)(yaw_mrad);          /* int16 小端 */
+    frame[3] = (uint8_t)(yaw_mrad >> 8);
+    frame[4] = (uint8_t)(pitch_mrad);
+    frame[5] = (uint8_t)(pitch_mrad >> 8);
+    frame[8] = 1U;                            /* fire_status */
+    frame[9] = 0U;                            /* rotate_flag */
+
+    crc = Get_CRC16_Check_Sum(frame, MINIPC_RX_CRC_LEN, MINIPC_CRC16_INIT);
+    frame[MINIPC_RX_CRC_LEN]     = (uint8_t)(crc);        /* 低字节在前 */
+    frame[MINIPC_RX_CRC_LEN + 1] = (uint8_t)(crc >> 8);
+    frame[MINIPC_RX_LEN - 1]     = MINIPC_FRAME_TAIL;
+}
+
+static void case_vision_frame_crc(void)
+{
+    /* 视觉链路是"只靠 CRC 决定能不能用"的：帧头帧尾只管分帧。
+       任何一条校验不过都必须整帧丢弃，不能把半帧数据写进 minipc_rx ——
+       否则自瞄会按一个错的角度转过去。 */
+    uint8_t frame[MINIPC_RX_LEN];
+
+    world_gimbal_reset();
+
+    /* 先放一个"上一帧有效值"做哨兵，验证失败路径不改动它 */
+    minipc_rx.yaw_vision_angle   = 7.0f;
+    minipc_rx.pitch_vision_angle = 7.0f;
+
+    /* ---- 1) 长度不对 ---- */
+    vision_frame_build(frame, 1U, 1000, 500);
+    CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN - 1U), VISION_ERROR);
+
+    /* ---- 2) 空指针 ---- */
+    CHECK_INT(Gimbal_MiniPC_Data_Get(NULL, MINIPC_RX_LEN), VISION_ERROR);
+
+    /* ---- 3) 帧头错 ---- */
+    vision_frame_build(frame, 1U, 1000, 500);
+    frame[0] = 0x55;
+    CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN), VISION_ERROR);
+
+    /* ---- 4) 帧尾错 ---- */
+    vision_frame_build(frame, 1U, 1000, 500);
+    frame[MINIPC_RX_LEN - 1] = 0x00;
+    CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN), VISION_ERROR);
+
+    /* ---- 5) 数据段被改一个 bit，CRC 必须抓到 ---- */
+    vision_frame_build(frame, 1U, 1000, 500);
+    frame[2] ^= 0x01U;
+    CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN), VISION_ERROR);
+
+    /* ---- 6) CRC 两个字节顺序调换（视觉侧曾经踩过的坑）---- */
+    vision_frame_build(frame, 1U, 1000, 500);
+    CHECK(frame[MINIPC_RX_CRC_LEN] != frame[MINIPC_RX_CRC_LEN + 1]);   /* 否则调换等于没调 */
+    {
+        uint8_t tmp = frame[MINIPC_RX_CRC_LEN];
+        frame[MINIPC_RX_CRC_LEN]     = frame[MINIPC_RX_CRC_LEN + 1];
+        frame[MINIPC_RX_CRC_LEN + 1] = tmp;
+        CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN), VISION_ERROR);
+    }
+
+    /* 上面 6 次失败一次都不许碰 minipc_rx，也不许记成功 */
+    CHECK_NEAR(minipc_rx.yaw_vision_angle, 7.0, 1e-6);
+    CHECK_NEAR(minipc_rx.pitch_vision_angle, 7.0, 1e-6);
+    CHECK_INT(Minipc_Rx_Ok_Cnt, 0);
+    CHECK_INT(Minipc_Rx_Err_Cnt, 6);
+
+    /* ---- 7) 正常帧：角度按 /1000 换成 rad，时间戳刷新 ---- */
+    vision_frame_build(frame, 1U, 1000, -500);
+    CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN), VISION_OK);
+    CHECK_NEAR(minipc_rx.yaw_vision_angle, 1.0, 1e-6);
+    CHECK_NEAR(minipc_rx.pitch_vision_angle, -0.5, 1e-6);
+    CHECK_INT(minipc_rx.state_flag, 1);
+    CHECK_INT(minipc_rx.fire_status, 1);
+    CHECK_INT(Minipc_Rx_Ok_Cnt, 1);
+    CHECK_INT(Minipc_Rx_Err_Cnt, 6);
+    CHECK(stub_tick_now() - Minipc_Rx_Time < 5U);
+
+    /* ---- 8) 角度全 0 但 state_flag=1（视觉没识别到东西仍报 1）：
+       电控侧必须自己把 state_flag 压成 0，否则自瞄会对着零点转 ---- */
+    vision_frame_build(frame, 1U, 0, 0);
+    CHECK_INT(Gimbal_MiniPC_Data_Get(frame, MINIPC_RX_LEN), VISION_OK);
+    CHECK_INT(minipc_rx.state_flag, 0);
+    CHECK_NEAR(minipc_rx.yaw_vision_angle, 0.0, 1e-6);
+}
+
+static void case_vision_tx_frame(void)
+{
+    /* 云台给视觉发的是"当前姿态 + 模式"。CRC 覆盖 frame_header..aim_status，
+       而帧尾在 CRC 之后写 —— 顺序反了 CRC 就永远对不上，视觉会全丢帧。 */
+    unsigned i;
+
+    world_gimbal_reset();
+    world_run(1);                            /* 让模式落定 */
+    IMU.pitch = 0.5f;
+    IMU.yaw   = -1.0f;
+
+    /* world_run 里的 Motor_Control 也会调这个函数，分频相位已经不在 0，
+       这里显式归零，下面的"第几次才发"才有确定答案 */
+    Gimbal_Communication_Cnt_Reset();
+    stub_uart_tx_reset();
+    for (i = 0U; i < MINIPC_TX_DIV; i++) {   /* ÷4 分频：第 4 次才真发 */
+        if (i < MINIPC_TX_DIV - 1U) {
+            Gimbal_MiniPC_Data_Send();
+            CHECK_INT(stub_uart_tx_len(), 0);
+        } else {
+            Gimbal_MiniPC_Data_Send();
+        }
+    }
+
+    CHECK_INT(stub_uart_tx_len(), sizeof(minipc_tx));
+    CHECK_INT(MINIPC_TX_LEN, sizeof(minipc_tx));       /* 结构体不许有填充 */
+    CHECK_INT(minipc_tx.frame_header, MINIPC_TX_HEAD);
+    CHECK_INT(minipc_tx.frame_tail, MINIPC_TX_TAIL);
+    CHECK_INT(minipc_tx.crc16,
+              Get_CRC16_Check_Sum((uint8_t *)&minipc_tx, MINIPC_TX_CRC_LEN, MINIPC_CRC16_INIT));
+
+    /* pitch / yaw 各 1000 倍后拆成 16 位，高字节在前 */
+    CHECK_INT((uint8_t)minipc_tx.cmd1, 0x01);          /* 500 >> 8 */
+    CHECK_INT((uint8_t)minipc_tx.cmd2, 0xF4);          /* 500 & 0xFF */
+    CHECK_INT((uint8_t)minipc_tx.cmd3, 0xFC);          /* -1000 >> 8，算术右移保留符号 */
+    CHECK_INT((uint8_t)minipc_tx.cmd4, 0x18);          /* -1000 & 0xFF */
+    CHECK_INT(minipc_tx.aim_status, 0);
+}
+
+static void case_broadcast_layout_and_div(void)
+{
+    /* 0x110 / 0x140 是底盘和机械臂唯一的输入源：字节错一个，对面就按错的值动。
+       同时验证 ÷5 分频 —— 分频写在函数里而不是调用点，容易在改动中丢掉。 */
+    const test_bus_frame_t *remote;
+    const test_bus_frame_t *custom;
+    unsigned i;
+
+    world_gimbal_reset();
+    IMU.temperate = 30.0f;                             /* IMU 正常，bit1 才能置起来 */
+    world_set_key(KEY_PRESSED_OFFSET_W | KEY_PRESSED_OFFSET_F);
+    Remote_Pack.rc.ch2 = 0x1234;
+    Remote_Pack.rc.ch3 = (int16_t)0xFEDC;              /* 负数，顺带验高字节补码 */
+    world_set_toggle(2U);
+    world_set_mode_button(RIGHT_BUTTON_PRESS);
+
+    test_bus_reset();
+    world_run(REMOTE_TX_DIV - 1U);
+    CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 0);   /* 还没到分频点 */
+    CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 0);
+
+    world_run(1);
+    CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 1);
+    CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 1);
+
+    remote = find_frame_on(&hcan2, REMOTE_DATA_ID);
+    CHECK(remote != NULL);
+    if (remote != NULL) {
+        CHECK_INT(remote->data[0], 0x02);              /* key.v 高字节：F = bit9 */
+        CHECK_INT(remote->data[1], 0x01);              /* key.v 低字节：W = bit0 */
+        CHECK_INT(remote->data[2], 0x12);              /* ch2 高字节 */
+        CHECK_INT(remote->data[3], 0x34);
+        CHECK_INT(remote->data[4], 0xFE);              /* ch3 高字节（负数） */
+        CHECK_INT(remote->data[5], 0xDC);
+        CHECK_INT(remote->data[6], 0x21);              /* 高四位 CNS=2，低四位按钮=1 */
+        /* 第 7 字节：遥控 + IMU + 视觉 + 图传 全在线 */
+        CHECK_INT(remote->data[7],
+                  GIMBAL_FLAG_REMOTE_ONLINE | GIMBAL_FLAG_IMU_OK |
+                  GIMBAL_FLAG_VISION_ONLINE | GIMBAL_FLAG_VT13_ONLINE);
+        CHECK_INT(remote->data[7] & GIMBAL_FLAG_RESERVED_MASK, 0);
+    }
+
+    /* ---- 分频：再跑一轮 5 个周期，再各发一帧 ---- */
+    test_bus_reset();
+    world_run(REMOTE_TX_DIV);
+    CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 1);
+    CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 1);
+
+    /* ---- 0x140 的 10bit × 6 打包 ---- */
+    for (i = 0U; i < ARM_ANGLE_TX_NUM; i++) {
+        Remote_Pack.arm_angle.angle[i] = 0.0f;
+    }
+    Remote_Pack.arm_angle.angle[0] =   0.0f;           /*   0 */
+    Remote_Pack.arm_angle.angle[1] =   0.01f;          /*  +1 */
+    Remote_Pack.arm_angle.angle[2] =  -0.01f;          /*  -1 */
+    Remote_Pack.arm_angle.angle[3] =   1.0f;           /* +100 */
+    Remote_Pack.arm_angle.angle[4] =  -1.0f;           /* -100 */
+    Remote_Pack.arm_angle.angle[5] =   5.0f;           /* +500，接近正上限 */
+    Remote_Pack.arm_angle.angle[ARM_ANGLE_NUM - 1U] = 9.0f;   /* 第 7 个是预留位，不许进帧 */
+
+    test_bus_reset();
+    world_run(CUSTOM_TX_DIV);
+
+    custom = find_frame_on(&hcan2, CUSTOM_DATA_ID);
+    CHECK(custom != NULL);
+    if (custom != NULL) {
+        CHECK_INT(arm_angle_unpack(custom->data, 0U), 0);
+        CHECK_INT(arm_angle_unpack(custom->data, 1U), 1);
+        CHECK_INT(arm_angle_unpack(custom->data, 2U), -1);
+        CHECK_INT(arm_angle_unpack(custom->data, 3U), 100);
+        CHECK_INT(arm_angle_unpack(custom->data, 4U), -100);
+        CHECK_INT(arm_angle_unpack(custom->data, 5U), 500);
+        /* bit[60..63] 保留，恒 0 */
+        CHECK_INT(custom->data[7] >> 4, 0);
+    }
+
+    /* ---- 饱和：超过 +5.11rad 必须削到 511，不能溢出回负数 ---- */
+    Remote_Pack.arm_angle.angle[0] = 6.0f;
+    test_bus_reset();
+    world_run(CUSTOM_TX_DIV);
+    custom = find_frame_on(&hcan2, CUSTOM_DATA_ID);
+    CHECK(custom != NULL);
+    if (custom != NULL) {
+        CHECK_INT(arm_angle_unpack(custom->data, 0U), ARM_ANGLE_TX_MAX);
+    }
+}
+
+/*==============================================================================
  * 入口
  *============================================================================*/
 
@@ -629,6 +885,9 @@ int main(void)
     TEST_CASE("分离模式按偏差方向出扭矩")          { case_separation_mode_drives_towards_target(); }
     TEST_CASE("摩擦轮开关与 PID 输出落到帧上")     { case_friction_and_dial_gating_in_frames(); }
     TEST_CASE("摇杆推目标 + 输入衰减冻结")         { case_target_follows_remote_sticks(); }
+    TEST_CASE("视觉帧：CRC 四类错误 + 逐字段解包")  { case_vision_frame_crc(); }
+    TEST_CASE("视觉帧：上行 CRC 覆盖范围与字节序")  { case_vision_tx_frame(); }
+    TEST_CASE("0x110/0x140 字节布局 + 发送分频")    { case_broadcast_layout_and_div(); }
 
     return TEST_DONE();
 }

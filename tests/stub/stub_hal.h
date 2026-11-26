@@ -18,4 +18,10 @@ void stub_tick_advance(uint32_t ms);
 /** @brief 当前虚拟时刻 */
 uint32_t stub_tick_now(void);
 
+/** @brief 最近一次 HAL_UART_Transmit_DMA 的长度，0 表示还没发过 */
+uint16_t stub_uart_tx_len(void);
+
+/** @brief 清掉串口发送记录 */
+void stub_uart_tx_reset(void);
+
 #endif /* HEAVY_TEST_STUB_HAL_H */

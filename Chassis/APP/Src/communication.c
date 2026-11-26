@@ -17,6 +17,7 @@
 #include "can_port.h"
 #include "bsp_usart.h"		//Remote_Pack / Remote_Update_Time
 #include "remote_data.h"	//KEY_PRESSED_OFFSET_*、Remote_Pack_t
+#include <stddef.h>			//NULL：板上靠 HAL 头间接带入，主机测试没有，显式包含
 
 /* 内部宏定义 ----------------------------------------------------------------*/
 /* 摇杆中值死区：与 rm-common 里 DR16_Conversion 的处理保持一致，

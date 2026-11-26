@@ -28,6 +28,28 @@ uint32_t HAL_GetTick(void)
     return s_tick;
 }
 
+/* 视觉串口发送：主机侧不真发，只记下最后一次的长度，方便断言"有没有在发"。
+ * 帧内容直接读 minipc_tx 即可，不需要在这里留副本。 */
+static uint16_t s_uart_tx_len;
+
+HAL_StatusTypeDef HAL_UART_Transmit_DMA(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t Size)
+{
+    (void)huart;
+    (void)pData;
+    s_uart_tx_len = Size;
+    return HAL_OK;
+}
+
+uint16_t stub_uart_tx_len(void)
+{
+    return s_uart_tx_len;
+}
+
+void stub_uart_tx_reset(void)
+{
+    s_uart_tx_len = 0U;
+}
+
 void stub_tick_set(uint32_t ms)
 {
     s_tick = ms;

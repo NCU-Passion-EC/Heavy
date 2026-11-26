@@ -33,6 +33,16 @@ typedef struct
     uint32_t Instance;
 } UART_HandleTypeDef;
 
+/* 只有 communication.c 会看返回值以外的部分：它用 DMA 发视觉帧，
+ * 主机侧不需要真发，给个成功就好（帧内容从 minipc_tx 直接读）。 */
+typedef enum
+{
+    HAL_OK      = 0x00U,
+    HAL_ERROR   = 0x01U,
+    HAL_BUSY    = 0x02U,
+    HAL_TIMEOUT = 0x03U
+} HAL_StatusTypeDef;
+
 extern CAN_HandleTypeDef hcan1;
 extern CAN_HandleTypeDef hcan2;
 extern CAN_HandleTypeDef hcan3;
@@ -45,5 +55,8 @@ extern UART_HandleTypeDef huart8;
 
 /** @brief HAL 时基。由测试通过 stub_tick_set()/stub_tick_advance() 驱动 */
 uint32_t HAL_GetTick(void);
+
+/** @brief 串口 DMA 发送替身：只计数，不真发 */
+HAL_StatusTypeDef HAL_UART_Transmit_DMA(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t Size);
 
 #endif /* HEAVY_TEST_HAL_COMPAT_H */

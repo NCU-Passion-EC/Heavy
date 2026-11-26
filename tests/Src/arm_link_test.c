@@ -29,6 +29,10 @@
 
 #define PI_F 3.14159265358979f
 
+/* 数据段前 28 字节是 7 个 float，但第 7 个（index 6）已经改成预留位、固定发 0，
+ * 夹爪改用键盘控制。所以逐值校验只覆盖前 6 个，第 7 个单独断言必须为 0。 */
+#define ARM_JOINT_ACTIVE   6U
+
 /*==============================================================================
  * 参考实现：与两套实现都无关的逐位 CRC
  *============================================================================*/
@@ -88,11 +92,18 @@ static void case_pack_layout(void)
     CHECK_INT(frame[5], 0x11);            /* cmd_id = 0x0311 小端 */
     CHECK_INT(frame[6], 0x03);
 
-    /* ---- 数据段前 28 字节 = 7 个 float 小端，顺序与关节一致 ---- */
-    for (unsigned i = 0U; i < ARM_JOINT_NUM; i++) {
+    /* ---- 数据段前 24 字节 = 6 个参与控制的角度，小端，顺序与关节一致 ---- */
+    for (unsigned i = 0U; i < ARM_JOINT_ACTIVE; i++) {
         float got;
         memcpy(&got, &frame[7U + i * 4U], sizeof(float));
         CHECK_NEAR(got, k_joints[i], 1e-6);
+    }
+
+    /* ---- 第 7 个（index 6）是预留位：不管夹爪反馈是多少，都必须发 0 ---- */
+    {
+        float reserved;
+        memcpy(&reserved, &frame[7U + ARM_JOINT_ACTIVE * 4U], sizeof(float));
+        CHECK_NEAR(reserved, 0.0f, 1e-6);
     }
 
     /* ---- 数据段其余 32 字节必须是 0（协议留给以后扩展，不能带脏数据） ---- */
@@ -140,9 +151,11 @@ static void case_roundtrip_via_gimbal_decoder(void)
     CHECK_INT(pack.arm_angle.cnt, 1);
     CHECK_INT(internal.cmdID, IMAGE_LINK_CMD_CUSTOM_CTRL);
 
-    for (unsigned i = 0U; i < ARM_JOINT_NUM; i++) {
+    for (unsigned i = 0U; i < ARM_JOINT_ACTIVE; i++) {
         CHECK_NEAR(pack.arm_angle.angle[i], k_joints[i], 1e-6);
     }
+    /* 预留位解出来必须是 0，不能是夹爪反馈 */
+    CHECK_NEAR(pack.arm_angle.angle[ARM_JOINT_ACTIVE], 0.0f, 1e-6);
 }
 
 static void case_roundtrip_via_referee_parser(void)
@@ -163,10 +176,16 @@ static void case_roundtrip_via_referee_parser(void)
     CHECK_INT(ctx.ref.data_len[RM_IDX_CUSTOM_CONTROL], ARM_TX_DATA_LEN);
     CHECK_MEM(&ctx.ref.custom_control.data[0], &frame[7], ARM_TX_DATA_LEN);
 
-    for (unsigned i = 0U; i < ARM_JOINT_NUM; i++) {
+    for (unsigned i = 0U; i < ARM_JOINT_ACTIVE; i++) {
         float got;
         memcpy(&got, &ctx.ref.custom_control.data[i * 4U], sizeof(float));
         CHECK_NEAR(got, k_joints[i], 1e-6);
+    }
+    /* 预留位在原始数据段里同样必须是 0 */
+    {
+        float reserved;
+        memcpy(&reserved, &ctx.ref.custom_control.data[ARM_JOINT_ACTIVE * 4U], sizeof(float));
+        CHECK_NEAR(reserved, 0.0f, 1e-6);
     }
 }
 
