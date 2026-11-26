@@ -2,6 +2,7 @@
 #include "motor_control.h"
 #include "bsp_usart.h"
 #include "remote_data.h"
+#include "communication.h"
 
 Switch_Var_t Switch_Var;
 Chassis_Control_Mode_enum Control_Mode;
@@ -82,15 +83,15 @@ static void Shoot_Control_Set(void)
 }
 static void MouseKey_Control_Set(void)
 {
-    if(Remote_Pack.key.press_f)                     // 和云台一致，f切跟随
+    if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_F)                     // 和云台一致，f切跟随
         Chassis_Mode_Change(FOLLOW_MODE);
-    else if(Remote_Pack.key.press_r)                // 和云台一致，r切分离，但是重装的分离模式底盘是不能动的，因为分离模式下按键分给了云台在发射时微调
+    else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_R)                // 和云台一致，r切分离，但是重装的分离模式底盘是不能动的，因为分离模式下按键分给了云台在发射时微调
         Chassis_Mode_Change(SEPARATION_MODE);
-    else if(Remote_Pack.key.press_b)                // 和云台一致，b切停止
+    else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_B)                // 和云台一致，b切停止
         Chassis_Mode_Change(STOP_MODE);
-    else if(Remote_Pack.key.press_g)                // 和云台一致，g切取头，底盘可以左右平移，但是不能前后动
+    else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_G)                // 和云台一致，g切取头，底盘可以左右平移，但是不能前后动
         Chassis_Mode_Change(TAKEHEAD_MODE);
-    else if(Remote_Pack.key.press_c)                // 云台c切跟随，底盘切抬升
+    else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_C)                // 云台c切跟随，底盘切抬升
         Chassis_Mode_Change(RISE_MODE);
 }
 
@@ -138,6 +139,7 @@ void Mode_Manager(void)
     else
         Control_Mode_Select();
     Mode_Set();
+    Chassis_Referee_Data_Send();    // 裁判系统数据本身更新就很慢，和模式任务放一起，以10ms周期发送
 }
 
 Chassis_Mode_enum Chassis_Mode_Get(void)

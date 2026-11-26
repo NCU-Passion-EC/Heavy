@@ -6,6 +6,12 @@
 #include "remote_data.h"
 /* 本模块向外部提供的宏定义 -------------------------------------------------*/
 #define DR16_HUART  huart1
+/* 裁判系统串口：UART7，115200 8N1，接电源管理模块。
+   帧以 0xA5 开头，长度可变（最长 309 字节），一次空闲中断可能收到半帧或好几帧，
+   所以缓冲按"3 个最长帧"开，和解析器的 RM_PARSER_BUF_SIZE 保持一致。 */
+#define REFEREE_HUART       huart7
+#define REFEREE_RX_BUF_LEN  1024
+
 /* 遥控器断联判定时间，超过该时间没收到遥控数据则强制停机，单位ms
    实测图传链路偶尔有200~240ms的间隔，100ms会频繁触发停机，这里放宽到500ms */
 #define REMOTE_TIMEOUT_TIME 500

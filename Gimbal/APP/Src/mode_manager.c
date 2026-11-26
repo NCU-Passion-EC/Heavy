@@ -14,6 +14,7 @@
 #include "monitor.h"
 #include "motor_control.h"
 #include "remote_data.h"
+#include "communication.h"
 
 /* 内部宏定义 ----------------------------------------------------------------*/
 
@@ -275,10 +276,12 @@ static void MouseKey_Control_Set(void)
     }
     press_r_last = Remote_Pack.mouse.press_r;
 
-    if(Remote_Pack.key.press_z)
-        Shoot_Mode_Change(SINGLE_FIRE_MODE);
+    //CTRL+Z 停射必须排在 Z 单发前面：否则每个周期先置单发再被覆盖，虽然终态对，
+    //但 Shoot_Mode_Last 会被污染成 SINGLE_FIRE_MODE，且中间存在瞬时单发状态
     if(Remote_Pack.key.press_ctrl && Remote_Pack.key.press_z)
         Shoot_Mode_Change(STOP_FIRE_MODE);
+    else if(Remote_Pack.key.press_z)
+        Shoot_Mode_Change(SINGLE_FIRE_MODE);
     if(Remote_Pack.mouse.press_l)
     {
         Switch_Var.Friction    = ON;
@@ -336,6 +339,8 @@ void Mode_Manager(void)
         Control_Mode_Select();
     }
     Mode_Set();
+    // UI数据发送频率不需要很高，放模式任务里10ms发一次
+    // Gimbal_UI_Data_Send(Gimbal_Mode, fri_flag, fri_speed, uautoaim_recog_status , autoaim_fire_status, bullet_num )// 这部分后面调车的时候再来补
 }
 
 /* 获取当前云台模式，外部接口 */

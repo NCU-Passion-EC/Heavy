@@ -228,14 +228,17 @@ void Motor_Control(void)
 	Motor_PID_Calc();
 	//调试阶段先给0力矩，防止首次上电云台乱动；确认方向/限位后再换成各轴PID输出
 	Gimbal_Yaw_Torque_Control(Yaw.ppid->pos_out);		//Yaw.ppid->pos_out		can2
-	Gimbal_Pitch_Torque_Control(Pitch.ppid->pos_out);	//Pitch.ppid->pos_out   can2
+	Gimbal_Pitch_Torque_Control(Pitch.ppid->pos_out);	//Pitch.ppid->pos_out   can1
 	Gimbal_Dial_Torque_Control(Dial.ppid->pos_out);		//Dial.ppid->pos_out    can2
 	Gimbal_Friction_First_Current_Control(L1Friction.ppid->pos_out, R1Friction.ppid->pos_out, M1Friction.ppid->pos_out);   // can1
 	Gimbal_Friction_Second_Current_Control(L2Friction.ppid->pos_out, R2Friction.ppid->pos_out, M2Friction.ppid->pos_out);   // can1
-	TakeHead_Current_Control(Track.ppid->pos_out, Clamp.ppid->pos_out);
+	TakeHead_Current_Control(Track.ppid->pos_out, Clamp.ppid->pos_out);	// can2
+	Gimbal_Custom_Data_Send();	// can2
+	Gimbal_Remote_Data_Send();	// can2
+	Gimbal_MiniPC_Data_Send();	// uart6，函数内部有 1/4 分频，2ms 调用 → 约 125Hz
 
 	// Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out		can2
-	// Gimbal_Pitch_Torque_Control(0);		//Pitch.ppid->pos_out   can2
+	// Gimbal_Pitch_Torque_Control(0);		//Pitch.ppid->pos_out   can1
 	// Gimbal_Dial_Torque_Control(0);		//Dial.ppid->pos_out    can2
 	// Gimbal_Friction_First_Current_Control(0,0,0);    // can1
 	// Gimbal_Friction_Second_Current_Control(0,0,0);   // can1

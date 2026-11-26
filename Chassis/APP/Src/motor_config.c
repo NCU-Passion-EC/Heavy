@@ -10,8 +10,6 @@ DM4310_Pack_t Yaw_Motor;	// Yaw电机和双板通信在同一路CAN上，底盘�
 Motor_Config_t LF_Wheel, RF_Wheel, RR_Wheel, LR_Wheel, L_Rise, R_Rise;
 static pid_t FollowMode_PID;
 
-float Yaw_Angle;    // 这个由云台发过来，先在这里定义一下
-
 /* -------------------------------------- PID参数相关 ----------------------------------------------*/
 static void Motor_PID_Init(void)
 {
@@ -55,27 +53,27 @@ static void Wheel_Target_Update(void)
 		case MOUSEKEY_CONTROL:
 			if(Chassis_Mode_Get() == FOLLOW_MODE || Chassis_Mode_Get() == RISE_MODE)
 			{
-				if(Remote_Pack.key.press_a && Vx_set < 5000.0f)
+				if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_A && Vx_set < 5000.0f)
 					Vx_set += 100.0f;
-				else if(Remote_Pack.key.press_d && Vx_set > -5000.0f)
+				else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_D && Vx_set > -5000.0f)
 					Vx_set -= 100.0f;
 				else
 					Vx_set = 0.0f;
 
-				if(Remote_Pack.key.press_w && Vy_set < 4000.0f)
+				if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_W && Vy_set < 4000.0f)
 					Vy_set += 100.0f;
-				else if(Remote_Pack.key.press_s && Vy_set > -4000.0f)
+				else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_S && Vy_set > -4000.0f)
 					Vy_set -= 100.0f;
 				else
 					Vy_set = 0.0f;
 
-				Wz_set = PID_Calc(&FollowMode_PID, YAW_MIDDLE_ANGLE - Yaw_Angle, 0);
+				Wz_set = PID_Calc(&FollowMode_PID, YAW_MIDDLE_ANGLE - Yaw_Motor.Pos_Total, 0);
 			}
 			else if(Chassis_Mode_Get() == TAKEHEAD_MODE)
 			{
-				if(Remote_Pack.key.press_a && Vx_set < 5000.0f)
+				if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_A && Vx_set < 5000.0f)
 					Vx_set += 100.0f;
-				else if(Remote_Pack.key.press_d && Vx_set > -5000.0f)
+				else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_D && Vx_set > -5000.0f)
 					Vx_set -= 100.0f;
 				else
 					Vx_set = 0.0f;
@@ -100,7 +98,7 @@ static void Wheel_Target_Update(void)
 			{
 				Vx_set = Remote_Pack.rc.ch2 * 10.0f * remote_scale;
 				Vy_set = Remote_Pack.rc.ch3 * 10.0f * remote_scale;
-				Wz_set = PID_Calc(&FollowMode_PID, YAW_MIDDLE_ANGLE - Yaw_Angle, 0);
+				Wz_set = PID_Calc(&FollowMode_PID, YAW_MIDDLE_ANGLE - Yaw_Motor.Pos_Total, 0);
 			}
 			else
 			{

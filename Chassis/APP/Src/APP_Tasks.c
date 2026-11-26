@@ -11,9 +11,11 @@ void Control_Task(void *argument)
 {
     BSP_CAN_Init();     // CAN初始化
     BSP_USART_Init();   // 串口初始化
+    Motor_Config_Init();
     TickType_t previousWakeTime = xTaskGetTickCount();
     for(;;)
     {
+        Motor_Config_Update();
         Motor_Control();
         vTaskDelayUntil(&previousWakeTime, CONTROL_TASK_PERIOD);
     }
@@ -22,11 +24,9 @@ void Control_Task(void *argument)
 /*------------------------- 模式任务 ---------------------------*/
 void Mode_Task(void *argument)
 {
-    Motor_Config_Init();
 	TickType_t previousWakeTime = xTaskGetTickCount();
 	for(;;)
 	{
-        Motor_Config_Update();
         Mode_Manager();
 		vTaskDelayUntil(&previousWakeTime, MODE_TASK_PERIOD);
 	}

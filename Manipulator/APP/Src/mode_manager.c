@@ -50,12 +50,14 @@ static void Remote_Control_Set(void)
 }
 static void MouseKey_Control_Set(void)
 {
-    if(Remote_Pack.key.press_r || Remote_Pack.key.press_f || Remote_Pack.key.press_c)   // 分别对应分离，跟随，抬升模式，都可以切换为自定义控制器模式
-        Mode_Change(CUSTOM_MODE);
-    else if(Remote_Pack.key.press_b)
-        Mode_Change(STOP_MODE);
-    else if(Remote_Pack.key.press_f && Remote_Pack.key.press_ctrl)
+    // CTRL+F 同时按下 → 手柄模式。必须放在最前面，否则下面的 F 单键会把这个组合键一起吃掉
+    if((Remote_Pack.key.v & KEY_PRESSED_OFFSET_F) && (Remote_Pack.key.v & KEY_PRESSED_OFFSET_CTRL))
         Mode_Change(HANDLE_MODE);   // 比赛的时候肯定是用不了手柄的，加这个来当IDLE空闲，这个模式下机械臂会保持当前位置
+    // 分别对应分离，跟随，抬升模式，都可以切换为自定义控制器模式
+    else if(Remote_Pack.key.v & (KEY_PRESSED_OFFSET_R | KEY_PRESSED_OFFSET_F | KEY_PRESSED_OFFSET_C))
+        Mode_Change(CUSTOM_MODE);
+    else if(Remote_Pack.key.v & KEY_PRESSED_OFFSET_B)
+        Mode_Change(STOP_MODE);
 }
 
 static void Control_Mode_Select(void)

@@ -46,13 +46,14 @@ static void Arm_Rx_Frame_Handler(void *user, uint16_t cmd_id, const uint8_t *dat
 /* 组装 0x0311 整帧：帧头 CRC8、命令码、60B 数据段、帧尾 CRC16 由 RM_Frame_Pack 完成 */
 uint16_t Custom_Paking(uint8_t *data, uint8_t seq)
 {
-	Arm_Tx_Data.angle[0] = Yaw_Motor.total_angle_rad;				// yaw
+	Arm_Tx_Data.angle[0] = Yaw_Motor.total_angle_rad;			// yaw
 	Arm_Tx_Data.angle[1] = Pitch1_Motor.output_total_angle_rad;	// pitch1
 	Arm_Tx_Data.angle[2] = Pitch2_Motor.output_total_angle_rad;	// pitch2
 	Arm_Tx_Data.angle[3] = Pitch3_Motor.output_total_angle_rad;	// pitch3
 	Arm_Tx_Data.angle[4] = Roll1_Motor.total_angle_rad;			// roll1
 	Arm_Tx_Data.angle[5] = Roll2_Motor.total_angle_rad;			// roll2
-	Arm_Tx_Data.angle[6] = Clamp_Pos_Delta;						// 夹爪
+	Arm_Tx_Data.angle[6] = 0;									// 预留位
+	// Arm_Tx_Data.angle[6] = Clamp_Pos_Delta;						// 夹爪改用键盘控制
 
 	return RM_Frame_Pack(data, ARM_TX_LEN, RM_CMD_CUSTOM_CONTROL,
 	                     &Arm_Tx_Data, ARM_TX_DATA_LEN, seq);

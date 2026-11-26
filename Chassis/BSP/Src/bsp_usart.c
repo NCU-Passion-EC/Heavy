@@ -9,6 +9,7 @@
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "bsp_usart.h"
+#include "communication.h"		//裁判系统数据入口、板间通信数据入口
 
 /* 内部宏定义 ----------------------------------------------------------------*/
 
@@ -18,6 +19,8 @@
 /* 装配层实例：遥控器解码输出、串口接收缓冲区与图传工作区 */
 Remote_Pack_t  Remote_Pack;
 uint8_t        DR16_Buffer[DR16_RX_LEN];
+/* 裁判系统接收缓冲：变长帧，按最长帧(309B)留余量开，一次空闲中断里可能含着好几帧 */
+uint8_t        Referee_Buffer[REFEREE_RX_BUF_LEN];
 volatile uint32_t Remote_Update_Time;   //最近一次收到遥控数据的时间，用于断联检测
 volatile uint32_t Remote_Rx_Err_Cnt;    //DR16长度异常帧计数(调试用)
 static   float    Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断流时从1.0衰减到0
@@ -34,7 +37,10 @@ static   float    Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断�
 */
 void BSP_USART_Init(void)
 {
+	Chassis_Comm_Init();		//裁判系统解析上下文初始化，必须在开接收之前
+
 	HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);
+	HAL_UARTEx_ReceiveToIdle_DMA(&REFEREE_HUART,Referee_Buffer,REFEREE_RX_BUF_LEN);
 }
 
 /**
@@ -59,6 +65,13 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		   	else Remote_Rx_Err_Cnt++;   //调试用：长度异常/噪声帧计数，正常应保持为0
 		   	HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);
 	    }
+		else if(huart == &REFEREE_HUART)//裁判系统，UART7
+		{
+			/* 不在这里判长度、不在这里校验：拼帧和 CRC8/CRC16 全在公共仓解析器里做，
+			   半帧、粘帧、坏帧它自己处理，这里只管把收到的原始字节喂进去 */
+			Chassis_Referee_Data_Update(Referee_Buffer, Size);
+			HAL_UARTEx_ReceiveToIdle_DMA(&REFEREE_HUART,Referee_Buffer,REFEREE_RX_BUF_LEN);
+		}
 		//	else if(huart==&huart)
 		//  …………	
 	//}
@@ -80,6 +93,10 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 	{ 		
 	    HAL_UARTEx_ReceiveToIdle_DMA(&DR16_HUART,DR16_Buffer,DR16_RX_LEN);;//再次开启对应串口接收数据
 	}  
+	else if(huart == &REFEREE_HUART)//裁判系统
+	{
+		HAL_UARTEx_ReceiveToIdle_DMA(&REFEREE_HUART,Referee_Buffer,REFEREE_RX_BUF_LEN);
+	}
 	//	else if(huart==&huart)
 	//  …………	
 }

@@ -16,6 +16,7 @@
 #include "bsp_can.h"
 #include "can_port.h"
 #include "motor_config.h"
+#include "communication.h"
 #include <string.h>
 
 /* 内部宏定义 ----------------------------------------------------------------*/
@@ -141,8 +142,14 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		{
 			case YAW_MOTOR_MASTERID:
 				DM4310_Conversion(&Yaw_Motor, CAN2_RX_Data);
-			default:
 				break;
+			case REMOTE_DATA_ID:
+				Chassis_Remote_Data_Get(CAN2_RX_Data);
+				break;
+			case UI_DATA_ID:
+				Chassis_Gimbal_Info_Get(CAN2_RX_Data);
+				break;
+			default: break;
 		}
 	}
 }

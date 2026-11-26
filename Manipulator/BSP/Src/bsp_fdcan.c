@@ -13,6 +13,7 @@
 *******************************************************************************/
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "bsp_fdcan.h"
+#include "communication.h"
 #include "DM4340.h"
 #include "M2006.h"
 #include "can_port.h"
@@ -158,13 +159,19 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 				default: break;
 			} 
 		}
-		//FDCAN3
+		//FDCAN3：板间通信专用，目前只有云台广播
 		else if(hfdcan==&hfdcan3)
 		{
 			if(HAL_FDCAN_GetRxMessage(hfdcan, FDCAN_RX_FIFO0, &FDCAN3_Rx_Header, FDCAN3_RX_Data) != HAL_OK) break;
 			FDCAN_Rx_Cnt++;
 			switch(FDCAN3_Rx_Header.Identifier)
 			{
+				case REMOTE_DATA_ID:		//遥控数据
+					Manipulator_Remote_Data_Get(FDCAN3_RX_Data);
+					break;
+				case CUSTOM_DATA_ID:		//6 个关节目标角
+					Manipulator_Arm_Angle_Get(FDCAN3_RX_Data);
+					break;
 				default: break;
 			} 
 		}

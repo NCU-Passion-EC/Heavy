@@ -105,5 +105,10 @@ target_link_libraries(${CMAKE_PROJECT_NAME} ${MY_LIBS})
 target_compile_definitions(rm_protocol PUBLIC RM_MCU_STM32F4)
 target_compile_definitions(rm_utility PUBLIC RM_MCU_STM32F4)
 
+# 裁判系统解析器缓冲放大到 1024：最长帧 309 字节，默认 512 装不下两帧背靠背。
+# 放这里而不是头文件里，是为了让所有编译单元拿到同一个值，避免 RM_Referee_Ctx_t
+# 在不同 TU 里大小不一致。
+target_compile_definitions(rm_protocol PUBLIC RM_PARSER_BUF_SIZE=1024U)
+
 target_link_libraries(rm_protocol PUBLIC STM32_Drivers)
 target_link_libraries(rm_utility PUBLIC STM32_Drivers)

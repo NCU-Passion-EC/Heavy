@@ -16,6 +16,7 @@
 #include "bsp_can.h"
 #include "can_port.h"
 #include "motor_config.h"
+#include "communication.h"
 #include <string.h>
 
 /* 内部宏定义 ----------------------------------------------------------------*/
@@ -157,10 +158,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 			case CLAMP_MOTOR_MASTERID:
 				M2006_Conversion(&Clamp_Motor, CAN2_RX_Data);
 				break;
-			// case REFEREE_DATA_CAN_ID://底盘发送的裁判系统数据
-			// 	 Referee_Data_Conversion(CAN2_RX_Data);
-			// 	break;
-			
+			case REFEREE_DATA_ID://底盘发送的裁判系统数据
+				Referee_Data_Conversion(CAN2_RX_Data);
+				break;
 			default: break;
 		}
 	}

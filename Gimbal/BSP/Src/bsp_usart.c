@@ -24,6 +24,7 @@ VT13_Rx_Struct VT13_rxdata;
 //否则 DMA 会在 21 字节处把 0x0311 从中间截断，解包层再正确也拼不回来。
 uint8_t        VT13_Buffer[VT13_RX_BUF_LEN];
 volatile uint32_t Remote_Update_Time;   //最近一次收到遥控数据的时间，用于断联检测
+volatile uint32_t VT13_Rx_Time;         //最近一次收到图传链路数据的时间（0x0311 角度帧也算，用来判断链路本身是否还活着）
 volatile uint32_t Remote_Rx_Err_Cnt;    //DR16长度异常帧计数(调试用)
 static   uint32_t VT13_Rc_Frame_Cnt;    //VT13 累计解出的有效遥控帧数(调试用，可看出链路是否只来了0x0311)
 static   float    Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断流时从1.0衰减到0
@@ -71,12 +72,15 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	    }
 		else if(huart == &MINIPC_HUART)//minipc
 		{
-			Gimbal_MiniPC_Data_Get(Minipc_Rx_Buffer);
+			//长度 + 帧头帧尾 + CRC16 全部在解包函数里判，判不过就保留上一帧有效数据
+			(void)Gimbal_MiniPC_Data_Get(Minipc_Rx_Buffer, Size);
 			HAL_UARTEx_ReceiveToIdle_DMA(&MINIPC_HUART,Minipc_Rx_Buffer,MINIPC_RX_LEN);
 		}
 	    else if(huart == &VT13_HUART)//图传链路，新遥控器 + 自定义终端
 		{
 			uint8_t rc_frames = VT13_Conversion(VT13_Buffer, &VT13_rxdata, Size, &Remote_Pack);
+			/* 不管解出来的是遥控帧还是 0x0311 角度帧，只要有字节进来就说明链路通着 */
+			VT13_Rx_Time = HAL_GetTick();
 			if(rc_frames > 0U)
 			{
 				VT13_Rc_Frame_Cnt += rc_frames;
