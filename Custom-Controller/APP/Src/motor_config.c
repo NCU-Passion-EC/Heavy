@@ -11,7 +11,7 @@ Motor_Config_t Yaw, Pitch1, Pitch2, Pitch3, Roll1, Roll2;
 void Motor_PID_Init(void)
 {
     PID_Param_Init(&Yaw.pid_speed,    POSITION_PID, 2.0f,    0.1f,  0.25f, 0.0f, 0.1f);
-    PID_Param_Init(&Yaw.pid_pos,      POSITION_PID, 10.0f,   0.1f,  20.0f, 0.0f, 6.0f);
+    PID_Param_Init(&Yaw.pid_pos,      POSITION_PID, 10.0f,   0.1f,  10.0f, 0.0f, 6.0f);
                                                                     
     PID_Param_Init(&Pitch1.pid_speed, POSITION_PID, 4.0f,    0.1f,  0.0f, 0.0f, 0.0f);
     PID_Param_Init(&Pitch1.pid_pos,   POSITION_PID, 10.0f,   0.1f,  0.0f, 0.0f, 0.0f);
