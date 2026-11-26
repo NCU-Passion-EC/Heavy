@@ -3,22 +3,20 @@
 #include "esp32_receive.h"
 #include "mode_manager.h"
 
-#define POS_INCREMENT 0.005f
-
 M2006_motor_measure_t Roll2_Motor, Clamp_Motor;
 DM4310_Pack_t Pitch3_Motor, Roll1_Motor;
 DM4340_Pack_t Yaw_Motor, Pitch2_Motor;
 DM8009_Pack_t Pitch1_Motor;
 Motor_Config_t Yaw, Pitch1, Pitch2, Pitch3, Roll1, Roll2, Clamp;
 
-static float resistance_threshold[7] = {5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 1.0f, 1.0f};
+static float resistance_threshold[7] = {5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 1.0f, 1.0f};  // 阻力阈值，用来判断是不是撞到东西了
 
 /*----------------------------------------------- PID初始化 -----------------------------------------------*/
 static void Motor_PID_Init(void)
 {
     // 达妙电机
     PID_Improve_Param_Init(&Yaw.pid,    12.0f, 0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
-    PID_Improve_Param_Init(&Pitch1.pid, 20.0f, 0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
+    PID_Improve_Param_Init(&Pitch1.pid, 20.0f, 0.1f, 0.0f, 10.0f, 0.0f, 1.0f);
     PID_Improve_Param_Init(&Pitch2.pid, 12.0f, 0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
     PID_Improve_Param_Init(&Pitch3.pid, 5.0f,  0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
     PID_Improve_Param_Init(&Roll1.pid,  3.0f,  0.1f, 0.0f, 5.0f, 0.0f, 0.0f);
@@ -30,6 +28,49 @@ static void Motor_PID_Init(void)
     PID_Param_Init(&Clamp.pid_spe, POSITION_PID, 1.0f, 0.1f, 0.0f, 0.0f, 0.0f);
 }
 /*----------------------------------------------- PID初始化 -----------------------------------------------*/
+
+/*----------------------------------------------- 二阶阻尼平滑 -----------------------------------------------*/
+typedef struct {
+    float pos;   // 平滑后的指令（喂给 PID 的目标）
+    float vel;   // 内部速度状态
+} RefSmooth_t;
+
+static RefSmooth_t yaw_ref, pitch1_ref, pitch2_ref, pitch3_ref, roll1_ref, roll2_ref, clamp_ref;
+
+#define T_S      0.002f
+#define WN       10.0f        // 自然频率 rad/s：调响应快慢
+#define A_MAX    20.0f        // 最大加速度 rad/s^2  ——  最大加速度
+#define V_MAX    1.0f         // 最大速度   rad/s   —— 最大速度
+
+static float Damp_Smooth(float target, RefSmooth_t *ref)
+{
+    float err = target - ref->pos;
+
+    // 虚拟 PD 弹簧：临界阻尼 => Kp = WN^2, Kd = 2*WN（不过冲）
+    float acc = WN*WN*err - 2.0f*WN*ref->vel;
+
+    // 限加速度：护机械的核心，冲击直接由它封顶
+    if (acc >  A_MAX) acc =  A_MAX;
+    if (acc < -A_MAX) acc = -A_MAX;
+
+    ref->vel += acc * T_S;
+
+    // 限速度
+    if (ref->vel >  V_MAX) ref->vel =  V_MAX;
+    if (ref->vel < -V_MAX) ref->vel = -V_MAX;
+
+    ref->pos += ref->vel * T_S;
+
+    // 到位吸附，消除整数残差
+    if (fabsf(err) < 0.5f && fabsf(ref->vel) < 0.5f) 
+    {
+        ref->pos = target;
+        ref->vel = 0.0f;
+    }
+
+    return ref->pos;
+}
+/*----------------------------------------------- 二阶阻尼平滑 -----------------------------------------------*/
 
 /*----------------------------------------------- 目标值设置 -----------------------------------------------*/
 // 电机目标角初始化为当前角度，防止上电后摆动引发事故
@@ -50,27 +91,26 @@ static void StopMode_Target_Set(void)
 
 static void CustomMode_Target_Set(void)
 {
-    // 这部分工况有点复杂，暂时先这样写，后续再进一步考虑
     if(Yaw_Motor.Tor > resistance_threshold[0]) Yaw.target_pos    = Yaw_Motor.Pos_Total;
-    else Yaw.target_pos    += (Yaw.target_pos    > Remote_Pack.arm_angle.angle[0] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Yaw.target_pos    = Damp_Smooth(Remote_Pack.arm_angle.angle[0], &yaw_ref);
     
     if(Pitch1_Motor.Tor > resistance_threshold[1]) Pitch1.target_pos = Pitch1_Motor.Pos_Total;
-    else Pitch1.target_pos += (Pitch1.target_pos > Remote_Pack.arm_angle.angle[1] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Pitch1.target_pos = Damp_Smooth(Remote_Pack.arm_angle.angle[1], &pitch1_ref);
 
     if(Pitch2_Motor.Tor > resistance_threshold[2]) Pitch2.target_pos = Pitch2_Motor.Pos_Total;
-    else Pitch2.target_pos += (Pitch2.target_pos > Remote_Pack.arm_angle.angle[2] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Pitch2.target_pos = Damp_Smooth(Remote_Pack.arm_angle.angle[2], &pitch2_ref);
 
     if(Pitch3_Motor.Tor > resistance_threshold[3]) Pitch3.target_pos = Pitch3_Motor.Pos_Total;
-    else Pitch3.target_pos += (Pitch3.target_pos > Remote_Pack.arm_angle.angle[3] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Pitch3.target_pos = Damp_Smooth(Remote_Pack.arm_angle.angle[3], &pitch3_ref);
     
     if(Roll1_Motor.Tor > resistance_threshold[4]) Roll1.target_pos  = Roll1_Motor.Pos_Total;
-    else Roll1.target_pos  += (Roll1.target_pos  > Remote_Pack.arm_angle.angle[4] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Roll1.target_pos  = Damp_Smooth(Remote_Pack.arm_angle.angle[4], &roll1_ref);
 
     if(Roll2_Motor.output_torque > resistance_threshold[5]) Roll2.target_pos = Roll2_Motor.output_total_angle_rad;
-    else Roll2.target_pos  += (Roll2.target_pos  > Remote_Pack.arm_angle.angle[5] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Roll2.target_pos  = Damp_Smooth(Remote_Pack.arm_angle.angle[5], &roll2_ref);
 
     if(Clamp_Motor.output_torque > resistance_threshold[6]) Clamp.target_pos = Clamp_Motor.output_total_angle_rad;
-    else Clamp.target_pos  += (Clamp.target_pos  > Remote_Pack.arm_angle.angle[6] ? -POS_INCREMENT : +POS_INCREMENT);
+    else Clamp.target_pos  = Damp_Smooth(Remote_Pack.arm_angle.angle[6], &clamp_ref);
 }
 static void HandleMode_Target_Set(void)
 {
