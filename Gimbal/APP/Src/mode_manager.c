@@ -187,17 +187,15 @@ static void Remote_Control_Set(void)
         Shoot_Mode_Change(STOP_FIRE_MODE);
     switch(Remote_Pack.rc.mode_selection)
     {
-        case LEFT_BUTTON_PRESS:
+        case LEFT_BUTTON_PRESS:     // 和底盘保持一致，切停止模式
             Gimbal_Mode_Change(STOP_MODE);  // 全局停止，所有电机失力
             break;
-        case RIGHT_BUTTON_PRESS:
-            Gimbal_Mode_Change(SEPARATION_MODE);    //切分离模式
+        case RIGHT_BUTTON_PRESS:    // 底盘按这个是切抬升模式，云台保持跟随模式，在跟随模式下上台阶
+        case TRIGGER_BUTTON_PRESS:  // 按这个和底盘保持一致，切跟随
+            Gimbal_Mode_Change(FOLLOW_MODE);
             break;
-        case TRIGGER_BUTTON_PRESS:
-            Gimbal_Mode_Change(FOLLOW_MODE);        //切跟随模式
-            break;
-        case PAUSE_BUTTON_PRESS:
-            Gimbal_Mode_Change(TAKEHEAD_MODE);      //切取头模式
+        case PAUSE_BUTTON_PRESS:    // 和底盘保持一致，切取头模式
+            Gimbal_Mode_Change(TAKEHEAD_MODE);
         default: break;
     }
 
@@ -218,7 +216,7 @@ static void Remote_Control_Set(void)
     //         Gimbal_Mode_Change(TAKEHEAD_MODE);      //切取头模式
     // }
 }
-static void Shoot_Contorl_Set(void)
+static void Shoot_Control_Set(void)
 {
     switch(Remote_Pack.rc.mode_selection)
     {
@@ -260,16 +258,16 @@ static void MouseKey_Control_Set(void)
 
         //非自瞄状态下才响应模式切换按键
         //这里用 if/else if 防止不小心两个键都按下导致冲突
-        if(Remote_Pack.key.press_f)
+        if(Remote_Pack.key.press_f || Remote_Pack.key.press_c)  // f和底盘一样切跟随，c云台切跟随，底盘切为抬升模式
             Gimbal_Mode_Change(FOLLOW_MODE);
-        else if(Remote_Pack.key.press_r)
+        else if(Remote_Pack.key.press_r)                        // 和底盘一致，r切分离
             Gimbal_Mode_Change(SEPARATION_MODE);
-        else if(Remote_Pack.key.press_b)
+        else if(Remote_Pack.key.press_b)                        // 和底盘一致，b切停止
         {
             Gimbal_Mode_Change(STOP_MODE);
             Shoot_Mode_Change(STOP_FIRE_MODE);
         }
-        else if(Remote_Pack.key.press_g)
+        else if(Remote_Pack.key.press_g)                        // 和底盘一致，g切取头
         {
             Gimbal_Mode_Change(TAKEHEAD_MODE);
             Shoot_Mode_Change(STOP_FIRE_MODE);  // 其实在取头模式的时候已经把发射电机关了，不过这里再设一遍停止开火
@@ -299,7 +297,7 @@ static void Control_Mode_Select(void)
             break;
         case ST_MID:
             Control_Mode = SHOOT_CONTROL;
-            Shoot_Contorl_Set();
+            Shoot_Control_Set();
             break;
         case ST_RIGHT:
             Control_Mode = MOUSEKEY_CONTROL;

@@ -19,9 +19,9 @@ typedef struct
 
 typedef enum
 {
-    STOP_MODE,
-    CUSTOM_MODE,
-    HANDLE_MODE,
+    STOP_MODE,      // 停止模式
+    CUSTOM_MODE,    // 自定义控制器模式
+    HANDLE_MODE,    // 手柄模式
 } Mode_enum;
 
 typedef enum

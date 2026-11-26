@@ -103,7 +103,10 @@ static void case_power_on_is_stop(void)
 
 static void case_remote_control_mapping(void)
 {
-    /* 遥控控制档（CNS 打到左边）：左键停，右键分离，扳机跟随，暂停键取头 */
+    /* 遥控控制档（CNS 打到左边）：左键停，右键/扳机跟随，暂停键取头。
+       右键和扳机在这一档是同义的——底盘拿右键去切抬升模式（在跟随模式下上台阶），
+       云台则保持跟随，所以两条输入都归到 FOLLOW_MODE。
+       本档不再有分离模式入口：分离留给射击档左键与键鼠 r 键。 */
     static const struct
     {
         uint8_t  selection;
@@ -111,7 +114,7 @@ static void case_remote_control_mapping(void)
     } k_cases[] = {
         { LEFT_BUTTON_PRESS,    STOP_MODE       },
         { PAUSE_BUTTON_PRESS,   TAKEHEAD_MODE   },
-        { RIGHT_BUTTON_PRESS,   SEPARATION_MODE },
+        { RIGHT_BUTTON_PRESS,   FOLLOW_MODE     },
         { TRIGGER_BUTTON_PRESS, FOLLOW_MODE     },
     };
 
@@ -457,6 +460,13 @@ static void case_stop_mode_sends_zero_torque(void)
     CHECK(find_frame_on(&hcan1, FRICTION_FIRST_CANID) != NULL);
     CHECK(find_frame_on(&hcan1, FRICTION_SECOND_CANID) != NULL);
 
+    /* 总线归属也要锁住：pitch 已从 CAN2 挪到 CAN1（和摩擦轮同一路），
+       yaw / dial 仍在 CAN2。挂错总线在板上表现为"电机完全没反应"，
+       帧本身还是照发的，所以只查"有帧"抓不到。 */
+    CHECK(find_frame_on(&hcan1, PITCH_MOTOR_CANID) != NULL);
+    CHECK(find_frame_on(&hcan2, YAW_MOTOR_CANID) != NULL);
+    CHECK(find_frame_on(&hcan2, DIAL_MOTOR_CANID) != NULL);
+
     CHECK_INT(dm_torque_code(find_frame(YAW_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
     CHECK_INT(dm_torque_code(find_frame(PITCH_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
     CHECK_INT(dm_torque_code(find_frame(DIAL_MOTOR_CANID)->data), DM_TORQUE_CODE_ZERO);
@@ -493,10 +503,12 @@ static void case_stop_mode_sends_zero_torque(void)
 
 static void case_separation_mode_drives_towards_target(void)
 {
-    /* 分离模式：编码器反馈与目标有偏差时，yaw/pitch 帧里必须有对应方向的扭矩 */
+    /* 分离模式：编码器反馈与目标有偏差时，yaw/pitch 帧里必须有对应方向的扭矩。
+       进分离的入口现在只剩两个：射击档（CNS 中间）按左键、键鼠档按 R。
+       这里走射击档，因为它是纯遥控可达的那一条。 */
     world_gimbal_reset();
-    world_set_toggle(ST_LEFT);
-    world_set_mode_button(RIGHT_BUTTON_PRESS);
+    world_set_toggle(ST_MID);
+    world_set_mode_button(LEFT_BUTTON_PRESS);
     world_set_gimbal_feedback(0.0f, GIMBAL_PITCH_MIDDLE_ANGLE, 0.0f, 0.0f);
     world_run(2);
     CHECK_INT(Gimbal_Mode_Get(), SEPARATION_MODE);
@@ -571,12 +583,15 @@ static void case_friction_and_dial_gating_in_frames(void)
 
 static void case_target_follows_remote_sticks(void)
 {
-    /* 遥控摇杆推动目标角：正向推 -> 分离目标角变大；输入衰减到 0 后不再累加 */
+    /* 遥控摇杆推动目标角：正向推 -> 分离目标角变大；输入衰减到 0 后不再累加。
+       摇杆增量落到哪个目标系取决于当前模式（跟随类走 follow_yaw，编码器类走
+       separation_yaw），所以这里必须先停在分离模式再推杆。 */
     world_gimbal_reset();
-    world_set_toggle(ST_LEFT);
-    world_set_mode_button(RIGHT_BUTTON_PRESS);
+    world_set_toggle(ST_MID);
+    world_set_mode_button(LEFT_BUTTON_PRESS);
     world_set_gimbal_feedback(0.0f, GIMBAL_PITCH_MIDDLE_ANGLE, 0.0f, 0.0f);
     world_run(2);
+    CHECK_INT(Gimbal_Mode_Get(), SEPARATION_MODE);
 
     float before = Gimbal_Target_Angle.separation_yaw;
     world_set_sticks(-1.0f, 0.0f);        /* ch0 负 = 一个方向 */

@@ -25,7 +25,7 @@
 #define Gimbal_IMU_Pitch_Velocity   IMU.gyro[1]
 //云台yaw，pitch轴电机扭矩控制函数（为了便于移植与修改，这里使用宏函数）(电机的开关变量在这里起作用)
 #define Gimbal_Yaw_Torque_Control(x)     DM4310_Torque_Damp_Control(&hcan2,YAW_MOTOR_CANID,Switch_Var.Yaw_Motor*x,Switch_Var.Yaw_Motor*0.1)   
-#define Gimbal_Pitch_Torque_Control(x)   DM4310_Torque_Damp_Control(&hcan2,PITCH_MOTOR_CANID,-Switch_Var.Pitch_Motor*x,Switch_Var.Pitch_Motor*0.5) 
+#define Gimbal_Pitch_Torque_Control(x)   DM4310_Torque_Damp_Control(&hcan1,PITCH_MOTOR_CANID,-Switch_Var.Pitch_Motor*x,Switch_Var.Pitch_Motor*0.5) 
 
 //下面是关于发射的
 /* 弹速 （摩擦轮）*/

@@ -186,6 +186,8 @@ static void Motor_Target_Init(void)
     Dial_Target_Pos        =  Dial_Magazine_Init_Pos;   //拨盘初始槽位在收到电机反馈后再计算
     Yaw_Target_Pos         =  GIMBAL_YAW_MIDDLE_ANGLE;
     Pitch_Target_Pos       =  GIMBAL_PITCH_MIDDLE_ANGLE;
+    Track_Target_Speed     = 0;
+    Clamp_Target_Speed     = 0;
     //上电默认目标：分离模式用中位，跟随模式用当前IMU姿态；避免结构体零初始化导致上电后往0角度冲
     //之后Gimbal_Data_Update会把非当前模式的目标同步为实际角度
     Gimbal_Target_Angle.separation_yaw   = GIMBAL_YAW_MIDDLE_ANGLE;
@@ -260,7 +262,7 @@ static void Motor_Target_Update(void)
         switch(Control_Mode)
         {
             case MOUSEKEY_CONTROL:   //键鼠
-                if(Gimbal_Mode_Get() == SEPARATION_MODE)
+                if(Gimbal_Mode_Get() == SEPARATION_MODE)    // 这个分离模式下底盘动不了，键位被分给云台微调了
                 {
                     // 这里用 if/else if 防止不小心两个键都按下导致冲突
                     if(Remote_Pack.key.press_w)
@@ -273,29 +275,45 @@ static void Motor_Target_Update(void)
                     else if(Remote_Pack.key.press_d)
                         Motor_Target_Add(-0.00005f, 0);
                 }
+                else if(Gimbal_Mode_Get() == TAKEHEAD_MODE) // 键鼠控制下底盘依旧可以通过a/d来左右平移，但是不能前后动
+                {
+                    if(Remote_Pack.key.press_w)
+                    Track_Target_Speed = TRACK_SPEED_DEFAULT;
+                    else if(Remote_Pack.key.press_s)
+                        Track_Target_Speed = -TRACK_SPEED_DEFAULT;
+                    else Track_Target_Speed = 0;
+
+                    if(Remote_Pack.key.press_q)
+                        Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
+                    else if(Remote_Pack.key.press_e)
+                        Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT;
+                    else Clamp_Target_Speed = 0;
+                    break;
+                }
                 Motor_Target_Add(-Remote_Pack.mouse.x * remote_scale / 2500.0f, -Remote_Pack.mouse.y * remote_scale / 2500.0f);
                 break;
-            case REMOTE_CONTROL:    // 遥控
             case SHOOT_CONTROL:
+            case REMOTE_CONTROL:
                 Motor_Target_Add(-Remote_Pack.rc.std_ch0 * remote_scale * 0.001f * 6.28f, -Remote_Pack.rc.std_ch1 * remote_scale * 0.001f * 4.28f);
+                if(Gimbal_Mode_Get() == TAKEHEAD_MODE)  // 遥控控制下底盘不能移动，通道分配给了取头机构
+                {
+                    if(Remote_Pack.rc.std_ch3 > 0.5f)
+                        Track_Target_Speed = TRACK_SPEED_DEFAULT;
+                    else if(Remote_Pack.rc.std_ch3 < -0.5f)
+                        Track_Target_Speed = -TRACK_SPEED_DEFAULT;
+                    else
+                        Track_Target_Speed = 0;
+
+                    if(Remote_Pack.rc.std_ch2 > 0.5f)
+                        Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
+                    else if(Remote_Pack.rc.std_ch2 < -0.5f)
+                        Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT;
+                    else
+                        Clamp_Target_Speed = 0;
+                }
                 break;
             default: break;
         }
-    }
-
-    if(Gimbal_Mode_Get()==TAKEHEAD_MODE)
-    {
-        // 这里用 if/else if 防止不小心两个键都按下导致冲突
-        if(Remote_Pack.key.press_w)
-            Track_Target_Speed = TRACK_SPEED_DEFAULT;
-        else if(Remote_Pack.key.press_s)
-            Track_Target_Speed = -TRACK_SPEED_DEFAULT;
-
-        if(Remote_Pack.key.press_q)
-            Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
-        else if(Remote_Pack.key.press_e)
-            Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT;
-
     }
 }
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
