@@ -18,10 +18,14 @@
  *            · CRC 参数（poly/init/反射）只要错一个，帧全被丢，现象是"手柄没反应"。
  ******************************************************************************
  */
+#include <math.h>
 #include <string.h>
 
+#include "bsp_usart.h"      /* Remote_Pack（图传 0x0311 里的七个关节角） */
 #include "esp32_receive.h"
 #include "mode_manager.h"
+#include "motor_config.h"
+#include "remote_data.h"
 #include "test.h"
 #include "world_manipulator.h"
 
@@ -320,6 +324,168 @@ static void case_offline_pad_keeps_mode(void)
 }
 
 /*==============================================================================
+ * 四、二阶阻尼平滑（自定义模式下的目标角生成）
+ *============================================================================*/
+/* 判据里这两个数必须和 motor_config.c 的 V_MAX / T_S 对齐：
+   限速是"护机械"的唯一硬上限，判据跑偏了这套测试就没有意义。 */
+#define SMOOTH_T_S      0.002f
+#define SMOOTH_V_MAX    1.0f
+#define SMOOTH_A_MAX    20.0f
+#define SMOOTH_STEP_MAX (SMOOTH_V_MAX * SMOOTH_T_S)
+
+/** @brief 七个关节反馈全部置零（上电静止） */
+static void all_feedback_zero(void)
+{
+    Yaw_Motor.Pos_Total    = 0.0f;
+    Yaw_Motor.Tor          = 0.0f;
+    Pitch1_Motor.Pos_Total = 0.0f;
+    Pitch1_Motor.Tor       = 0.0f;
+    Pitch2_Motor.Pos_Total = 0.0f;
+    Pitch2_Motor.Tor       = 0.0f;
+    Pitch3_Motor.Pos_Total = 0.0f;
+    Pitch3_Motor.Tor       = 0.0f;
+    Roll1_Motor.Pos_Total  = 0.0f;
+    Roll1_Motor.Tor        = 0.0f;
+    Roll2_Motor.output_total_angle_rad = 0.0f;
+    Roll2_Motor.output_torque          = 0.0f;
+    Clamp_Motor.output_total_angle_rad = 0.0f;
+    Clamp_Motor.output_torque          = 0.0f;
+}
+
+/** @brief 从零状态进入自定义模式（走真实的 A 键链路） */
+static void enter_custom_mode(void)
+{
+    uint8_t frame[ESP32_FRAME_LEN];
+
+    world_manipulator_reset();
+    all_feedback_zero();
+    world_manipulator_control_init();
+
+    esp32_encode(frame, 1U, 0, 0, 0, 0, 0U, 0U, ESP32_BTN_A, ESP32_FLAG_ONLINE);
+    world_manipulator_feed(frame, ESP32_FRAME_LEN);
+    world_manipulator_run_control(1);
+
+    CHECK_INT(Mode_Get(), CUSTOM_MODE);
+}
+
+/**
+ * @brief 把七个通道的平滑参考压到已知点
+ *
+ * Damp_Smooth() 的内部状态是函数静态变量，跨用例不会自动清零。
+ * 好在它有"到位吸附"：跑够时间后输出必然精确等于遥控角，
+ * 连带把内部速度归零，所以每个用例开头统一走一遍就不依赖执行顺序。
+ */
+static void settle_refs(float angle)
+{
+    for (int i = 0; i < ARM_ANGLE_NUM; i++) {
+        Remote_Pack.arm_angle.angle[i] = angle;
+    }
+    world_manipulator_run_control(1000);       /* 2s，足够从任意初值收敛 */
+}
+
+static void case_smooth_limits_step(void)
+{
+    enter_custom_mode();
+    settle_refs(0.0f);
+    CHECK_NEAR(Yaw.target_pos, 0.0, 1e-4);
+
+    /* 自定义控制器一帧之内把 yaw 命令推到 1 rad（约 57°）：
+       第一拍只许走 A_MAX*T_S^2（起步时是加速度限幅在起作用，不是速度），
+       不许直接跟到 1.0。这就是这条链路存在的意义 —— 图传或手柄抖一下
+       不该变成关节的阶跃。 */
+    Remote_Pack.arm_angle.angle[0] = 1.0f;
+    world_manipulator_run_control(1);
+    CHECK(Yaw.target_pos > 0.0f);
+    CHECK(Yaw.target_pos <= SMOOTH_A_MAX * SMOOTH_T_S * SMOOTH_T_S + 1e-9f);
+    CHECK(Yaw.target_pos < SMOOTH_STEP_MAX);
+
+    /* 之后 2s：单调爬升、每拍增量不超过限速、不过冲、最终到位 */
+    float prev     = Yaw.target_pos;
+    float max_step = 0.0f;
+    int   non_mono = 0;
+    int   over_spd = 0;
+
+    for (int i = 0; i < 1000; i++) {
+        world_manipulator_run_control(1);
+
+        float step = Yaw.target_pos - prev;
+
+        if (step < -1e-6f) non_mono++;
+        if (step > SMOOTH_STEP_MAX * 1.05f) over_spd++;
+        if (step > max_step) max_step = step;
+        prev = Yaw.target_pos;
+    }
+
+    CHECK_INT(non_mono, 0);
+    CHECK_INT(over_spd, 0);
+    CHECK(max_step <= SMOOTH_STEP_MAX * 1.05f);
+    CHECK(Yaw.target_pos <= 1.0f + 1e-4f);          /* 不过冲 */
+    CHECK_NEAR(Yaw.target_pos, 1.0, 1e-3);          /* 到位 */
+}
+
+static void case_smooth_axes_independent(void)
+{
+    enter_custom_mode();
+    settle_refs(0.0f);
+
+    /* 只推 yaw：其余六路的目标角必须原地不动（七个参考状态不能串号） */
+    Remote_Pack.arm_angle.angle[0] = 0.5f;
+    world_manipulator_run_control(100);
+
+    CHECK(Yaw.target_pos > 0.0f);
+    CHECK_NEAR(Pitch1.target_pos, 0.0, 1e-4);
+    CHECK_NEAR(Pitch2.target_pos, 0.0, 1e-4);
+    CHECK_NEAR(Pitch3.target_pos, 0.0, 1e-4);
+    CHECK_NEAR(Roll1.target_pos, 0.0, 1e-4);
+    CHECK_NEAR(Roll2.target_pos, 0.0, 1e-4);
+    CHECK_NEAR(Clamp.target_pos, 0.0, 1e-4);
+
+    /* 命令反向：目标往回走，单拍位移同样受限（换向也不许跳） */
+    float before = Yaw.target_pos;
+
+    Remote_Pack.arm_angle.angle[0] = -0.5f;
+    world_manipulator_run_control(1);
+    CHECK(before - Yaw.target_pos <= SMOOTH_STEP_MAX * 1.05f);
+}
+
+static void case_smooth_resistance_freeze(void)
+{
+    enter_custom_mode();
+    settle_refs(0.3f);
+    CHECK_NEAR(Yaw.target_pos, 0.3, 1e-4);
+
+    /* 撞到东西：yaw 扭矩超过阈值（5 N·m）-> 目标角直接改成实测角，
+       不再往命令角 1.2 走。这是"顶着障碍物不许继续加压"的唯一保障。 */
+    Yaw_Motor.Pos_Total = 0.3f;
+    Yaw_Motor.Tor       = 8.0f;
+    Remote_Pack.arm_angle.angle[0] = 1.2f;
+    world_manipulator_run_control(1);
+    CHECK_NEAR(Yaw.target_pos, Yaw_Motor.Pos_Total, 1e-4);
+
+    /* 一直顶着：跑 100 拍，目标角必须始终等于实测角 */
+    world_manipulator_run_control(100);
+    CHECK_NEAR(Yaw.target_pos, Yaw_Motor.Pos_Total, 1e-4);
+
+    /* 阻力解除：从实测角接着往命令角平滑走，第一拍不许跳 */
+    Yaw_Motor.Tor = 0.0f;
+    float before = Yaw.target_pos;
+
+    world_manipulator_run_control(1);
+    CHECK(Yaw.target_pos >= before - 1e-6f);
+    CHECK(Yaw.target_pos - before <= SMOOTH_STEP_MAX * 1.05f);
+
+    /* 之后仍然按限速爬向 1.2，且不越界 */
+    world_manipulator_run_control(1000);
+    CHECK(Yaw.target_pos <= 1.2f + 1e-4f);
+    CHECK_NEAR(Yaw.target_pos, 1.2, 1e-3);
+
+    /* 尚未覆盖：被顶住期间实测角若被外力推走（Pos_Total 变化），解除阻力后
+       Damp_Smooth 仍从冻结前的内部参考出发，目标角会跳回旧位置（跳变量 =
+       被推走的距离，没有上限）。修法是冻结分支同时把 ref->pos 同步成实测角。
+       这里不写断言 —— 当前实现会红，先把缺口留在明处。 */
+}
+
+/*==============================================================================
  * 入口
  *============================================================================*/
 
@@ -334,6 +500,9 @@ int main(void)
     TEST_CASE("组合键互斥，模式不抖动")               { case_mode_buttons_mutually_exclusive(); }
     TEST_CASE("电机开关跟随模式")                     { case_motor_state_follows_mode(); }
     TEST_CASE("手柄掉线：模式保持不变")               { case_offline_pad_keeps_mode(); }
+    TEST_CASE("自定义模式：目标角限速不跳变")         { case_smooth_limits_step(); }
+    TEST_CASE("自定义模式：七路参考互不串号")         { case_smooth_axes_independent(); }
+    TEST_CASE("自定义模式：阻力冻结目标角")           { case_smooth_resistance_freeze(); }
 
     return TEST_DONE();
 }

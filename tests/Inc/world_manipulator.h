@@ -20,6 +20,15 @@ void world_manipulator_drain(void);
 void world_manipulator_run(unsigned cycles);     /* 每周期 2ms 调一次 Mode_Manager */
 void world_manipulator_run_ms(uint32_t ms);
 
+/** @brief 调一次 Motor_Config_Init（等价于 Mode_Task 启动时那次初始化） */
+void world_manipulator_control_init(void);
+
+/** @brief 同步 APP_Tasks.c 的 Mode_Task：每周期 Motor_Config_Update + Mode_Manager */
+void world_manipulator_run_control(unsigned cycles);
+
+/** @brief 注入遥控输入衰减系数（主机侧默认恒为 1.0） */
+void world_set_input_scale(float scale);
+
 uint32_t world_manipulator_tick(void);
 
 #endif /* HEAVY_TEST_WORLD_MANIPULATOR_H */

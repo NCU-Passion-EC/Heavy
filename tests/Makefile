@@ -14,7 +14,7 @@
 #
 #  测试套件（每个是一个独立可执行文件，对应一个控制板）：
 #    gimbal_test        Gimbal/APP：模式切换 + 监控 + 发射流程 + 发帧
-#    manipulator_test   Manipulator/APP：ESP32 手柄解包 + 模式切换
+#    manipulator_test   Manipulator/APP：ESP32 手柄解包 + 模式切换 + 二阶阻尼平滑
 #    arm_link_test      Custom-Controller/APP：0x0311 打包 / 0x0310 接收
 #
 #  注意：本目录只做主机侧验证，不参与任何固件构建（CubeMX 工程不会扫到这里）。
@@ -60,6 +60,8 @@ gimbal_test_SRC := $(PROJ)/Gimbal/APP/Src/mode_manager.c \
 manipulator_test_INC := -I$(PROJ)/Manipulator/APP/Inc -I$(PROJ)/Manipulator/BSP/Inc
 manipulator_test_SRC := $(PROJ)/Manipulator/APP/Src/esp32_receive.c \
                         $(PROJ)/Manipulator/APP/Src/mode_manager.c \
+                        $(PROJ)/Manipulator/APP/Src/motor_config.c \
+                        $(COMMON)/algorithm/Src/pid.c \
                         Src/world_manipulator.c
 
 arm_link_test_INC := -I$(PROJ)/Custom-Controller/APP/Inc -I$(PROJ)/Custom-Controller/BSP/Inc

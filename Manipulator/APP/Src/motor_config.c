@@ -61,8 +61,11 @@ static float Damp_Smooth(float target, RefSmooth_t *ref)
 
     ref->pos += ref->vel * T_S;
 
-    // 到位吸附，消除整数残差
-    if (fabsf(err) < 0.5f && fabsf(ref->vel) < 0.5f) 
+    // 到位吸附：只吃掉浮点残差，不能变成一次阶跃。
+    // 门限必须远小于限速步长 V_MAX*T_S（2e-3 rad）：曾经写成 0.5 rad，
+    // 实测在残余 0.069 rad 时吸附，一拍就走完 34 倍于限速的距离，
+    // 前面辛苦加的加速度/速度限幅在最后一拍全被绕过去了。
+    if (fabsf(err) < 1e-3f && fabsf(ref->vel) < 1e-2f) 
     {
         ref->pos = target;
         ref->vel = 0.0f;

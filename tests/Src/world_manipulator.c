@@ -17,6 +17,7 @@
 #include "bsp_usart.h"
 #include "esp32_receive.h"
 #include "mode_manager.h"
+#include "motor_config.h"
 #include "world_manipulator.h"
 
 Remote_Pack_t     Remote_Pack;
@@ -24,6 +25,27 @@ volatile uint32_t Remote_Update_Time;
 volatile uint32_t Remote_Rx_Err_Cnt;
 
 static uint32_t s_tick_base;
+
+/*==============================================================================
+ * 遥控输入衰减：主机侧不衰减，测试可注入
+ *============================================================================*/
+static float s_input_scale = 1.0f;
+
+void Remote_Input_Scale_Update(void)
+{
+    /* 真实实现在 Manipulator/BSP/Src/bsp_usart.c 里按 HAL tick 做
+       80ms 保持 + 40ms 衰减，属于 BSP 时序，不在主机上假装验证。 */
+}
+
+float Remote_Input_Get_Scale(void)
+{
+    return s_input_scale;
+}
+
+void world_set_input_scale(float scale)
+{
+    s_input_scale = scale;
+}
 
 void world_manipulator_reset(void)
 {
@@ -53,6 +75,22 @@ void world_manipulator_run(unsigned cycles)
 {
     for (unsigned i = 0U; i < cycles; i++) {
         stub_tick_advance(2U);
+        Mode_Manager();
+    }
+}
+
+void world_manipulator_control_init(void)
+{
+    Motor_Config_Init();
+}
+
+void world_manipulator_run_control(unsigned cycles)
+{
+    /* 顺序照抄 APP_Tasks.c 的 Mode_Task：先算目标值，再处理模式。
+       一个周期 = 2ms，和 CONTROL/MODE 任务的节拍一致。 */
+    for (unsigned i = 0U; i < cycles; i++) {
+        stub_tick_advance(2U);
+        Motor_Config_Update();
         Mode_Manager();
     }
 }

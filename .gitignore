@@ -238,6 +238,10 @@ cmake_install.cmake
 # 注意：这条会连手写的 tests/Makefile 一起忽略，所以下面必须留例外
 Makefile
 !tests/Makefile
+# SIL 测试产物（make check 会就地编出这三个可执行文件）
+tests/gimbal_test
+tests/manipulator_test
+tests/arm_link_test
 # CMake生成的脚本文件
 *.cmake
 # 例外：CMakeLists.txt需要提交（这是源文件）
