@@ -1,4 +1,5 @@
 #include "motor_config.h"
+#include <math.h>
 #include "bsp_usart.h"
 #include "esp32_receive.h"
 #include "mode_manager.h"
