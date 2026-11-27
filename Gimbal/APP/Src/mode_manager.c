@@ -339,8 +339,6 @@ void Mode_Manager(void)
         Control_Mode_Select();
     }
     Mode_Set();
-    // UI数据发送频率不需要很高，放模式任务里10ms发一次
-    // Gimbal_UI_Data_Send(Gimbal_Mode, fri_flag, fri_speed, uautoaim_recog_status , autoaim_fire_status, bullet_num )// 这部分后面调车的时候再来补
 }
 
 /* 获取当前云台模式，外部接口 */

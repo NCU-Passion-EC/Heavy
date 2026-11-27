@@ -1,6 +1,6 @@
 #include "motor_control.h"
 #include "motor_config.h"
-#include "pid.h"
+#include "communication.h"
 
 static void Motor_PID_Calc(void)
 {
@@ -19,6 +19,8 @@ void Motor_Control(void)
 	Wheel_Speed_Control(LF_Wheel.pid.pos_out, RF_Wheel.pid.pos_out, RR_Wheel.pid.pos_out, LR_Wheel.pid.pos_out);
     L_Rise_Torque_Control(L_Rise.pid_spe.pos_out);
     R_Rise_Torque_Control(R_Rise.pid_spe.pos_out);
+
+    Chassis_Referee_Data_Send();
 
     BSP_CAN_Tx_Process();
 }

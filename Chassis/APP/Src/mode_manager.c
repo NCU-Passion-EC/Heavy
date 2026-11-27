@@ -139,7 +139,6 @@ void Mode_Manager(void)
     else
         Control_Mode_Select();
     Mode_Set();
-    Chassis_Referee_Data_Send();    // 裁判系统数据本身更新就很慢，和模式任务放一起，以10ms周期发送
 }
 
 Chassis_Mode_enum Chassis_Mode_Get(void)

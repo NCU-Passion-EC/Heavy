@@ -33,6 +33,7 @@
 #define REMOTE_TX_DIV			5		//0x110 分频
 #define CUSTOM_TX_DIV			5		//0x140 分频
 #define MINIPC_TX_DIV			4		//串口视觉帧分频
+#define UIDATA_TX_DIV			5		//0x120 分频
 
 /* -------- 0x110 第 7 字节：云台侧链路在线位图（底盘侧同名宏必须一致） -------- */
 #define GIMBAL_FLAG_REMOTE_ONLINE   (1U << 0)	//遥控在线（DR16 或 VT13 任一有帧）

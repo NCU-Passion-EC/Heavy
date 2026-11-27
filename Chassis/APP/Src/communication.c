@@ -39,6 +39,8 @@ uint8_t           Gimbal_Status_Flags;	//云台 0x110 第 7 字节的在线状�
 volatile uint32_t Gimbal_Rx_Time;	//最近一次收到云台广播的时间
 uint32_t          Gimbal_Rx_Ok_Cnt;	//成功解析的云台帧数
 
+static uint8_t Referee_Tx_Cnt;
+
 /* 内部函数原型声明 ----------------------------------------------------------*/
 
 /* 函数主体部分 --------------------------------------------------------------*/
@@ -147,6 +149,9 @@ void Chassis_Referee_Data_Send(void)
 	uint16_t heat_limit;
 	uint16_t heat;
 	uint16_t speed_x10;
+
+	if(++Referee_Tx_Cnt < REFEREE_TX_DIV) return;
+	Referee_Tx_Cnt = 0;
 
 	/* 取快照里最新一帧的值；uint16 直接搬运，float 弹速压成 0.1 m/s 的整数 */
 	cooling    = Referee_Ctx.ref.robot_status.shooter_barrel_cooling_value;

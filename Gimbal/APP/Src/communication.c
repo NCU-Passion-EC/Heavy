@@ -35,6 +35,7 @@ volatile uint32_t Minipc_Rx_Time;	//最近一次解包成功的时间
 static uint8_t Minipc_Tx_Cnt;
 static uint8_t Remote_Tx_Cnt;
 static uint8_t Custom_Tx_Cnt;
+static uint8_t UIData_Tx_Cnt;
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 static int16_t Arm_Angle_Pack(float angle_rad);
@@ -229,8 +230,10 @@ void Gimbal_Custom_Data_Send(void)
   * @param[in]	云台模式：gimbal_mode，摩擦轮开启标志位：fri_flag, 摩擦轮速度： fri_speed，视觉识别标志位： autoaim_status					
 */
 void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_speed, uint8_t autoaim_recog_status ,uint8_t autoaim_fire_status,uint16_t bullet_num )
-{			
+{
 	uint8_t CAN_TX_DATA[8];
+	if(++Remote_Tx_Cnt < UIDATA_TX_DIV) return;	//分频发送，见 REMOTE_TX_DIV
+	UIData_Tx_Cnt = 0;
 
 	CAN_TX_DATA[0] = gimbal_mode;
 	CAN_TX_DATA[1] = fri_flag;
