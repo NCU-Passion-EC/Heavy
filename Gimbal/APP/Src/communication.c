@@ -29,7 +29,7 @@ uint32_t Minipc_Rx_Ok_Cnt;			//CRC 通过的帧数
 uint32_t Minipc_Rx_Err_Cnt;			//校验失败的帧数
 volatile uint32_t Minipc_Rx_Time;	//最近一次解包成功的时间
 
-/* 三条广播的分频计数器。放文件作用域而不是函数内 static，是为了能被
+/* 四条广播的分频计数器。放文件作用域而不是函数内 static，是为了能被
  * Gimbal_Communication_Cnt_Reset() 归零 —— 主机测试要按下发帧数做精确断言，
  * 函数内 static 的相位会从上一个用例带过来。 */
 static uint8_t Minipc_Tx_Cnt;
@@ -42,7 +42,7 @@ static int16_t Arm_Angle_Pack(float angle_rad);
 
 /* 函数主体部分 --------------------------------------------------------------*/
 /**
-  * @brief		三条广播的分频计数归零
+  * @brief		四条广播的分频计数归零
   * @attention  只在测试或人工重同步时调用；运行期归零最多让某一帧晚发一个分频周期。
 */
 void Gimbal_Communication_Cnt_Reset(void)
@@ -50,6 +50,7 @@ void Gimbal_Communication_Cnt_Reset(void)
 	Minipc_Tx_Cnt = 0;
 	Remote_Tx_Cnt = 0;
 	Custom_Tx_Cnt = 0;
+	UIData_Tx_Cnt = 0;
 }
 
 /**
@@ -232,7 +233,7 @@ void Gimbal_Custom_Data_Send(void)
 void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_speed, uint8_t autoaim_recog_status ,uint8_t autoaim_fire_status,uint16_t bullet_num )
 {
 	uint8_t CAN_TX_DATA[8];
-	if(++Remote_Tx_Cnt < UIDATA_TX_DIV) return;	//分频发送，见 REMOTE_TX_DIV
+	if(++UIData_Tx_Cnt < UIDATA_TX_DIV) return;	//分频发送，见 UIDATA_TX_DIV
 	UIData_Tx_Cnt = 0;
 
 	CAN_TX_DATA[0] = gimbal_mode;

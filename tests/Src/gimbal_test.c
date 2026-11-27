@@ -795,10 +795,14 @@ static void case_broadcast_layout_and_div(void)
     world_run(REMOTE_TX_DIV - 1U);
     CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 0);   /* 还没到分频点 */
     CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 0);
+    CHECK_INT(count_frames_on(&hcan2, UI_DATA_ID), 0);
 
     world_run(1);
+    /* 三条广播各用各的计数器：共用一个会让 0x110 变成 ~167Hz、0x120 也跟着乱。
+       曾经就是把 ++Remote_Tx_Cnt 抄进 Gimbal_UI_Data_Send 而没改，CI 在这里响的。 */
     CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 1);
     CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 1);
+    CHECK_INT(count_frames_on(&hcan2, UI_DATA_ID), 1);
 
     remote = find_frame_on(&hcan2, REMOTE_DATA_ID);
     CHECK(remote != NULL);
@@ -822,6 +826,11 @@ static void case_broadcast_layout_and_div(void)
     world_run(REMOTE_TX_DIV);
     CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 1);
     CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 1);
+    CHECK_INT(count_frames_on(&hcan2, UI_DATA_ID), 1);
+
+    /* 0x120 目前传全 0 占位（Gimbal_UI_Data_Send(0,0,0,0,0,0)），
+       内容等调车再填，这里只锁"帧确实发出去了、ID 对"。 */
+    CHECK(find_frame_on(&hcan2, UI_DATA_ID) != NULL);
 
     /* ---- 0x140 的 10bit × 6 打包 ---- */
     for (i = 0U; i < ARM_ANGLE_TX_NUM; i++) {
