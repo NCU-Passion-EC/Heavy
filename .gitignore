@@ -162,6 +162,11 @@ $PROJ_DIR$/Release/
 # CubeMX项目配置
 .mxproject
 # Eclipse设置目录（STM32CubeIDE基于Eclipse）
+# 注意：必须递归匹配任意层级。只写 / 开头的 .settings/ 只会忽略仓库根目录下的同名目录，
+# 管不到 Gimbal/Chassis/Manipulator/Custom-Controller 各自工程里的 .settings/，
+# 那些是 CubeIDE 本地状态（ide.store.json/bundles.store.json 等），人机各不相同，
+# 一旦被误提交就会在协作成员间产生冲突。
+# 写法：不以 / 开头、以 / 结尾的 .settings/ 会匹配任意层级的同名目录（含嵌套）。
 .settings/
 # STM32CubeIDE工作区目录
 STM32CubeIDE/
