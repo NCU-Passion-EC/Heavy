@@ -5,9 +5,9 @@
 static void Motor_PID_Calc(void)
 {
     PID_Calc(&LF_Wheel.pid, LF_Wheel_Motor.speed_rpm, LF_Wheel.target_spe);
-    PID_Calc(&RF_Wheel.pid, RF_Wheel_Motor.speed_rpm, RF_Wheel.target_pos);
+    PID_Calc(&RF_Wheel.pid, RF_Wheel_Motor.speed_rpm, RF_Wheel.target_spe);
     PID_Calc(&RR_Wheel.pid, RR_Wheel_Motor.speed_rpm, RR_Wheel.target_spe);
-    PID_Calc(&LR_Wheel.pid, LR_Wheel_Motor.speed_rpm, LR_Wheel.target_pos);
+    PID_Calc(&LR_Wheel.pid, LR_Wheel_Motor.speed_rpm, LR_Wheel.target_spe);
 
     PID_Improve_Calc(&L_Rise.pid, L_Rise_Motor.Pos_Total, L_Rise_Motor.Vel, L_Rise.target_pos);
     PID_Improve_Calc(&R_Rise.pid, R_Rise_Motor.Pos_Total, R_Rise_Motor.Vel, R_Rise.target_pos);

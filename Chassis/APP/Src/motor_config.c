@@ -38,11 +38,10 @@ static void Motor_Target_Init(void)
 
 static void Chassis_Vector_To_Mecanum_Wheel_Speed(const float Vx_set, const float Vy_set, const float Wz_set)
 {
-	//左手系，底盘正对的方向是y
 	LF_Wheel.target_spe = -Vx_set - Vy_set - Wz_set;
 	RF_Wheel.target_spe = -Vx_set + Vy_set - Wz_set;
-	RR_Wheel.target_pos =  Vx_set + Vy_set - Wz_set;
-	LR_Wheel.target_pos =  Vx_set - Vy_set - Wz_set;
+	RR_Wheel.target_spe =  Vx_set + Vy_set - Wz_set;
+	LR_Wheel.target_spe =  Vx_set - Vy_set - Wz_set;
 }
 static void Wheel_Target_Update(void)
 {
@@ -96,8 +95,8 @@ static void Wheel_Target_Update(void)
 		case REMOTE_CONTROL:
 			if(Chassis_Mode_Get() == FOLLOW_MODE || Chassis_Mode_Get() == RISE_MODE)
 			{
-				Vx_set = Remote_Pack.rc.ch2 * 10.0f * remote_scale;
-				Vy_set = Remote_Pack.rc.ch3 * 10.0f * remote_scale;
+				Vx_set = Remote_Pack.rc.std_ch2 * 5000.0f * remote_scale;
+				Vy_set = Remote_Pack.rc.std_ch3 * 5000.0f * remote_scale;
 				Wz_set = PID_Calc(&FollowMode_PID, YAW_MIDDLE_ANGLE - Yaw_Motor.Pos_Total, 0);
 			}
 			else

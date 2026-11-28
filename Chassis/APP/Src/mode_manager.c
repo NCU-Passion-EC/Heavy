@@ -37,6 +37,7 @@ static void Mode_Set(void)
             break;
         case RISE_MODE:
             Motor_Switch(ON, ON);
+            break;
         default: break;
     }
 }
