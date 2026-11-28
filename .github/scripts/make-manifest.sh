@@ -48,22 +48,33 @@ import json, sys, glob, os, re
 tag, repo_sha, rm_sha, gcc, cmake, ninja, built_at = sys.argv[1:8]
 
 def read_size_report(path):
-    """解析 arm-none-eabi-size --format=berkeley 输出为结构化 dict"""
-    out = {}
+    """解析 arm-none-eabi-size --format=berkeley 输出为结构化 dict。
+
+    每块板只有一个固件，所以直接返回该板 size 的扁平 dict（不再套一层
+    文件名）。数值同时给原始字节（text/data/bss/dec）与可读的 KB 字符串，
+    方便人工快速扫一眼，也保留精确值供机器对比。
+    """
     if not os.path.exists(path):
-        return out
+        return {}
     # berkeley 格式： "   text    data     bss     dec     hex filename"
+    # release job 里以 "./*.elf" 传参，文件名列会带 "./" 前缀，这里剥掉。
     for line in open(path, encoding="utf-8", errors="replace"):
         parts = line.split()
         if len(parts) >= 6 and parts[-1].endswith((".elf", ".bin")):
             try:
-                out[parts[-1]] = {
-                    "text": int(parts[0]), "data": int(parts[1]),
-                    "bss": int(parts[2]), "dec": int(parts[3]), "hex": parts[4],
+                text, data, bss, dec = (int(parts[i]) for i in range(4))
+                return {
+                    "elf": os.path.basename(parts[-1]),
+                    "text": text, "data": data, "bss": bss,
+                    "dec": dec, "hex": parts[4],
+                    # Flash 占用 = text + data（data 存 Flash、上电复制到 RAM）；
+                    # RAM 占用 = data + bss（data 的运行时副本 + 未初始化静态区）。
+                    "flash_kb": f"{(text + data) / 1024.0:.1f} KB",
+                    "ram_kb": f"{(data + bss) / 1024.0:.1f} KB",
                 }
             except ValueError:
                 pass
-    return out
+    return {}
 
 firmware = {}
 artifacts = []
@@ -92,5 +103,47 @@ manifest = {
 with open("MANIFEST.json", "w", encoding="utf-8") as fh:
     json.dump(manifest, fh, ensure_ascii=False, indent=2)
     fh.write("\n")
+
+# 额外生成一份人类可读的 Markdown 摘要，给 GitHub Release 的说明用。
+# 原始 JSON 作为附件下载即可，说明区用表格更直观，不会被 GitHub 挤成单行。
+def notes():
+    L = []
+    L.append(f"# Heavy {tag}")
+    L.append("")
+    L.append("## 版本")
+    L.append("")
+    L.append("| 项 | 值 |")
+    L.append("| --- | --- |")
+    L.append(f"| 主仓提交 | `{repo_sha[:8]}` |")
+    L.append(f"| rm-common | `{rm_sha[:8]}` |")
+    L.append(f"| 构建时间 | {built_at} |")
+    L.append("")
+    L.append("## 工具链")
+    L.append("")
+    L.append(f"- gcc: `{gcc}`")
+    L.append(f"- cmake: `{cmake}`")
+    L.append(f"- ninja: `{ninja}`")
+    L.append("")
+    L.append("## 固件尺寸")
+    L.append("")
+    L.append("| 板 | Flash(text+data) | RAM(data+bss) | 固件 |")
+    L.append("| --- | --- | --- | --- |")
+    for board in sorted(firmware):
+        f = firmware[board]
+        if not f:
+            continue
+        L.append(f"| {board} | {f.get('flash_kb','')} | {f.get('ram_kb','')} | `{f.get('elf','')}` |")
+    L.append("")
+    L.append("## 产物")
+    L.append("")
+    for a in artifacts:
+        L.append(f"- `{a}`")
+    L.append("")
+    L.append("完整可追溯信息见 `MANIFEST.json` 附件。")
+    return "\n".join(L) + "\n"
+
+with open("RELEASE_NOTES.md", "w", encoding="utf-8") as fh:
+    fh.write(notes())
+
 print(json.dumps(manifest, ensure_ascii=False, indent=2))
 PY

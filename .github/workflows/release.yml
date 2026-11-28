@@ -156,11 +156,12 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$TAG" != v* ]]; then
             TAG="nightly-${GITHUB_SHA::8}"
           fi
-          # 从 MANIFEST 抽首行作为 release 标题
+          # 说明区用人类可读的 Markdown 摘要（RELEASE_NOTES.md），
+          # 原始 MANIFEST.json 作为附件下载，避免 GitHub 把 JSON 挤成单行
           TITLE="Heavy ${TAG}"
           gh release create "$TAG" \
             --title "$TITLE" \
-            --notes-file MANIFEST.json \
+            --notes-file RELEASE_NOTES.md \
             MANIFEST.json \
             artifacts/**/*.elf \
             artifacts/**/*.bin \
