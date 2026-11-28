@@ -238,15 +238,15 @@ void world_set_friction_speed(float first_rpm, float second_rpm)
 {
     /* 两级摩擦轮各三个电机：L / R / M。
        转向约定（与 motor_config.c 的 Motor_Target_Update 一致）：
-       左侧与中间同向（目标为负），右侧反向（目标为正）。
+       左侧反向（目标为负），中间与右侧同向（目标为正）。
        所以"已经跟到位"的反馈必须按这个符号喂，否则 PID 误差会差两倍目标值，
        Monitor 的到速判定永远不会成立。 */
     Friction_Motor_L1.speed_rpm = (int16_t)(-first_rpm);
-    Friction_Motor_M1.speed_rpm = (int16_t)(-first_rpm);
+    Friction_Motor_M1.speed_rpm = (int16_t)(first_rpm);
     Friction_Motor_R1.speed_rpm = (int16_t)(first_rpm);
 
     Friction_Motor_L2.speed_rpm = (int16_t)(-second_rpm);
-    Friction_Motor_M2.speed_rpm = (int16_t)(-second_rpm);
+    Friction_Motor_M2.speed_rpm = (int16_t)(second_rpm);
     Friction_Motor_R2.speed_rpm = (int16_t)(second_rpm);
 }
 
