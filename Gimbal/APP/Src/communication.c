@@ -14,7 +14,9 @@
 #include "mode_manager.h"
 #include "imu.h"
 #include "bsp_usart.h"
+#include "version.h"
 #include <math.h>
+#include <string.h>	//strchr/strstr：从 BUILD_VERSION 解析版本段
 #include <stddef.h>	//NULL：板上靠 HAL 头间接带入，主机测试没有，显式包含
 
 /* 内部宏定义 ----------------------------------------------------------------*/
@@ -36,6 +38,7 @@ static uint8_t Minipc_Tx_Cnt;
 static uint8_t Remote_Tx_Cnt;
 static uint8_t Custom_Tx_Cnt;
 static uint8_t UIData_Tx_Cnt;
+static uint16_t Version_Tx_Cnt;	//0x150 分频 500 超出 uint8_t，用 uint16_t
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
 static int16_t Arm_Angle_Pack(float angle_rad);
@@ -51,6 +54,7 @@ void Gimbal_Communication_Cnt_Reset(void)
 	Remote_Tx_Cnt = 0;
 	Custom_Tx_Cnt = 0;
 	UIData_Tx_Cnt = 0;
+	Version_Tx_Cnt = 0;
 }
 
 /**
@@ -248,6 +252,62 @@ void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_spe
 	//统一走发送队列，避免与CAN2 TX完成中断抢邮箱；入队失败已由 CAN_Tx_Drop_Cnt 记录
 	(void)RM_Bus_Send(&COMMUNICATION_HCAN, UI_DATA_ID, CAN_TX_DATA);
 }	
+
+/**
+  * @brief		广播云台固件版本号-can（0x150，低频 1Hz）
+  * @attention  8 字节机读编码，格式见 communication.h「版本号 CAN 帧格式」。
+  *             版本段从 BUILD_VERSION（git describe，形如 v0.1.1-3-gdc93531）解析：
+  *             去首字符 'v' 后按 '.' 切三段，遇 '-' 或数字结束即停，缺省补 0。
+  *             每 2ms 调用一次，内部按 VERSION_TX_DIV 分频，实际 1Hz。
+  *             发送入队失败统一由 CAN_Tx_Drop_Cnt 记录，不阻塞控制周期。
+*/
+void Gimbal_Version_Data_Send(void)
+{
+	uint8_t CAN_TX_DATA[8];
+	const char *ver = BUILD_VERSION;	//如 "v0.1.1-3-gdc93531"，最坏 "unknown"
+	const char *sha = BUILD_GIT_SHA8;	//8 位短 SHA，如 "dc93531a"
+	const char *p;
+	unsigned v[3] = {0, 0, 0};
+	unsigned i;
+	size_t n;
+
+	if(++Version_Tx_Cnt < VERSION_TX_DIV) return;	//分频发送，见 VERSION_TX_DIV
+	Version_Tx_Cnt = 0;
+
+	/* --- 解析 major/minor/patch：跳过 'v'，按 '.' 切三段，遇非数字或结束停止 --- */
+	p = ver;
+	if(*p == 'v' || *p == 'V') p++;
+	for(i = 0; i < 3; i++)
+	{
+		while(*p >= '0' && *p <= '9')
+		{
+			v[i] = v[i] * 10u + (unsigned)(*p - '0');
+			p++;
+		}
+		if(*p == '.') p++;	//进入下一段
+		else break;			//'-'(提交计数)、'g'(SHA)、'\0'、或异常 → 结束
+	}
+
+	/* --- 取短 SHA 前 4 字节（ASCII，高位在前）；不足 4 位补 0 占位 --- */
+	for(i = 0; i < 4; i++)
+	{
+		if(sha[i] != '\0')
+			CAN_TX_DATA[3 + i] = (uint8_t)sha[i];
+		else
+			CAN_TX_DATA[3 + i] = '0';
+	}
+
+	/* --- 判 dirty：git describe 对未提交改动会追加 -dirty --- */
+	n = strlen(BUILD_VERSION);
+	CAN_TX_DATA[7] = (n >= 6 && strcmp(BUILD_VERSION + n - 6, "-dirty") == 0) ? 1u : 0u;
+
+	CAN_TX_DATA[0] = (uint8_t)v[0];
+	CAN_TX_DATA[1] = (uint8_t)v[1];
+	CAN_TX_DATA[2] = (uint8_t)v[2];
+
+	//统一走发送队列，避免与CAN2 TX完成中断抢邮箱；入队失败已由 CAN_Tx_Drop_Cnt 记录
+	(void)RM_Bus_Send(&COMMUNICATION_HCAN, VERSION_DATA_ID, CAN_TX_DATA);
+}
 
 /**
   * @brief      接收底盘转发的裁判系统摘要-can（0x130）

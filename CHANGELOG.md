@@ -6,7 +6,15 @@
 
 ---
 
-## v0.1.0（未发布）
+## 未发布（Unreleased）
+
+### 新增
+
+- **云台版本号 CAN 帧上报**：云台在板间总线 CAN2 上新增 `0x150` 低频广播（1Hz，`VERSION_TX_DIV=500`），8 字节机读编码携带 `major/minor/patch` + `BUILD_GIT_SHA8` 前 4 字节 + dirty 标志，底盘/机械臂/上位机可据此识别云台固件版本。实现见 `Gimbal_Version_Data_Send()`，测试覆盖见 `case_version_frame`。
+
+---
+
+## v0.1.0
 
 首个版本标签，标志"四板可构建 + 四板有 SIL + CD 链路打通"的里程碑。
 

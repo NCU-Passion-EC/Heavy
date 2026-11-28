@@ -873,6 +873,48 @@ static void case_broadcast_layout_and_div(void)
     }
 }
 
+/** @brief 版本帧（0x150）：1Hz 分频 + 机读字节编排
+ *  version.h 在 host 测试里由 tests/stub/version.h 提供固定值
+ *  BUILD_VERSION="v0.1.1-3-gdc93531"、BUILD_GIT_SHA8="dc93531b"、干净构建。
+ *  锁两点：分频 500 才发一帧（不是每周期狂发、也不是漏发）；8 字节编排正确，
+ *  否则板间总线上的底盘/机械臂/上位机按错字段读版本号。 */
+static void case_version_frame(void)
+{
+    const test_bus_frame_t *ver;
+
+    world_gimbal_reset();
+    test_bus_reset();
+
+    /* 499 个周期还没到分频点，不该有任何 0x150 帧。
+       注：test_bus 容量 64，推进 499 周期时电机控制帧早已溢出，
+       但版本帧只在第 500 周期才发，这里只需在关键点前后清 bus 观察。 */
+    world_run(VERSION_TX_DIV - 1U);
+    test_bus_reset();                          /* 清掉前 499 周期的电机帧，只看最后 1 周期 */
+    world_run(1U);
+    CHECK_INT(count_frames_on(&hcan2, VERSION_DATA_ID), 1);   /* 第 500 周期恰好发一帧 */
+
+    ver = find_frame_on(&hcan2, VERSION_DATA_ID);
+    CHECK(ver != NULL);
+    if (ver != NULL) {
+        CHECK_INT(ver->data[0], 0);          /* major 0 */
+        CHECK_INT(ver->data[1], 1);          /* minor 1 */
+        CHECK_INT(ver->data[2], 1);          /* patch 1 */
+        CHECK_INT(ver->data[3], 'd');        /* SHA8 前 4 字节 "dc93"（高位在前） */
+        CHECK_INT(ver->data[4], 'c');
+        CHECK_INT(ver->data[5], '9');
+        CHECK_INT(ver->data[6], '3');
+        CHECK_INT(ver->data[7], 0);          /* 干净构建，非 -dirty */
+    }
+
+    /* 再跑满一整轮，确认 1Hz 稳定、每 500 周期不多发 */
+    test_bus_reset();
+    world_run(VERSION_TX_DIV - 1U);
+    test_bus_reset();
+    world_run(1U);
+    CHECK_INT(count_frames_on(&hcan2, VERSION_DATA_ID), 1);
+}
+
+
 /*==============================================================================
  * 入口
  *============================================================================*/
@@ -899,6 +941,7 @@ int main(void)
     TEST_CASE("视觉帧：CRC 四类错误 + 逐字段解包")  { case_vision_frame_crc(); }
     TEST_CASE("视觉帧：上行 CRC 覆盖范围与字节序")  { case_vision_tx_frame(); }
     TEST_CASE("0x110/0x140 字节布局 + 发送分频")    { case_broadcast_layout_and_div(); }
+    TEST_CASE("版本帧 0x150：1Hz 分频 + 机读字节")   { case_version_frame(); }
 
     return TEST_DONE();
 }

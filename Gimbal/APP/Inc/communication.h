@@ -26,14 +26,26 @@
 #define UI_DATA_ID	 			0x120
 #define	REFEREE_DATA_ID 		0x130
 #define CUSTOM_DATA_ID			0x140	//自定义控制器 6 个关节角度（10bit × 6 压在一帧里）
+#define VERSION_DATA_ID			0x150	//云台固件版本号广播（低频，供板间总线各节点识别版本）
 
 /* 三条广播的发送分频：控制周期 2ms，÷5 得 10ms 一帧（100Hz）。
    源头 0x0311 上限 75Hz、底盘模式任务 100Hz，再快只是白占总线。
-   视觉链路是独占串口，÷4 得 8ms 一帧（125Hz）就够。 */
+   视觉链路是独占串口，÷4 得 8ms 一帧（125Hz）就够。
+   版本帧只需定位"烧的是哪次提交"，1Hz 足够：2ms × 500 = 1000ms。 */
 #define REMOTE_TX_DIV			5		//0x110 分频
 #define CUSTOM_TX_DIV			5		//0x140 分频
 #define MINIPC_TX_DIV			4		//串口视觉帧分频
 #define UIDATA_TX_DIV			5		//0x120 分频
+#define VERSION_TX_DIV			500		//0x150 分频：2ms × 500 = 1Hz
+
+/* ------------------------- 版本号 CAN 帧格式（0x150） -----------------------
+ * 8 字节机读编码，供板间总线上的底盘/机械臂/上位机识别云台固件版本：
+ *   [0] major  [1] minor  [2] patch      —— 语义化版本三段，来自 git describe 的 tag 部分
+ *   [3..6] short_sha[4]（ASCII，高位在前）—— BUILD_GIT_SHA8 前 4 字节，足以在同一仓库内定位提交
+ *   [7] dirty  —— 1=工作区有未提交改动（-dirty 构建），0=干净构建
+ * 例：tag v0.1.1、SHA8 前 4 字节 "dc93"、干净构建 → [0]=0 [1]=1 [2]=1 [3..6]="dc93" [7]=0
+ * 完整版本号（含提交计数与 8 位 SHA）可由 BUILD_VERSION 直接读，见 version.h。
+ * -------------------------------------------------------------------------*/
 
 /* -------- 0x110 第 7 字节：云台侧链路在线位图（底盘侧同名宏必须一致） -------- */
 #define GIMBAL_FLAG_REMOTE_ONLINE   (1U << 0)	//遥控在线（DR16 或 VT13 任一有帧）
@@ -147,6 +159,7 @@ void Gimbal_UI_Data_Send(uint8_t gimbal_mode ,uint8_t fri_flag, uint16_t fri_spe
 void Gimbal_Remote_Data_Send(void);
 void Gimbal_Custom_Data_Send(void);
 void Referee_Data_Conversion(uint8_t * Data);
+void Gimbal_Version_Data_Send(void);
 void Gimbal_Communication_Cnt_Reset(void);	//分频计数归零，供测试用
 
 #endif

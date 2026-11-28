@@ -238,6 +238,7 @@ void Motor_Control(void)
 	Gimbal_Custom_Data_Send();	// can2
 	// Gimbal_Remote_Data_Send();	// can2
     Gimbal_UI_Data_Send(0, 0, 0, 0 , 0, 0);// 这部分后面调车的时候再来补
+    Gimbal_Version_Data_Send();	// can2，内部 1/500 分频 → 1Hz，广播固件版本号 0x150
 
 	// Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out		can2
 	// Gimbal_Pitch_Torque_Control(0);		//Pitch.ppid->pos_out   can1
