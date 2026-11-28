@@ -1,0 +1,52 @@
+name: Coverage
+
+# =============================================================================
+#  Coverage — 覆盖率门禁：只卡「相对 main 不回退」，不追 100%
+# =============================================================================
+#  触发：pull_request（PR 合入前），另留 workflow_dispatch 手动重跑。
+#  目的：防止「删测试」或「加一堆没测的新代码」让覆盖率静默回退，
+#        但不设 100% 目标，避免诱导写无意义的凑数用例。
+#
+#  基线：tests/coverage-baseline.txt，内容是 main 分支的当前总行覆盖率
+#        （单个百分数）。当 main 上的覆盖率因合理新增测试而上升时，更新它。
+# =============================================================================
+
+"on":
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    name: Coverage gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      - name: Install lcov
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lcov
+
+      - name: Run tests with coverage
+        working-directory: tests
+        run: make coverage
+
+      - name: Enforce no-regression gate
+        working-directory: tests
+        run: bash ../.github/scripts/coverage-gate.sh
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            tests/coverage/html/
+            tests/coverage/line-rate.txt
+          if-no-files-found: error

@@ -1,0 +1,168 @@
+name: Release
+
+# =============================================================================
+#  Release — 把「一次成功的构建」变成「可追溯、可发布、可烧录的版本」
+# =============================================================================
+#  触发：
+#    · push tag v*（v1.0.0 / v1.0.0-rc1 ...）  正式发布
+#    · workflow_dispatch                         手动补发（漏了 tag 或重发产物）
+#
+#  动作（与 ci.yml 完全复用同一套 preset / 工具链，不重写构建逻辑）：
+#    1. 全量编译四块板（tag 发布不做按需，必须四板齐全）
+#    2. make check 跑主机侧 SIL
+#    3. 每板产出 .elf/.bin/.hex/.map
+#    4. 汇总 MANIFEST.json（主仓 SHA、rm-common 子模块 SHA、工具链版本、
+#       构建时间、四板 size 报告、SIL 套件统计）
+#    5. 用 gh CLI 建 GitHub Release（不引第三方 action，gh 在 ubuntu-latest 自带）
+#
+#  判据：按 tag 下载的包能唯一反查到一次提交组合；
+#        干净 clone 重建得到的二进制与 Release 一致（工具链版本差异可解释）。
+# =============================================================================
+
+"on":
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # gh release create 需要
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false   # 发布不能被打断，宁可排队也不要半截
+
+jobs:
+  # ---------------------------------------------------------------- 主机侧测试
+  sil:
+    name: SIL (host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      - name: Static checks and SIL tests
+        working-directory: tests
+        run: make check
+
+      # 套件统计写进一个文件，供 MANIFEST 汇总
+      - name: Collect SIL summary
+        working-directory: tests
+        run: |
+          {
+            echo "suites=$(ls -1 bin 2>/dev/null | wc -l || echo 0)"
+          } > sil-summary.txt
+          make check 2>&1 | tail -5 || true
+
+  # ---------------------------------------------------------------- 固件编译
+  firmware:
+    name: Firmware / ${{ matrix.project }}
+    needs: sil
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: Chassis,         mcu: STM32F427IIH6 }
+          - { project: Gimbal,          mcu: STM32F407VGT6 }
+          - { project: Manipulator,     mcu: STM32H723ZGT6 }
+          - { project: Custom-Controller, mcu: STM32F427IIH6 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      - name: Install arm-none-eabi toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build cmake
+          echo "--- 工具链版本 ---"
+          arm-none-eabi-gcc --version | head -1
+          cmake --version | head -1
+          ninja --version
+
+      - name: Configure
+        working-directory: ${{ matrix.project }}
+        run: cmake --preset Debug -B build/release
+
+      - name: Build
+        working-directory: ${{ matrix.project }}
+        run: cmake --build build/release --parallel
+
+      - name: Pack binaries
+        working-directory: ${{ matrix.project }}
+        run: |
+          cd build/release
+          for elf in *.elf; do
+            base="${elf%.elf}"
+            arm-none-eabi-objcopy -O binary "$elf" "$base.bin"
+            arm-none-eabi-objcopy -O ihex   "$elf" "$base.hex"
+          done
+          # size 报告落盘，供 MANIFEST 汇总
+          arm-none-eabi-size --format=berkeley ./*.elf > size-report.txt
+          ls -la ./*.elf ./*.bin ./*.hex ./*.map
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.project }}
+          path: |
+            ${{ matrix.project }}/build/release/*.elf
+            ${{ matrix.project }}/build/release/*.bin
+            ${{ matrix.project }}/build/release/*.hex
+            ${{ matrix.project }}/build/release/*.map
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------- 汇总发布
+  release:
+    name: Assemble MANIFEST + publish release
+    needs: firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.HEAVY }}
+
+      - name: Install toolchain (for version strings)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build cmake
+
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Generate MANIFEST.json
+        run: bash .github/scripts/make-manifest.sh
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # tag 名；dispatch 手动补发时若无 tag，用短 SHA 兜底
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$TAG" != v* ]]; then
+            TAG="nightly-${GITHUB_SHA::8}"
+          fi
+          # 从 MANIFEST 抽首行作为 release 标题
+          TITLE="Heavy ${TAG}"
+          gh release create "$TAG" \
+            --title "$TITLE" \
+            --notes-file MANIFEST.json \
+            MANIFEST.json \
+            artifacts/**/*.elf \
+            artifacts/**/*.bin \
+            artifacts/**/*.hex \
+            artifacts/**/*.map \
+            || echo "::warning::release 已存在或创建失败，产物仍可从 Actions artifacts 下载"

@@ -19,8 +19,10 @@ name: CI
     branches:
       - main
   workflow_dispatch:
-#  schedule:
-#    - cron: '0 19 * * *'
+  schedule:
+    # 夜间全量回归（北京时间 03:00）：extended job 只在 schedule/dispatch 时跑，
+    # 打开这个 cron 后 make sanitize（ASan + UBSan）才会自动执行。
+    - cron: '0 19 * * *'
 
 # 同一分支连续 push 时取消上一次，省 runner
 concurrency:

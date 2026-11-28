@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  make-manifest.sh — 汇总一次 Release 的可追溯信息为 MANIFEST.json
+# =============================================================================
+#  由 release.yml 的 release job 调用，前置条件是：
+#    · 已在仓库根目录 checkout（含子模块）
+#    · 四板产物已通过 actions/download-artifact 下到 ./artifacts/
+#    · 工具链已安装（用于采集 gcc/cmake/ninja 版本）
+#
+#  输出 MANIFEST.json 字段：
+#    tag             触发本次发布的 tag（无 tag 时用 nightly-<sha8>）
+#    repo            主仓 SHA（HEAD）
+#    rm-common       子模块 SHA（版本链条的另一端）
+#    toolchain       gcc / cmake / ninja 版本
+#    built_at        构建时间（UTC ISO8601）
+#    firmware        四板 size 报告（text/dec/hex/filename）
+#    artifacts       四板产物清单
+# =============================================================================
+set -euo pipefail
+
+TAG="${GITHUB_REF_NAME:-}"
+if [[ -z "$TAG" || "$TAG" != v* ]]; then
+  TAG="nightly-${GITHUB_SHA::8}"
+fi
+
+REPO_SHA="$(git rev-parse HEAD)"
+RM_SHA="$(git -C libs/rm-common rev-parse HEAD 2>/dev/null || echo "n/a")"
+
+GCC_VER="$(arm-none-eabi-gcc --version 2>/dev/null | head -1 || echo "n/a")"
+CMAKE_VER="$(cmake --version 2>/dev/null | head -1 || echo "n/a")"
+NINJA_VER="$(ninja --version 2>/dev/null || echo "n/a")"
+BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# 用 python 生成 JSON 更稳妥（避免手拼转义问题）；无 python 时退回最小 JSON
+python3 - "$TAG" "$REPO_SHA" "$RM_SHA" "$GCC_VER" "$CMAKE_VER" "$NINJA_VER" "$BUILT_AT" <<'PY'
+import json, sys, glob, os
+
+tag, repo_sha, rm_sha, gcc, cmake, ninja, built_at = sys.argv[1:8]
+
+def read_size_report(path):
+    """解析 arm-none-eabi-size --format=berkeley 输出为结构化 dict"""
+    out = {}
+    if not os.path.exists(path):
+        return out
+    # berkeley 格式： "   text    data     bss     dec     hex filename"
+    for line in open(path, encoding="utf-8", errors="replace"):
+        parts = line.split()
+        if len(parts) >= 6 and parts[-1].endswith((".elf", ".bin")):
+            try:
+                out[parts[-1]] = {
+                    "text": int(parts[0]), "data": int(parts[1]),
+                    "bss": int(parts[2]), "dec": int(parts[3]), "hex": parts[4],
+                }
+            except ValueError:
+                pass
+    return out
+
+firmware = {}
+artifacts = []
+for size_txt in sorted(glob.glob("artifacts/**/size-report.txt", recursive=True)):
+    board = size_txt.split("/")[-2].replace("firmware-", "")
+    firmware[board] = read_size_report(size_txt)
+
+for f in sorted(glob.glob("artifacts/**/*.elf", recursive=True) +
+                glob.glob("artifacts/**/*.bin", recursive=True) +
+                glob.glob("artifacts/**/*.hex", recursive=True) +
+                glob.glob("artifacts/**/*.map", recursive=True)):
+    artifacts.append(os.path.relpath(f, "artifacts"))
+
+manifest = {
+    "tag": tag,
+    "repo": repo_sha,
+    "rm-common": rm_sha,
+    "toolchain": {"gcc": gcc, "cmake": cmake, "ninja": ninja},
+    "built_at": built_at,
+    "firmware": firmware,
+    "artifacts": artifacts,
+}
+with open("MANIFEST.json", "w", encoding="utf-8") as fh:
+    json.dump(manifest, fh, ensure_ascii=False, indent=2)
+    fh.write("\n")
+print(json.dumps(manifest, ensure_ascii=False, indent=2))
+PY

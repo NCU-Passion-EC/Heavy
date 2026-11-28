@@ -107,3 +107,7 @@ target_compile_definitions(rm_utility PUBLIC RM_MCU_STM32F4)
 
 target_link_libraries(rm_protocol PUBLIC STM32_Drivers)
 target_link_libraries(rm_utility PUBLIC STM32_Drivers)
+
+# 版本信息注入：生成 version.h + BUILD_* 宏（git describe）
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/version.cmake)
+rm_define_build_version(${CMAKE_PROJECT_NAME})
