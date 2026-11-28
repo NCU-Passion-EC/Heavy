@@ -43,7 +43,7 @@ BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 # 用 python 生成 JSON 更稳妥（避免手拼转义问题）；无 python 时退回最小 JSON
 python3 - "$TAG" "$REPO_SHA" "$RM_SHA" "$GCC_VER" "$CMAKE_VER" "$NINJA_VER" "$BUILT_AT" <<'PY'
-import json, sys, glob, os
+import json, sys, glob, os, re
 
 tag, repo_sha, rm_sha, gcc, cmake, ninja, built_at = sys.argv[1:8]
 
@@ -68,7 +68,10 @@ def read_size_report(path):
 firmware = {}
 artifacts = []
 for size_txt in sorted(glob.glob("artifacts/**/size-report.txt", recursive=True)):
-    board = size_txt.split("/")[-2].replace("firmware-", "")
+    # board 名从路径里的 firmware-<board>/ 这一层提取，不依赖 size-report.txt
+    # 落在第几层目录（upload/download artifact 可能保留或剥离 build/release 前缀）
+    m = re.search(r"firmware-([^/]+)/", size_txt)
+    board = m.group(1) if m else os.path.basename(os.path.dirname(size_txt))
     firmware[board] = read_size_report(size_txt)
 
 for f in sorted(glob.glob("artifacts/**/*.elf", recursive=True) +

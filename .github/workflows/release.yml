@@ -117,6 +117,7 @@ jobs:
             ${{ matrix.project }}/build/release/*.bin
             ${{ matrix.project }}/build/release/*.hex
             ${{ matrix.project }}/build/release/*.map
+            ${{ matrix.project }}/build/release/size-report.txt
           if-no-files-found: error
 
   # ---------------------------------------------------------------- 汇总发布
