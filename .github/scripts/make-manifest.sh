@@ -24,7 +24,17 @@ if [[ -z "$TAG" || "$TAG" != v* ]]; then
 fi
 
 REPO_SHA="$(git rev-parse HEAD)"
-RM_SHA="$(git -C libs/rm-common rev-parse HEAD 2>/dev/null || echo "n/a")"
+
+# 子模块 SHA：必须确认 libs/rm-common 确实是独立的 git 仓库（有 .git）。
+# 否则 git -C 会向上找到外层 Heavy 仓的 .git，把主仓 HEAD 误当子模块 SHA。
+# 判据：子模块的 --show-toplevel 与外层仓不同（等于 libs/rm-common 自身）。
+REPO_TOP="$(git rev-parse --show-toplevel)"
+RM_TOP="$(git -C libs/rm-common rev-parse --show-toplevel 2>/dev/null || echo "")"
+if [[ -n "$RM_TOP" && "$RM_TOP" != "$REPO_TOP" ]]; then
+  RM_SHA="$(git -C libs/rm-common rev-parse HEAD 2>/dev/null || echo "n/a")"
+else
+  RM_SHA="n/a"
+fi
 
 GCC_VER="$(arm-none-eabi-gcc --version 2>/dev/null | head -1 || echo "n/a")"
 CMAKE_VER="$(cmake --version 2>/dev/null | head -1 || echo "n/a")"
