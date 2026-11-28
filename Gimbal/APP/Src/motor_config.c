@@ -41,15 +41,18 @@ static void Gimbal_PID_Init(void)
     PID_Improve_Param_Init(&Gimbal_InitMode_Pitch_PID,        6.8,   0.2,   15.5,    18,  0.2f,  0.25f);
 	/* ---------------------分离模式------------------------*/
 	PID_Improve_Param_Init(&Gimbal_SeparationMode_Yaw_PID,    6.8,   0.2f,  500.5,   35,  0.01f, 1.9f);
-    PID_Improve_Param_Init(&Gimbal_SeparationMode_Pitch_PID,  6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
-	/* ---------------------跟随模式------------------------*/
+    // PID_Improve_Param_Init(&Gimbal_SeparationMode_Pitch_PID,  6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
+	PID_Improve_Param_Init(&Gimbal_SeparationMode_Pitch_PID,      6.8,   0.6f,  600.0f,  20,  0.0f,  2.0f);
+    /* ---------------------跟随模式------------------------*/
 	PID_Improve_Param_Init(&Gimbal_FollowMode_Yaw_PID,        6.8,   0.35f, 600.0f,  35,  0.1f,  2.8f);
-    PID_Improve_Param_Init(&Gimbal_FollowMode_Pitch_PID,      6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
+    // PID_Improve_Param_Init(&Gimbal_FollowMode_Pitch_PID,      6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
+    PID_Improve_Param_Init(&Gimbal_FollowMode_Pitch_PID,      6.8,   0.6f,  600.0f,  20,  0.0f,  2.0f);
 	/* ---------------------自瞄模式------------------------*/
 	// PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,       6.9,   0.2f,  2700.0f, 120, 0.02f, 5.5);
     // PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.9,   1.4f,  1400.0f, 70,  4.2f,  6.0f);
     PID_Improve_Param_Init(&Gimbal_AutoAimMode_Yaw_PID,       6.8,   0.35f, 600.0f,  35,  0.1f,  2.8f);
-    PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
+    // PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,     6.8,   0.6f,  600.0f,  70,  4.2f,  6.0f);
+    PID_Improve_Param_Init(&Gimbal_AutoAimMode_Pitch_PID,      6.8,   0.6f,  600.0f,  20,  0.0f,  2.0f);
 
     //摩擦轮电机PID初始化
     //第一级
@@ -241,12 +244,12 @@ static void Motor_Target_Update(void)
     // Friction_First_Target_Speed  = FRICTION_FIRST_SPEED_DEFAULT;     // 双级摩擦轮不好像之前那样调速，要测冷热两种甚至多种工况的转速再切换
     L1Friction_Target_Speed = -Friction_First_Target_Speed * Switch_Var.Friction;
     R1Friction_Target_Speed =  Friction_First_Target_Speed * Switch_Var.Friction;
-    M1Friction_Target_Speed = -Friction_First_Target_Speed * Switch_Var.Friction;
+    M1Friction_Target_Speed =  Friction_First_Target_Speed * Switch_Var.Friction;
 
     // Friction_Second_Target_Speed = FRICTION_SECOND_SPEED_DEFAULT;    // 这里也先注释，后续调试后再改
     L2Friction_Target_Speed = -Friction_Second_Target_Speed * Switch_Var.Friction;
     R2Friction_Target_Speed =  Friction_Second_Target_Speed * Switch_Var.Friction;
-    M2Friction_Target_Speed = -Friction_Second_Target_Speed * Switch_Var.Friction;
+    M2Friction_Target_Speed =  Friction_Second_Target_Speed * Switch_Var.Friction;
 
     //拨盘上电时电机可能还没有反馈，等收到第一帧反馈后再确定初始槽位，避免按0角度选槽
     if(Dial_Init_Flag == 0 && Dial_Motor.Error != 0)

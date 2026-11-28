@@ -210,8 +210,8 @@ static void Motor_Enable(void)
 	}
 	if(Pitch_Motor.Error != 1)
 	{
-		DM4310_ClearError(&hcan2, PITCH_MOTOR_CANID);
-		DM4310_Enable(&hcan2, PITCH_MOTOR_CANID);
+		DM4310_ClearError(&hcan1, PITCH_MOTOR_CANID);
+		DM4310_Enable(&hcan1, PITCH_MOTOR_CANID);
 	}
 	if(Dial_Motor.Error != 1)
 	{
@@ -236,7 +236,7 @@ void Motor_Control(void)
 
 	Gimbal_MiniPC_Data_Send();	// uart6，函数内部有 1/4 分频，2ms 调用 → 约 125Hz
 	Gimbal_Custom_Data_Send();	// can2
-	Gimbal_Remote_Data_Send();	// can2
+	// Gimbal_Remote_Data_Send();	// can2
     Gimbal_UI_Data_Send(0, 0, 0, 0 , 0, 0);// 这部分后面调车的时候再来补
 
 	// Gimbal_Yaw_Torque_Control(0);		//Yaw.ppid->pos_out		can2
