@@ -72,7 +72,7 @@ jobs:
           # checkout 拉子模块时不会自动带上跨仓权限，必须显式给 PAT。
           # 值只存在仓库 Secrets（Settings → Secrets and variables → Actions）。
           submodules: recursive
-          token: ${{ secrets.HEAVY }}
+          token: ${{ secrets.RM_COMMON }}
 
       # 分层边界 + APP 头文件自包含 + 3 个测试套件（全开 -Werror）
       - name: Static checks and SIL tests
