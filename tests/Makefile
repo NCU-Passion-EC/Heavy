@@ -16,6 +16,7 @@
 #    gimbal_test        Gimbal/APP：模式切换 + 监控 + 发射流程 + 发帧
 #    manipulator_test   Manipulator/APP：ESP32 手柄解包 + 模式切换 + 二阶阻尼平滑
 #    arm_link_test      Custom-Controller/APP：0x0311 打包 / 0x0310 接收
+#    chassis_test       Chassis/APP：模式状态机 + 麦轮速度解算 + 断联保护
 #
 #  注意：本目录只做主机侧验证，不参与任何固件构建（CubeMX 工程不会扫到这里）。
 # =============================================================================
@@ -43,7 +44,7 @@ INC_BASE := -I$(STUB) -I$(PROJ)/tests/Inc \
             -I$(COMMON)/algorithm/Inc -I$(COMMON)/protocol/Inc -I$(COMMON)/utility/Inc -I$(COMMON)/interface/Inc \
             $(FRAMEWORK_INC)
 
-TEST_TARGETS := gimbal_test manipulator_test arm_link_test
+TEST_TARGETS := gimbal_test manipulator_test arm_link_test chassis_test
 
 # ---- 各套件的被测源码 ------------------------------------------------------
 gimbal_test_INC := -I$(PROJ)/Gimbal/APP/Inc -I$(PROJ)/Gimbal/BSP/Inc
@@ -73,17 +74,30 @@ arm_link_test_SRC := $(PROJ)/Custom-Controller/APP/Src/manipulator_comm.c \
                      $(COMMON)/utility/Src/crc_check.c \
                      Src/world_arm.c
 
+chassis_test_INC := -I$(PROJ)/Chassis/APP/Inc -I$(PROJ)/Chassis/BSP/Inc
+chassis_test_SRC := $(PROJ)/Chassis/APP/Src/mode_manager.c \
+                    $(PROJ)/Chassis/APP/Src/motor_config.c \
+                    $(PROJ)/Chassis/APP/Src/motor_control.c \
+                    $(PROJ)/Chassis/APP/Src/communication.c \
+                    $(COMMON)/algorithm/Src/pid.c \
+                    $(COMMON)/protocol/Src/M3508.c \
+                    $(COMMON)/protocol/Src/DM4310.c \
+                    $(COMMON)/protocol/Src/rm_referee_protocol.c \
+                    $(COMMON)/protocol/Src/remote_data.c \
+                    $(COMMON)/utility/Src/crc_check.c \
+                    Src/world_chassis.c
+
 # ---- 套件头文件自包含检查清单 ---------------------------------------------
 HEADERS := mode_manager.h monitor.h motor_config.h motor_control.h imu.h APP_Tasks.h \
            communication.h esp32_receive.h manipulator_comm.h
 
-LAYERS := $(PROJ)/Gimbal $(PROJ)/Manipulator $(PROJ)/Custom-Controller
+LAYERS := $(PROJ)/Gimbal $(PROJ)/Manipulator $(PROJ)/Custom-Controller $(PROJ)/Chassis
 
 ifeq ($(OS),Windows_NT)
 TEST_SUFFIX = .exe
 endif
 
-.PHONY: all test run check check-layout check-headers check-list sanitize ubsan clean
+.PHONY: all test run check check-layout check-headers check-list sanitize ubsan clean coverage
 
 all: $(TEST_TARGETS)
 
@@ -114,22 +128,22 @@ check-layout:
 	@echo "=== 分层边界检查 ==="
 	@fail=0; \
 	hits=$$(grep -rnE '\bHAL_[A-Za-z_]+[[:space:]]*\(' \
-		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP \
+		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP $(PROJ)/Chassis/APP \
 		| grep -v 'HAL_GetTick' | grep -vE '/(imu|communication)\.c:' || true); \
 	if [ -n "$$hits" ]; then \
 		echo "  [x] APP 层出现了 HAL 外设调用（只允许 HAL_GetTick）："; echo "$$hits"; fail=1; fi; \
 	if grep -rnE '#include[[:space:]]*[<"]stm32[a-z0-9]*xx_hal\.h[>"]' \
-		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP; then \
+		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP $(PROJ)/Chassis/APP; then \
 		echo "  [x] APP 层直接包含 HAL 头文件"; fail=1; fi; \
 	if [ $$fail -ne 0 ]; then echo "FAIL: 分层边界被破坏"; exit 1; fi; \
 	echo "OK: APP 层（除已知债务文件外）没有 HAL 外设调用"; \
 	echo "--- 已知债务（不作为失败条件，建议后续下沉到 BSP）---"; \
 	grep -rnE '\bHAL_[A-Za-z_]+[[:space:]]*\(' \
-		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP \
+		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP $(PROJ)/Chassis/APP \
 		| grep -v 'HAL_GetTick' | grep -E '/(imu|communication)\.c:' || echo "  （无）"; \
 	echo "--- 仍被 APP 头文件包含的 CubeMX 头（靠 tests/stub 才能在主机编译）---"; \
 	grep -rnE '#include[[:space:]]*[<"](main|usart|can|gpio|tim|spi|i2c|bsp_fdcan)\.h[>"]' \
-		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP || echo "  （无）"
+		$(PROJ)/Gimbal/APP $(PROJ)/Manipulator/APP $(PROJ)/Custom-Controller/APP $(PROJ)/Chassis/APP || echo "  （无）"
 
 check-headers:
 	@echo "=== 头文件自包含检查 ==="
@@ -138,6 +152,7 @@ check-headers:
 		if $(CC) $(INC_BASE) -I$(PROJ)/Gimbal/APP/Inc -I$(PROJ)/Gimbal/BSP/Inc \
 			-I$(PROJ)/Manipulator/APP/Inc -I$(PROJ)/Manipulator/BSP/Inc \
 			-I$(PROJ)/Custom-Controller/APP/Inc -I$(PROJ)/Custom-Controller/BSP/Inc \
+			-I$(PROJ)/Chassis/APP/Inc -I$(PROJ)/Chassis/BSP/Inc \
 			$(CFLAGS) -fsyntax-only .hdr_check.c 2>.hdr_check.log; then \
 			:; \
 		else \
@@ -168,3 +183,36 @@ ubsan:
 
 clean:
 	@rm -f $(TEST_TARGETS) $(TEST_TARGETS:=.exe) .hdr_check.c .hdr_check.log
+	@rm -rf coverage *.gcda *.gcno *.gcov
+
+# ---- 覆盖率（gcov + lcov，CI 门禁用）-------------------------------------
+#  只卡「相对 main 不回退」，不追 100%。生成 coverage/line-rate.txt（总行覆盖率）
+#  与 coverage/index.html（可本地打开看逐行命中）。
+#  覆盖率只统计被测的 APP 源码与公共仓算法，不含测试代码本身与替身。
+coverage:
+	$(MAKE) clean
+	$(MAKE) CFLAGS="-std=c11 -Wall -Wextra -Werror -O0 -g --coverage" \
+		LDFLAGS="--coverage" test
+	@mkdir -p coverage
+	@lcov --capture --directory . --output-file coverage/coverage.info \
+		--rc lcov_branch_coverage=0 >/dev/null 2>&1 || \
+		(echo "lcov 未安装：apt-get install lcov" && exit 1)
+	@# 只保留被测源码，剔除测试/stub/系统头
+	@lcov --extract coverage/coverage.info \
+		'$(PROJ)/Gimbal/APP/*' '$(PROJ)/Manipulator/APP/*' \
+		'$(PROJ)/Custom-Controller/APP/*' '$(COMMON)/algorithm/*' \
+		'$(COMMON)/protocol/*' '$(COMMON)/utility/*' \
+		--output-file coverage/filtered.info \
+		--rc lcov_branch_coverage=0 >/dev/null 2>&1
+	@genhtml coverage/filtered.info --output-directory coverage/html \
+		--rc lcov_branch_coverage=0 >/dev/null 2>&1
+	@# 抽总行覆盖率到 line-rate.txt，供门禁脚本比较
+	@# lcov --summary 输出形如 "lines......: 59.2% (1052 of 1778 lines)"，
+	@# 这里取 "lines" 那行的第一个百分数
+	@lcov --summary coverage/filtered.info --rc lcov_branch_coverage=0 2>&1 \
+		| grep -E '^[[:space:]]*lines' | grep -oE '[0-9]+\.[0-9]+%' | head -1 \
+		| grep -oE '[0-9.]+' > coverage/line-rate.txt
+	@test -s coverage/line-rate.txt || echo "0" > coverage/line-rate.txt
+	@echo "=== 覆盖率 ==="
+	@cat coverage/line-rate.txt | xargs -I{} echo "总行覆盖率：{}%"
+	@echo "逐行报告：coverage/html/index.html"

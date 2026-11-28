@@ -59,7 +59,7 @@ jobs:
   sil:
     name: SIL (host)
     needs: changes
-    # tests/** 或三块被测板的源码有改动才跑；只改底盘/文档时跳过
+    # tests/** 或四块被测板的源码有改动才跑；只改文档时跳过
     if: needs.changes.outputs.sil == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

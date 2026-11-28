@@ -22,10 +22,9 @@
 #    · libs/**（rm-common 子仓指针）、.github/**、.gitmodules 改动 → 全量
 #      子仓一改，四块板的链接结果都可能变，逐块判断没有意义
 #    · 单板 <Board>/** 改动 → 只编这块板
-#    · tests/** 或 SIL 覆盖的三块板的改动 → 跑 SIL
-#      （tests/Makefile 直接把 Gimbal / Manipulator / Custom-Controller
-#        的 APP 源码和 BSP 头文件编进主机测试，所以这些改动必须过 SIL；
-#        Chassis 目前没有主机测试套件，只走固件编译）
+#    · tests/** 或 SIL 覆盖的四块板的改动 → 跑 SIL
+#      （tests/Makefile 直接把 Gimbal / Manipulator / Custom-Controller / Chassis
+#        的 APP 源码和 BSP 头文件编进主机测试，所以这些改动必须过 SIL）
 # =============================================================================
 set -euo pipefail
 
@@ -41,8 +40,8 @@ BOARDS=(
   "Custom-Controller:STM32F427IIH6"
 )
 
-# tests/Makefile 里真正被编译、被断言的板子。Chassis 不在其中。
-SIL_BOARDS=("Gimbal" "Manipulator" "Custom-Controller")
+# tests/Makefile 里真正被编译、被断言的板子。四块板全都在列。
+SIL_BOARDS=("Gimbal" "Manipulator" "Custom-Controller" "Chassis")
 
 # ---------------------------------------------------------------- 取改动清单
 changed=""
