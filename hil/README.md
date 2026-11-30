@@ -1,9 +1,10 @@
-# HIL 测试框架（路线 A：真板 + 上位机）
+# HIL 测试框架 + 调试平台（路线 A：真板 + 上位机）
 
-在真实 STM32 板子上做"硬件在环"测试的最小框架。当前已完成：
+在真实 STM32 板子上做"硬件在环"测试 + 通用嵌入式调试上位的框架。当前包含：
 - **首条闭环**：上位机注入遥控帧 → 云台真板解析 → CAN2 广播 0x110 → 监听断言。
 - **配置驱动**：协议细节（帧头/CRC/字段布局/CAN ID）进 `hil_config.json`，换工程=换配置。
 - **本地 Web GUI**：浏览器点按钮测、实时看 CAN 抓帧。
+- **调试平台**：接入主控后看外设实时数据 + Canvas 波形（IMU 姿态、CAN 帧字段）。
 
 ## 目录结构
 
@@ -15,7 +16,8 @@ hil/
 ├── inject/       注入器：向板子发激励（遥控帧）
 ├── monitor/      监听 + 断言（CAN 监听器、断言库）
 ├── cases/        测试用例
-├── webui.py      本地 Web GUI
+├── debug_platform/  调试平台（数据采集 + 波形显示）
+├── webui.py      测试 GUI（点按钮注入 + 看 CAN）
 └── tests_offline.py   离线自测（不碰硬件，验证纯软件层）
 ```
 
@@ -36,6 +38,8 @@ sudo ip link set up can0
 ```sh
 cd hil
 python3 tests_offline.py
+# 或统一入口
+python3 -m hil --offline-only
 ```
 
 ## 跑首条闭环（命令行，需要真板接线）
@@ -43,6 +47,8 @@ python3 tests_offline.py
 ```sh
 # 在 Code/Heavy 目录下
 python3 -m hil.cases.remote_to_can /dev/ttyUSB0 can0 socketcan
+# 或统一入口（串行跑所有硬件用例）
+python3 -m hil --uart /dev/ttyUSB0 --can can0
 ```
 
 ## 启动 Web GUI（浏览器点按钮测）
@@ -53,7 +59,18 @@ python3 -m hil.webui --port 8000
 # 浏览器打开 http://127.0.0.1:8000
 ```
 
-页面可：配置串口/CAN → 连接 → 点按钮注入遥控帧（切模式）→ 实时看 CAN 抓帧。
+## 调试平台（波形 + 实时数据）
+
+```sh
+# 接真板：串口读 MiniPC 帧（IMU 姿态）+ CAN 监听
+python3 -m hil.debug_platform.server --uart /dev/ttyUSB0 --can can0
+
+# 无真板先看效果（模拟数据源）
+python3 -m hil.debug_platform.demo --port 8000
+# 浏览器打开 http://127.0.0.1:8000
+```
+
+页面能力：实时数值表、多信号 Canvas 波形（可勾选显示哪条）、CAN 帧列表。
 
 ## 换工程（通用化）
 
@@ -69,6 +86,7 @@ python3 -m hil.webui --port 8000
 ## 协议参考（与固件一致）
 
 - 遥控帧：`0xA9 0x53` + 17 字节载荷 + CRC16(2B，低字节在前)，21 字节。
+- MiniPC 帧（uart6 → 视觉）：`0xFF` + mode + pitch 2B + yaw 2B + aim + CRC16 + `0xFE`，11 字节，125Hz。
 - CRC16：MCRF4XX（poly 0x1021 反射，init 0xFFFF），check 值 0x6F91。
 - 0x110 帧：`[6]` 低 4 位 mode_selection、高 4 位 switch_toggle，`[7]` 链路在线位图。
 - mode_selection 取值：LEFT=0 / RIGHT=1 / PAUSE=2 / TRIGGER=4。
@@ -77,3 +95,4 @@ python3 -m hil.webui --port 8000
 
 - 路线 B：加第二块 MCU 当"假电机"，测电机闭环与时序。
 - 路线 C：树莓派自托管 runner，接入 GitHub Actions，实现"push 自动 HIL"。
+- 调试平台增强：波形缩放/暂停、信号导出 CSV、更多外设协议解析。
