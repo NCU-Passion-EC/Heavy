@@ -75,6 +75,8 @@ HTML = r"""<!DOCTYPE html>
 <header>
   <h1>调试平台</h1>
   <span id="conn"></span>
+  <button onclick="togglePause()" id="pauseBtn">暂停</button>
+  <a href="/api/export" download><button>导出 CSV</button></a>
 </header>
 <main>
   <div class="card">
@@ -95,10 +97,17 @@ const COLORS = ['#6fa8ff','#46b8a4','#d0a04a','#a98bf0','#e06a7a','#7ac07a','#f0
 let series = {};       // name -> [{t,v}]
 let visible = {};      // name -> bool（波形显示）
 let canFrames = [];    // 最近 CAN 帧
+let paused = false;    // 波形暂停
+
+function togglePause() {
+  paused = !paused;
+  document.querySelector('#pauseBtn').textContent = paused ? '继续' : '暂停';
+}
 
 async function refresh() {
   const d = await (await fetch('/api/state')).json();
-  series = d.series;
+  if (!paused) { series = d.series; }
+  canFrames = d.can_frames;
   // 数值表
   const tbody = document.querySelector('#vals tbody');
   tbody.innerHTML = Object.keys(series).map(n =>
@@ -183,15 +192,40 @@ class Handler(BaseHTTPRequestHandler):
             self._html()
         elif self.path == "/api/state":
             snap = BUF.snapshot()
-            # CAN 帧：从 datasource 拿最近帧（简化：这里复用 snapshot 里 can.* 的信号）
             self._json({
                 "connected": SRC is not None,
                 "conn": (f"uart={SRC._uart_port} can={SRC._can_channel}" if SRC else ""),
                 "series": snap,
                 "can_frames": _recent_can_frames(),
             })
+        elif self.path == "/api/export":
+            self._export_csv()
         else:
             self.send_error(404)
+
+    def _export_csv(self):
+        """导出当前信号缓冲为 CSV（时间戳 + 各信号列）。"""
+        import csv
+        import io
+        import time as _time
+        snap = BUF.snapshot()
+        names = sorted(snap.keys())
+        # 建一个「时间戳 -> {name: value}」的映射（各信号采样时刻不同，按时间对齐）
+        # 简化：以各信号自身时间序列导出，第一列是相对毫秒
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["signal", "t_ms", "value"])
+        for name in names:
+            for t, v in snap[name]:
+                w.writerow([name, t, v])
+        body = buf.getvalue().encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition",
+                         f'attachment; filename="debug_{int(_time.time())}.csv"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def log_message(self, *args):
         pass
