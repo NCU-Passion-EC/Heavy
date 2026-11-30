@@ -1,17 +1,21 @@
 # HIL 测试框架（路线 A：真板 + 上位机）
 
-在真实 STM32 板子上做"硬件在环"测试的最小框架。当前已完成**首条闭环**：
-上位机注入遥控帧 → 云台真板解析 → 板子在 CAN2 广播 0x110 → 上位机监听并断言。
+在真实 STM32 板子上做"硬件在环"测试的最小框架。当前已完成：
+- **首条闭环**：上位机注入遥控帧 → 云台真板解析 → CAN2 广播 0x110 → 监听断言。
+- **配置驱动**：协议细节（帧头/CRC/字段布局/CAN ID）进 `hil_config.json`，换工程=换配置。
+- **本地 Web GUI**：浏览器点按钮测、实时看 CAN 抓帧。
 
 ## 目录结构
 
 ```
 hil/
+├── hil_config.json   协议配置（换工程改这里）
 ├── transport/    I/O 通道抽象（串口 / USB-CAN），板子无关
-├── protocol/     协议组帧/校验（CRC16、遥控帧、CAN 常量、0x110 解析）
+├── protocol/     CRC16、遥控帧组帧、CAN 解析、配置加载、codec
 ├── inject/       注入器：向板子发激励（遥控帧）
 ├── monitor/      监听 + 断言（CAN 监听器、断言库）
 ├── cases/        测试用例
+├── webui.py      本地 Web GUI
 └── tests_offline.py   离线自测（不碰硬件，验证纯软件层）
 ```
 
@@ -21,9 +25,8 @@ hil/
 pip install pyserial python-can
 ```
 
-Linux 上若用 USB-CAN（socketcan），需要先让内核识别：
+Linux 上若用 USB-CAN（socketcan）：
 ```sh
-# 以 MCP2515 / USB-CAN 为例，具体命令取决于你的适配器
 sudo ip link set can0 type can bitrate 1000000
 sudo ip link set up can0
 ```
@@ -35,26 +38,33 @@ cd hil
 python3 tests_offline.py
 ```
 
-## 跑首条闭环（需要真板接线）
-
-接线要求：
-- **串口**：上位机 USB 转串口 TX/RX → 云台 **VT13 图传串口**（huart6，115200 8N1），
-  用于注入遥控帧。
-- **CAN**：USB-CAN 适配器 → 云台 **CAN2**（板间通信总线，1Mbps），用于监听 0x110 广播。
+## 跑首条闭环（命令行，需要真板接线）
 
 ```sh
-cd hil
+# 在 Code/Heavy 目录下
 python3 -m hil.cases.remote_to_can /dev/ttyUSB0 can0 socketcan
-#                                └─串口设备   └CAN口 └CAN接口类型
 ```
 
-预期输出：收到 0x110 帧，`mode_selection=2`（取头模式），断言通过。
+## 启动 Web GUI（浏览器点按钮测）
+
+```sh
+# 在 Code/Heavy 目录下
+python3 -m hil.webui --port 8000
+# 浏览器打开 http://127.0.0.1:8000
+```
+
+页面可：配置串口/CAN → 连接 → 点按钮注入遥控帧（切模式）→ 实时看 CAN 抓帧。
+
+## 换工程（通用化）
+
+1. 复制 `hil_config.json`，改帧头、CRC、字段布局、CAN ID。
+2. 若有特殊位压缩字段，在 `protocol/codecs.py` 里加一个 codec 并在配置里标注。
+3. 其余框架代码不用动。
 
 ## 关键前提
 
-首条闭环断言的是 **0x110 广播**。当前云台固件里 `Gimbal_Remote_Data_Send()`
-在 `Gimbal/APP/Src/motor_control.c` 中被注释停发（调车期间临时停用）。
-**跑这个用例前，需要先恢复该函数调用**，否则监听不到 0x110。
+首条闭环断言 **0x110 广播**。云台固件 `Gimbal_Remote_Data_Send()` 需处于启用状态
+（已恢复，见提交 70f111c）。
 
 ## 协议参考（与固件一致）
 
@@ -65,6 +75,5 @@ python3 -m hil.cases.remote_to_can /dev/ttyUSB0 can0 socketcan
 
 ## 后续规划
 
-- 第 2 步：协议抽成配置驱动（`hil_config.yaml`），"换工程 = 换一份配置"。
-- 第 3 步：本地 Web GUI（浏览器点按钮测、看结果）。
 - 路线 B：加第二块 MCU 当"假电机"，测电机闭环与时序。
+- 路线 C：树莓派自托管 runner，接入 GitHub Actions，实现"push 自动 HIL"。
