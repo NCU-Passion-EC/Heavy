@@ -564,3 +564,7 @@ TAGS
 cscope.*
 
 .workbuddy/
+
+# Python（HIL 测试框架）
+__pycache__/
+*.pyc
