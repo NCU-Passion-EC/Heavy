@@ -52,6 +52,33 @@ def test_decode_remote_broadcast():
     assert d["mode_selection"] == PAUSE_BUTTON_PRESS
 
 
+def test_config_driven():
+    """配置驱动版组帧/解析，应与硬编码版一致。"""
+    from protocol.config import load_config
+    from protocol.frame_builder import FrameBuilder
+    from protocol.frame_parser import FrameParser
+    from protocol.crc import crc16_check
+
+    cfg = load_config()
+    fb = FrameBuilder(cfg)
+    parser = FrameParser(cfg)
+
+    kwargs_new = dict(channels=(1500, 800, 1024, 1800), switch_toggle=2,
+                      pause_button=1, right_button=1, dial_wheel=500,
+                      trigger_button=1, key=0x0005)
+    kwargs_old = dict(ch0=1500, ch1=800, ch2=1024, ch3=1800, switch_toggle=2,
+                      pause_button=1, right_button=1, dial_wheel=500,
+                      trigger_button=1, key=0x0005)
+    new_frame = fb.build_remote(**kwargs_new)
+    old_frame = build_remote_frame(**kwargs_old)
+    assert new_frame == old_frame, "配置驱动版应与硬编码版一致"
+    assert crc16_check(new_frame)
+
+    d = parser.parse(0x110, bytes([0x02, 0x01, 0x12, 0x34, 0xFE, 0xDC, 0x21, 0x8F]))
+    assert d["mode_selection"] == 1 and d["switch_toggle"] == 2
+    assert d["key"] == 0x0201
+
+
 def test_assertors():
     assertors.reset()
     assertors.check(True, "这条该过")
@@ -70,6 +97,7 @@ if __name__ == "__main__":
         ("CRC16", test_crc),
         ("遥控帧往返", test_remote_frame_roundtrip),
         ("0x110 解析", test_decode_remote_broadcast),
+        ("配置驱动组帧/解析", test_config_driven),
         ("断言库", test_assertors),
     ]
     failed = 0

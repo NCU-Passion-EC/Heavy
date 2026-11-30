@@ -1,0 +1,79 @@
+{
+  "name": "Heavy",
+  "description": "Heavy 机器仓云台的 HIL 协议配置：描述遥控帧与 CAN 广播的字节布局，供通用测试框架组帧/解析。",
+  "channels": {
+    "remote_uart": {
+      "kind": "uart",
+      "baudrate": 115200,
+      "note": "VT13 图传串口（云台 huart6），注入遥控帧用"
+    },
+    "board_can": {
+      "kind": "can",
+      "bitrate": 1000000,
+      "note": "板间通信 CAN2，监听 0x110 等广播用"
+    }
+  },
+  "crc": {
+    "algorithm": "crc16_mcrf4xx",
+    "poly": "0x1021 reflected",
+    "init": "0xFFFF",
+    "xorout": "0x0000",
+    "check": "0x6F91"
+  },
+  "remote_frame": {
+    "length": 21,
+    "header": [169, 83],
+    "crc": {
+      "offset": 19,
+      "length": 2,
+      "little_endian": true,
+      "covers": [0, 19]
+    },
+    "fields": {
+      "channels": {"codec": "vt13_ch", "note": "ch0~ch3 四个 11bit 摇杆通道，交织位压缩在 payload[0..5]，值传 4 元组或省略用中值"},
+      "switch_toggle": {"byte": 5, "shift": 4, "mask": "0x03"},
+      "pause_button": {"byte": 5, "shift": 6, "mask": "0x01"},
+      "left_button": {"byte": 5, "shift": 7, "mask": "0x01"},
+      "right_button": {"byte": 6, "shift": 0, "mask": "0x01"},
+      "dial_wheel": {"codec": "vt13_dial", "note": "拨轮 11bit，payload[6]bit1-7 + payload[7]bit0-3"},
+      "trigger_button": {"byte": 7, "shift": 4, "mask": "0x01"},
+      "mouse_x": {"byte": 8, "length": 2, "signed": true, "little_endian": true},
+      "mouse_y": {"byte": 10, "length": 2, "signed": true, "little_endian": true},
+      "mouse_z": {"byte": 12, "length": 2, "signed": true, "little_endian": true},
+      "mouse_buttons": {"byte": 14, "note": "bit0左 bit2右 bit4中"},
+      "key": {"byte": 15, "length": 2, "little_endian": true}
+    }
+  },
+  "can_frames": {
+    "0x110": {
+      "name": "remote_broadcast",
+      "direction": "gimbal -> chassis/manipulator",
+      "fields": {
+        "key": {"byte": 0, "length": 2, "big_endian": true},
+        "ch2": {"byte": 2, "length": 2, "big_endian": true},
+        "ch3": {"byte": 4, "length": 2, "big_endian": true},
+        "mode_selection": {"byte": 6, "shift": 0, "mask": "0x0F"},
+        "switch_toggle": {"byte": 6, "shift": 4, "mask": "0x0F"},
+        "status_flags": {"byte": 7}
+      }
+    },
+    "0x150": {
+      "name": "version_broadcast",
+      "direction": "gimbal -> all",
+      "rate_hz": 1,
+      "fields": {
+        "major": {"byte": 0},
+        "minor": {"byte": 1},
+        "patch": {"byte": 2},
+        "sha4": {"byte": 3, "length": 4, "ascii": true},
+        "dirty": {"byte": 7}
+      }
+    }
+  },
+  "modes": {
+    "LEFT_BUTTON_PRESS": 0,
+    "RIGHT_BUTTON_PRESS": 1,
+    "PAUSE_BUTTON_PRESS": 2,
+    "TRIGGER_BUTTON_PRESS": 4
+  }
+}
