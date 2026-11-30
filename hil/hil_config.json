@@ -68,6 +68,29 @@
         "sha4": {"byte": 3, "length": 4, "ascii": true},
         "dirty": {"byte": 7}
       }
+    },
+    "0x120": {
+      "name": "ui_broadcast",
+      "direction": "gimbal -> chassis",
+      "fields": {
+        "gimbal_mode": {"byte": 0},
+        "fri_flag": {"byte": 1},
+        "fri_speed": {"byte": 2, "length": 2, "big_endian": true},
+        "autoaim_recog": {"byte": 4},
+        "autoaim_fire": {"byte": 5},
+        "bullet_num": {"byte": 6, "length": 2, "big_endian": true}
+      }
+    },
+    "0x130": {
+      "name": "referee_broadcast",
+      "direction": "chassis -> gimbal",
+      "fields": {
+        "robot_level": {"byte": 0},
+        "cooling": {"byte": 1, "length": 2, "big_endian": true},
+        "heat_limit": {"byte": 3, "length": 2, "big_endian": true},
+        "heat": {"byte": 5, "length": 2, "big_endian": true},
+        "speed_x10": {"byte": 7}
+      }
     }
   },
   "modes": {
