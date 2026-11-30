@@ -779,9 +779,9 @@ static void case_broadcast_layout_and_div(void)
 {
     /* 0x140 是机械臂唯一的输入源：字节错一个，对面就按错的值动。
        同时验证 ÷5 分频 —— 分频写在函数里而不是调用点，容易在改动中丢掉。
-       注：0x110 遥控广播的逐字节布局断言已随 Gimbal_Remote_Data_Send
-       临时停发而注释（见下方 TODO），调车恢复后取消注释即可。 */
+       0x110 遥控广播的逐字节布局也一并锁住：云台是底盘/机械臂的遥控数据源。 */
     const test_bus_frame_t *custom;
+    const test_bus_frame_t *remote;
     unsigned i;
 
     world_gimbal_reset();
@@ -794,19 +794,19 @@ static void case_broadcast_layout_and_div(void)
 
     test_bus_reset();
     world_run(REMOTE_TX_DIV - 1U);
-    /* 0x110 遥控广播当前停发（Gimbal_Remote_Data_Send 被临时注释，
-       motor_control.c:239），调车恢复后再放开下面的布局断言。
-       0x140 / 0x120 照发，分频照验。 */
-    CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 0);   /* 还没到分频点 */
+    /* 0x110 / 0x140 / 0x120 三条广播都还没到分频点 */
+    CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 0);
+    CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 0);
     CHECK_INT(count_frames_on(&hcan2, UI_DATA_ID), 0);
 
     world_run(1);
     /* 三条广播各用各的计数器：共用一个会让 0x120 的计数跟着 0x110 乱。
        曾经就是把 ++Remote_Tx_Cnt 抄进 Gimbal_UI_Data_Send 而没改，CI 在这里响的。 */
+    CHECK_INT(count_frames_on(&hcan2, REMOTE_DATA_ID), 1);
     CHECK_INT(count_frames_on(&hcan2, CUSTOM_DATA_ID), 1);
     CHECK_INT(count_frames_on(&hcan2, UI_DATA_ID), 1);
 
-    /* 0x110 逐字节布局断言：调车恢复 Gimbal_Remote_Data_Send 后取消注释。
+    /* 0x110 逐字节布局断言 */
     remote = find_frame_on(&hcan2, REMOTE_DATA_ID);
     CHECK(remote != NULL);
     if (remote != NULL) {
@@ -814,15 +814,14 @@ static void case_broadcast_layout_and_div(void)
         CHECK_INT(remote->data[1], 0x01);
         CHECK_INT(remote->data[2], 0x12);
         CHECK_INT(remote->data[3], 0x34);
-        CHECK_INT(remote->data[4], 0x24);
-        CHECK_INT(remote->data[5], 0xDC);
+        CHECK_INT(remote->data[4], 0xFE);   /* ch3=0xFEDC(-292) 算术右移 8 位 */
+        CHECK_INT(remote->data[5], 0xDC);   /* ch3 低字节 */
         CHECK_INT(remote->data[6], 0x21);
         CHECK_INT(remote->data[7],
                   GIMBAL_FLAG_REMOTE_ONLINE | GIMBAL_FLAG_IMU_OK |
                   GIMBAL_FLAG_VISION_ONLINE | GIMBAL_FLAG_VT13_ONLINE);
         CHECK_INT(remote->data[7] & GIMBAL_FLAG_RESERVED_MASK, 0);
     }
-    */
 
     /* ---- 分频：再跑一轮 5 个周期，再各发一帧 ---- */
     test_bus_reset();
