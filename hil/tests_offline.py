@@ -1,22 +1,30 @@
 """HIL 框架离线自测：不碰硬件，验证纯软件层。
 
-跑法：
-    cd hil
-    python3 tests_offline.py
+跑法（两种都行）：
+    cd hil && python3 tests_offline.py          # 直接跑
+    python3 -m hil --offline-only              # 走统一入口
 
 覆盖：
   1. CRC16（MCRF4XX）与固件 check 值一致
   2. 遥控帧组帧 <-> 解码往返
   3. 0x110 广播帧解析
-  4. 断言库
+  4. 配置驱动组帧/解析
+  5. 断言库
 """
 import sys
-sys.path.insert(0, "..")
 
-from protocol.crc import crc16, crc16_check, append_crc16
-from protocol.remote_frame import build_remote_frame
-from protocol.constants import decode_remote_broadcast, PAUSE_BUTTON_PRESS
-from monitor import assertors
+# 兼容两种导入方式：作为包内模块（相对导入）或直接运行（绝对导入）
+try:
+    from .protocol.crc import crc16, crc16_check, append_crc16
+    from .protocol.remote_frame import build_remote_frame
+    from .protocol.constants import decode_remote_broadcast, PAUSE_BUTTON_PRESS
+    from .monitor import assertors
+except ImportError:
+    sys.path.insert(0, "..")
+    from protocol.crc import crc16, crc16_check, append_crc16
+    from protocol.remote_frame import build_remote_frame
+    from protocol.constants import decode_remote_broadcast, PAUSE_BUTTON_PRESS
+    from monitor import assertors
 
 
 def test_crc():
@@ -54,10 +62,14 @@ def test_decode_remote_broadcast():
 
 def test_config_driven():
     """配置驱动版组帧/解析，应与硬编码版一致。"""
-    from protocol.config import load_config
-    from protocol.frame_builder import FrameBuilder
-    from protocol.frame_parser import FrameParser
-    from protocol.crc import crc16_check
+    try:
+        from .protocol.config import load_config
+        from .protocol.frame_builder import FrameBuilder
+        from .protocol.frame_parser import FrameParser
+    except ImportError:
+        from protocol.config import load_config
+        from protocol.frame_builder import FrameBuilder
+        from protocol.frame_parser import FrameParser
 
     cfg = load_config()
     fb = FrameBuilder(cfg)

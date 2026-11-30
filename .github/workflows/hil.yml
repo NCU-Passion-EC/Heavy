@@ -1,0 +1,55 @@
+name: HIL
+
+# 硬件在环测试（路线 C 占位）。
+#
+# 当前状态：框架（hil/）与首条闭环已就绪，但真板 HIL 需要「自托管 runner」——
+# 一台连着真板 + USB-CAN + USB 转串口的机器（树莓派/老电脑），注册为 GitHub
+# self-hosted runner 后，本 workflow 才能跑。在那之前：
+#   - 本 workflow 用 workflow_dispatch 手动触发，不会在普通 push/PR 时误跑；
+#   - 跑硬件用例前，会先跑 hil 的离线自测兜底（不碰硬件，验证框架本身）。
+#
+# 接入步骤（路线 C，待做）：
+#   1. 准备自托管 runner 机器，装 python3 + pyserial + python-can，注册 runner
+#      （标签 hil-runner）。
+#   2. 接好真板：USB 转串口 → 云台 VT13（huart6），USB-CAN → 云台 CAN2。
+#   3. 在仓库 Settings → Secrets 里配 HIL_UART_PORT、HIL_CAN_CHANNEL。
+#   4. 把下面 jobs.hil.runs-on 从 [hil-runner] 放开（当前用 placeholder 占位，
+#      实际注册 runner 后改标签即可）。
+
+"on":
+  workflow_dispatch: {}   # 手动触发；接好 runner 后可改成 push/PR 自动触发
+
+jobs:
+  offline:
+    # 离线自测：不碰硬件，任何 runner 都能跑，先兜底框架正确性。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyserial python-can
+      - name: 离线自测（不碰硬件）
+        working-directory: hil
+        run: python3 -m hil --offline-only
+
+  hil:
+    # 硬件在环：需要自托管 runner（连着真板）。未接好前本 job 用占位标签，
+    # 不会在普通环境被调度。
+    needs: offline
+    runs-on: [self-hosted, hil-runner]
+    env:
+      HIL_UART_PORT: ${{ secrets.HIL_UART_PORT }}
+      HIL_CAN_CHANNEL: ${{ secrets.HIL_CAN_CHANNEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyserial python-can
+      - name: 硬件在环：遥控→模式→CAN广播
+        run: |
+          python3 -m hil \
+            --uart "$HIL_UART_PORT" \
+            --can "$HIL_CAN_CHANNEL" \
+            --iface socketcan
