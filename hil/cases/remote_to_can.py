@@ -23,7 +23,7 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
     """跑「遥控→模式→CAN广播」闭环，返回失败数（0 = 通过）。"""
     print(f"[HIL] 串口={uart_port}  CAN={can_interface}:{can_channel}")
 
-    uart = UartLink(port=uart_port, baudrate=115200)
+    uart = UartLink(port=uart_port, baudrate=921600)
     can = CanLink(channel=can_channel, interface=can_interface, bitrate=1000000)
     injector = RemoteInjector(uart)
     sniffer = CanSniffer(can)

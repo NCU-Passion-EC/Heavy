@@ -4,8 +4,8 @@
   "channels": {
     "remote_uart": {
       "kind": "uart",
-      "baudrate": 115200,
-      "note": "VT13 图传串口（云台 huart6），注入遥控帧用"
+      "baudrate": 921600,
+      "note": "VT13 图传串口（云台 huart1，PB7=RX/PA9=TX），注入遥控帧用"
     },
     "board_can": {
       "kind": "can",

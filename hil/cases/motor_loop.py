@@ -1,7 +1,7 @@
 """端到端真机 HIL：遥控注入 → 被测板驱动电机 → 假电机回传反馈（闭环）。
 
 这是方案 B 的完整闭环用例。需要同时具备：
-  - UART：VT13 遥控串口（云台 huart6，115200）
+  - UART：VT13 遥控串口（云台 huart1，PB7=RX/PA9=TX，921600）
   - CAN：板间/电机 CAN 总线（假电机与真板同挂一条总线）
 
 流程：
@@ -44,7 +44,7 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
         board: str = "gimbal", duration: float = 3.0) -> int:
     print(f"[HIL] 端到端电机闭环：串口={uart_port} CAN={can_interface}:{can_channel} 板={board}")
 
-    uart = UartLink(port=uart_port, baudrate=115200)
+    uart = UartLink(port=uart_port, baudrate=921600)
     can = CanLink(channel=can_channel, interface=can_interface, bitrate=1000000)
     injector = RemoteInjector(uart)
     sniffer = CanSniffer(can)
