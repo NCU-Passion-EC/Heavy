@@ -22,11 +22,11 @@
   [21:29] 8 字节数据       （不足 8 字节前面补 0）
   [29]    CRC8（多项式 0x8C 反射，初值 0x00）
 
-接收帧（适配器 -> 主机，16 字节）：
+接收帧（适配器 -> 主机，16 字节，经实机抓包确认）：
   [0]     0xAA             帧头
   [1]     命令            0x11=接收成功 0x12=发送成功
   [2]     info            bit0~5=数据长度, bit6=扩展帧, bit7=远程帧
-  [3:7]   uint32 BE       CAN ID
+  [3:7]   uint32 LE       CAN ID（小端，实机确认）
   [7:15]  8 字节数据
   [15]    0x55             帧尾
 
@@ -139,14 +139,19 @@ def parse_frames(buffer: bytearray) -> Tuple[List[bytes], bytearray]:
 
 
 def parse_recv_frame(frame: bytes) -> Optional[DamiaoCanFrame]:
-    """解析一帧 16 字节接收帧，返回 DamiaoCanFrame；非接收数据帧返回 None。"""
+    """解析一帧 16 字节接收帧，返回 DamiaoCanFrame；非接收数据帧返回 None。
+
+    真实帧格式（经实机抓包确认）：
+      aa 11 08 <CAN ID 小端 4 字节> <数据 8 字节> 55
+    """
     if len(frame) != 16:
         return None
     cmd = frame[1]
     if cmd != 0x11:  # 只关心"接收成功"帧
         return None
     info = frame[2]
-    can_id = struct.unpack(">I", frame[3:7])[0]
+    # CAN ID 是小端（实机确认）
+    can_id = struct.unpack("<I", frame[3:7])[0]
     data = frame[7:15]
 
     if info != 0:
