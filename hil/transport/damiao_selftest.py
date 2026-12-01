@@ -69,13 +69,13 @@ def test_set_bitrate():
 
 def test_recv_frame():
     print("== 接收帧解析 ==")
-    # 构造一帧 16 字节接收帧：0xAA + 0x11 + info=8 + ID大端 0x201 + 数据 + 0x55
+    # 构造一帧 16 字节接收帧：0xAA + 0x11 + info=8 + ID小端 0x201 + 数据 + 0x55
     import struct
     frame = bytearray(16)
     frame[0] = 0xAA
     frame[1] = 0x11
     frame[2] = 0x08  # dlc=8
-    frame[3:7] = struct.pack(">I", 0x201)
+    frame[3:7] = struct.pack("<I", 0x201)  # 小端
     frame[7:15] = bytes([0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07])
     frame[15] = 0x55
     parsed = parse_recv_frame(bytes(frame))
@@ -95,7 +95,7 @@ def test_stream_parse():
         f[0] = 0xAA
         f[1] = 0x11
         f[2] = 0x08
-        f[3:7] = struct.pack(">I", arb_id)
+        f[3:7] = struct.pack("<I", arb_id)  # 小端
         f[7:15] = bytes([arb_id & 0xFF]) * 8
         f[15] = 0x55
         return bytes(f)
