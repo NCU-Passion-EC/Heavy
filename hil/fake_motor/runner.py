@@ -41,14 +41,18 @@ class FakeMotorRunner:
     """在 CAN 总线上运行假电机。"""
 
     def __init__(self, bus: MotorBus, can_channel: str, can_interface: str = "socketcan",
-                 period: float = 0.001, link=None):
-        from ..transport.can_link import CanLink
+                 period: float = 0.001, link=None, transport: str = "socketcan"):
         self.bus = bus
         self.period = period
-        # 允许注入 link（测试用），否则打开真实 CAN
+        # 允许注入 link（测试用），否则按 transport 类型打开真实 CAN
         if link is not None:
             self._link = link
+        elif transport == "damiao":
+            from ..transport.damiao_link import DamiaoCanLink
+            # 达妙 USB-CAN：串口桥协议，channel 是串口设备名（/dev/ttyACM0）
+            self._link = DamiaoCanLink(port=can_channel, bitrate=1000000)
         else:
+            from ..transport.can_link import CanLink
             self._link = CanLink(channel=can_channel, interface=can_interface,
                                  bitrate=1000000, receive_own=True)
         # 控制帧 ID 集合（用于快速判断一帧是否是发给假电机的控制帧）
@@ -118,17 +122,21 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="假电机 CAN 运行器（方案 B 真机 HIL）")
     ap.add_argument("--board", default="gimbal", choices=["gimbal", "chassis", "full"],
                     help="被测板类型（决定电机拓扑）")
-    ap.add_argument("--can", required=True, help="CAN 通道，如 can0")
-    ap.add_argument("--iface", default="socketcan", help="CAN 接口类型")
+    ap.add_argument("--can", required=True,
+                    help="CAN 通道（socketcan 填 can0/slcan0；达妙填 /dev/ttyACM0）")
+    ap.add_argument("--iface", default="socketcan", help="CAN 接口类型（socketcan/slcan）")
+    ap.add_argument("--transport", default="socketcan", choices=["socketcan", "damiao"],
+                    help="CAN 传输后端：socketcan 或 damiao（达妙 USB-CAN 串口桥）")
     ap.add_argument("--period", type=float, default=0.001, help="模型步进周期（秒）")
     ap.add_argument("--duration", type=float, default=0.0,
                     help="运行 N 秒后自动退出（0=一直运行直到 Ctrl+C）")
     args = ap.parse_args(argv)
 
     bus = build_bus(args.board)
-    print(f"[fake_motor] 板类型={args.board}，电机数={len(bus.models())}")
+    print(f"[fake_motor] 板类型={args.board}，电机数={len(bus.models())}，传输={args.transport}")
 
-    runner = FakeMotorRunner(bus, args.can, args.iface, args.period)
+    runner = FakeMotorRunner(bus, args.can, args.iface, args.period,
+                             transport=args.transport)
     try:
         runner.start()
         start = time.time()
