@@ -42,6 +42,7 @@ def _run_hardware(uart_port, can_channel, can_interface) -> int:
     """跑所有硬件在环用例。"""
     from .cases import remote_to_can
     from .cases import version_frame
+    from .cases import motor_loop
 
     total = 0
     print("\n== 硬件在环用例 ==")
@@ -49,6 +50,7 @@ def _run_hardware(uart_port, can_channel, can_interface) -> int:
     for name, fn in [
         ("遥控→模式→CAN广播", lambda: remote_to_can.run(uart_port, can_channel, can_interface)),
         ("版本帧 0x150 监听", lambda: version_frame.run(can_channel, can_interface)),
+        ("端到端电机闭环（假电机）", lambda: motor_loop.run(uart_port, can_channel, can_interface)),
     ]:
         print(f"\n[case] {name}")
         try:

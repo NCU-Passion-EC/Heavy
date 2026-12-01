@@ -74,3 +74,8 @@ class CanSniffer:
                 return frames[-1]
             time.sleep(0.01)
         return None
+
+    def all_frames_by_id(self) -> dict:
+        """返回 {arb_id: [CanFrame, ...]} 的快照（遍历统计用）。"""
+        with self._lock:
+            return {k: list(v) for k, v in self._frames.items()}
