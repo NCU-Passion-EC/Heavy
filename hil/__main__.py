@@ -1,12 +1,17 @@
 """HIL 统一测试入口：一键跑所有用例，出汇总报告。
 
 用法（在 Code/Heavy 目录下）：
+    # 跑硬件在环用例
     python3 -m hil --uart /dev/ttyUSB0 --can can0 --iface socketcan
+
+    # 启动假电机（方案 B）：让被测板在没有真电机时也能闭环
+    python3 -m hil --fake-motor --board gimbal --can can0
 
 不带参数则只跑离线自测（不碰硬件）。
 """
 import argparse
 import sys
+import time
 
 from .protocol.config import load_config
 
@@ -55,19 +60,57 @@ def _run_hardware(uart_port, can_channel, can_interface) -> int:
     return total
 
 
+def _run_fake_motor(board, can_channel, can_interface, period, duration) -> int:
+    """启动假电机 CAN 运行器（方案 B）。"""
+    from .fake_motor.runner import build_bus, FakeMotorRunner
+    bus = build_bus(board)
+    print(f"\n== 假电机运行器（板={board}，电机数={len(bus.models())}） ==")
+    runner = FakeMotorRunner(bus, can_channel, can_interface, period)
+    try:
+        runner.start()
+        start = time.time()
+        while True:
+            if duration > 0 and time.time() - start >= duration:
+                break
+            time.sleep(0.5)
+            st = runner.stats()
+            print(f"\r  控制帧={st['control_rx']} 反馈帧={st['feedback_tx']}",
+                  end="", flush=True)
+    except KeyboardInterrupt:
+        print("\n  收到中断，退出")
+    finally:
+        runner.stop()
+    st = runner.stats()
+    print(f"\n  结束：控制帧 {st['control_rx']}，反馈帧 {st['feedback_tx']}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="HIL 统一测试入口")
     ap.add_argument("--uart", help="串口设备，如 /dev/ttyUSB0")
     ap.add_argument("--can", help="CAN 通道，如 can0")
     ap.add_argument("--iface", default="socketcan", help="CAN 接口类型")
     ap.add_argument("--offline-only", action="store_true", help="只跑离线自测")
+    # 假电机（方案 B）
+    ap.add_argument("--fake-motor", action="store_true", help="启动假电机 CAN 运行器")
+    ap.add_argument("--board", default="gimbal", choices=["gimbal", "chassis", "full"],
+                    help="假电机被测板类型")
+    ap.add_argument("--period", type=float, default=0.001, help="假电机模型步进周期（秒）")
+    ap.add_argument("--duration", type=float, default=0.0,
+                    help="假电机运行 N 秒后自动退出（0=一直运行）")
     args = ap.parse_args(argv)
 
     # 先加载配置，确认协议配置合法
     cfg = load_config()
     print(f"HIL 测试框架 · 配置：{cfg.name}")
 
-    if args.offline_only or (args.uart is None and args.can is None):
+    if args.fake_motor:
+        if args.can is None:
+            print("错误：假电机需要提供 --can 通道")
+            return 2
+        failed = _run_fake_motor(args.board, args.can, args.iface,
+                                 args.period, args.duration)
+    elif args.offline_only or (args.uart is None and args.can is None):
         failed = _offline_self_test()
     else:
         if args.uart is None or args.can is None:
