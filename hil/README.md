@@ -1,8 +1,9 @@
-# HIL 测试框架 + 调试平台（路线 A：真板 + 上位机）
+# HIL 测试框架 + 调试平台（真板在环 + 假电机）
 
 在真实 STM32 板子上做"硬件在环"测试 + 通用嵌入式调试上位的框架。当前包含：
 - **首条闭环**：上位机注入遥控帧 → 云台真板解析 → CAN2 广播 0x110 → 监听断言。
 - **配置驱动**：协议细节（帧头/CRC/字段布局/CAN ID）进 `hil_config.json`，换工程=换配置。
+- **假电机（路线 B）**：`fake_motor/` 纯 Python 电机模型，被测板不接真电机也能闭环。
 - **本地 Web GUI**：浏览器点按钮测、实时看 CAN 抓帧。
 - **调试平台**：接入主控后看外设实时数据 + Canvas 波形（IMU 姿态、CAN 帧字段）。
 
@@ -16,8 +17,10 @@ hil/
 ├── inject/       注入器：向板子发激励（遥控帧）
 ├── monitor/      监听 + 断言（CAN 监听器、断言库）
 ├── cases/        测试用例
+├── fake_motor/   假电机（路线 B：Python 电机模型，见其 README）
 ├── debug_platform/  调试平台（数据采集 + 波形显示）
 ├── webui.py      测试 GUI（点按钮注入 + 看 CAN）
+├── setup_runner.sh  Zero 3W 环境一键部署脚本（路线 C）
 └── tests_offline.py   离线自测（不碰硬件，验证纯软件层）
 ```
 
@@ -93,6 +96,8 @@ python3 -m hil.debug_platform.demo --port 8000
 
 ## 后续规划
 
-- 路线 B：加第二块 MCU 当"假电机"，测电机闭环与时序。
-- 路线 C：树莓派自托管 runner，接入 GitHub Actions，实现"push 自动 HIL"。
+- 路线 B（已完成）：`hil/fake_motor/` 纯 Python 假电机，让被测板不接真电机
+  也能闭环。见 `hil/fake_motor/README.md`。
+- 路线 C（进行中）：瑞莎 Zero 3W 自托管运行器，先手动跑通真机闭环，
+  再接入 GitHub Actions 自动化。见 `docs/Zero3W-HIL部署.md`。
 - 调试平台增强：波形缩放/暂停、信号导出 CSV、更多外设协议解析。
