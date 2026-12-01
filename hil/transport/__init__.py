@@ -2,5 +2,6 @@
 from .base import Link
 from .uart import UartLink
 from .can_link import CanLink, CanFrame
+from .damiao_link import DamiaoCanLink
 
-__all__ = ["Link", "UartLink", "CanLink", "CanFrame"]
+__all__ = ["Link", "UartLink", "CanLink", "CanFrame", "DamiaoCanLink"]
