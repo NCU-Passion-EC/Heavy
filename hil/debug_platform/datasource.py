@@ -1,117 +1,124 @@
-"""数据源聚合：后台读串口 + CAN，解析成信号，推入 SignalBuffer。
-
-这是调试平台的"数据引擎"：
-  - 串口：MiniPC 帧（pitch/yaw/mode）—— 云台 uart6
-  - CAN：板间广播（0x110 遥控、0x130 裁判、0x150 版本等）—— 按配置解析
-
-用法：
-    from hil.debug_platform.datasource import DataSource
-    src = DataSource(buf, uart_port=..., can_channel=...)
-    src.start()   # 后台线程开始采集
-    ...
-    src.stop()
-"""
+"""Collect decoded telemetry and a bounded journal of received CAN frames."""
+import sys
 import threading
 import time
+from collections import deque
+from importlib import import_module
 
-from .signals import SignalBuffer
 from .minipc_parser import MiniPcParser
 from ..protocol.config import load_config
 from ..protocol.frame_parser import FrameParser
 
 
 class DataSource:
-    def __init__(self, buf: SignalBuffer,
-                 uart_port: str = None,
-                 can_channel: str = None,
-                 can_interface: str = "socketcan"):
+    def __init__(self, buf, uart_port=None, can_channel=None, can_interface="socketcan"):
         self._buf = buf
         self._uart_port = uart_port
         self._can_channel = can_channel
         self._can_interface = can_interface
-        self._running = False
+        self._stop = threading.Event()
+        self._links = []
         self._threads = []
-
+        self._lock = threading.Lock()
+        self._inputs = {}
+        self._can_frames = deque(maxlen=500)
         self._parser = MiniPcParser()
-        self._cfg = load_config()
-        self._frame_parser = FrameParser(self._cfg)
+        self._frame_parser = FrameParser(load_config())
 
-        self._uart = None
-        self._can = None
-
-        # CAN 帧历史（最近 N 帧，供前端列表展示）
-        self._can_frames = []
-        self._can_frames_lock = threading.Lock()
-
-    def start(self) -> None:
-        if self._running:
+    def start(self):
+        if self._threads or self._inputs:
             return
-        self._running = True
-
-        # 串口数据源
+        self._stop.clear()
         if self._uart_port:
-            from ..transport import UartLink
-            self._uart = UartLink(port=self._uart_port, baudrate=115200)
-            threading.Thread(target=self._uart_loop, daemon=True).start()
-
-        # CAN 数据源
+            self._start_input("UART", self._uart_port, "UartLink", self._receive_uart,
+                              port=self._uart_port, baudrate=115200)
         if self._can_channel:
-            from ..transport import CanLink
-            self._can = CanLink(channel=self._can_channel,
-                                interface=self._can_interface, bitrate=1000000)
-            threading.Thread(target=self._can_loop, daemon=True).start()
+            self._start_input("CAN", self._can_channel, "CanLink", self._receive_can,
+                              channel=self._can_channel, interface=self._can_interface,
+                              bitrate=1000000, receive_own=False)
 
-    def _uart_loop(self):
-        while self._running:
+    def _start_input(self, name, device, link_type, receive, **options):
+        with self._lock:
+            self._inputs[name] = {"name": name, "device": device, "error": None}
+        try:
+            transports = import_module("..transport", __package__)
+            link = getattr(transports, link_type)(**options)
+        except Exception as exc:
+            self._set_error(name, str(exc) or type(exc).__name__)
+            return
+        self._links.append(link)
+        thread = threading.Thread(target=self._read, args=(name, link, receive), daemon=True)
+        thread.start()
+        self._threads.append(thread)
+
+    def _set_error(self, name, error):
+        with self._lock:
+            self._inputs[name]["error"] = error
+
+    def _read(self, name, link, receive):
+        failed = False
+        while not self._stop.is_set():
             try:
-                data = self._uart.recv(timeout=0.2)
-                if data:
-                    for sig in self._parser.feed(data):
-                        if sig:
-                            for k, v in sig.items():
-                                self._buf.push(f"imu.{k}", v)
-            except Exception:  # noqa: BLE001
-                time.sleep(0.2)
+                receive(link)
+            except Exception as exc:
+                self._set_error(name, str(exc) or type(exc).__name__)
+                failed = True
+                self._stop.wait(0.25)
+            else:
+                if failed:
+                    self._set_error(name, None)
+                    failed = False
 
-    def _can_loop(self):
-        while self._running:
-            try:
-                frame = self._can.recv_frame(timeout=0.2)
-                if frame is None:
-                    continue
-                parsed = self._frame_parser.parse(frame.arb_id, frame.data)
-                if parsed:
-                    prefix = f"can.0x{frame.arb_id:X}"
-                    for k, v in parsed.items():
-                        self._buf.push(f"{prefix}.{k}", v)
-                # 记录帧历史
-                with self._can_frames_lock:
-                    self._can_frames.append({
-                        "id": frame.arb_id,
-                        "hex": frame.data.hex(" "),
-                        "parsed": parsed,
-                    })
-                    if len(self._can_frames) > 50:
-                        self._can_frames = self._can_frames[-50:]
-            except Exception:  # noqa: BLE001
-                time.sleep(0.2)
+    def _receive_uart(self, link):
+        data = link.recv(timeout=0.2)
+        if data:
+            for signals in self._parser.feed(data):
+                if signals:
+                    stamp = time.time()
+                    for key, value in signals.items():
+                        self._buf.push(f"imu.{key}", value, stamp)
 
-    def recent_can_frames(self) -> list:
-        """最近 CAN 帧列表（供前端）。"""
-        with self._can_frames_lock:
+    def _receive_can(self, link):
+        frame = link.recv_frame(timeout=0.2)
+        if frame is None:
+            return
+        stamp = time.time()
+        try:
+            parsed = self._frame_parser.parse(frame.arb_id, frame.data)
+        except (ValueError, IndexError):
+            parsed = {}
+        with self._lock:
+            self._can_frames.append({
+                "t_ms": stamp * 1000,
+                "id": frame.arb_id,
+                "hex": frame.data.hex(" "),
+                "parsed": parsed,
+                "extended": frame.is_extended,
+            })
+        for key, value in parsed.items():
+            self._buf.push(f"can.0x{frame.arb_id:X}.{key}", value, stamp)
+
+    def status(self):
+        with self._lock:
+            inputs = [item.copy() for item in self._inputs.values()]
+        return {"mode": "live", "label": " / ".join(item["device"] for item in inputs),
+                "inputs": inputs}
+
+    def recent_can_frames(self):
+        with self._lock:
             return list(self._can_frames)
 
     def stop(self):
-        self._running = False
-        for t in self._threads:
-            t.join(timeout=1.0)
-        if self._uart is not None:
+        self._stop.set()
+        for thread in self._threads:
+            thread.join(timeout=0.5)
+        for link in self._links:
             try:
-                self._uart.close()
-            except Exception:  # noqa: BLE001
-                pass
-        if self._can is not None:
-            try:
-                self._can.close()
-            except Exception:  # noqa: BLE001
-                pass
+                link.close()
+            except Exception as exc:
+                print(f"关闭采集设备失败：{exc}", file=sys.stderr)
+        self._threads.clear()
+        self._links.clear()
+        with self._lock:
+            self._inputs.clear()
+            self._can_frames.clear()
