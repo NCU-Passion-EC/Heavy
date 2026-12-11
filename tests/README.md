@@ -41,12 +41,8 @@ make clean
 依赖：gcc、make、`libs/rm-common` 子仓（测试框架 + 协议解码器都从那里来）。
 框架缺失时 Makefile 会直接报错并提示更新子仓。
 
-> **CI 注意**：`libs/rm-common` 是**私有**仓，`actions/checkout` 只能拿到本仓的
-> `github.token`，跨仓拉子模块会失败。所以 `.github/workflows/ci.yml` 里显式写了
-> `token: ${{ secrets.HEAVY }}`：仓库 Settings → Secrets and variables → Actions 里
-> 必须存在名为 `HEAVY` 的 PAT，且有 `Heavy` 与 `rm-common` 两个仓的 **Contents: Read** 权限
-> （checkout 主仓和子模块用的是同一个 token，权限少一个就有一边拉不下来）。
-> token 的值只放 Secrets，任何情况下都不要写进工作流文件。
+> **CI 注意**：`libs/rm-common` 是**公开**仓，`actions/checkout` 用默认的
+> `github.token` 即可匿名拉取子模块，无需额外 PAT；工作流里不要写 `token:`。
 
 当前状态：**4 个套件 / 45 个用例 / 436 条断言**，全部通过。
 
