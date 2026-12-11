@@ -194,22 +194,20 @@ coverage:
 	$(MAKE) CFLAGS="-std=c11 -Wall -Wextra -Werror -O0 -g --coverage" \
 		LDFLAGS="--coverage" test
 	@mkdir -p coverage
-	@lcov --capture --directory . --output-file coverage/coverage.info \
-		--rc lcov_branch_coverage=0 >/dev/null 2>&1 || \
+	@lcov --capture --directory . --output-file coverage/coverage.info >/dev/null 2>&1 || \
 		(echo "lcov 未安装：apt-get install lcov" && exit 1)
-	@# 只保留被测源码，剔除测试/stub/系统头
+	@# 只保留被测源码，剔除测试/stub/系统头。
+	@# lcov 2.x 记录绝对路径，pattern 用 */ 前缀匹配（同时兼容 1.x 的相对路径）。
 	@lcov --extract coverage/coverage.info \
-		'$(PROJ)/Gimbal/APP/*' '$(PROJ)/Manipulator/APP/*' \
-		'$(PROJ)/Custom-Controller/APP/*' '$(COMMON)/algorithm/*' \
-		'$(COMMON)/protocol/*' '$(COMMON)/utility/*' \
-		--output-file coverage/filtered.info \
-		--rc lcov_branch_coverage=0 >/dev/null 2>&1
-	@genhtml coverage/filtered.info --output-directory coverage/html \
-		--rc lcov_branch_coverage=0 >/dev/null 2>&1
+		'*/Gimbal/APP/*' '*/Manipulator/APP/*' \
+		'*/Custom-Controller/APP/*' '*/rm-common/algorithm/*' \
+		'*/rm-common/protocol/*' '*/rm-common/utility/*' \
+		--output-file coverage/filtered.info >/dev/null 2>&1
+	@genhtml coverage/filtered.info --output-directory coverage/html >/dev/null 2>&1
 	@# 抽总行覆盖率到 line-rate.txt，供门禁脚本比较
 	@# lcov --summary 输出形如 "lines......: 59.2% (1052 of 1778 lines)"，
 	@# 这里取 "lines" 那行的第一个百分数
-	@lcov --summary coverage/filtered.info --rc lcov_branch_coverage=0 2>&1 \
+	@lcov --summary coverage/filtered.info 2>&1 \
 		| grep -E '^[[:space:]]*lines' | grep -oE '[0-9]+\.[0-9]+%' | head -1 \
 		| grep -oE '[0-9.]+' > coverage/line-rate.txt
 	@test -s coverage/line-rate.txt || echo "0" > coverage/line-rate.txt

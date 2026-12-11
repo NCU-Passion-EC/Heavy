@@ -42,7 +42,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          token: ${{ secrets.RM_COMMON }}
 
       - name: Static checks and SIL tests
         working-directory: tests
@@ -75,7 +74,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          token: ${{ secrets.HEAVY }}
 
       - name: Install arm-none-eabi toolchain
         run: |
@@ -130,7 +128,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          token: ${{ secrets.HEAVY }}
 
       - name: Install toolchain (for version strings)
         run: |
