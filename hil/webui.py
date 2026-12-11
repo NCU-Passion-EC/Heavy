@@ -64,7 +64,7 @@ def _connect():
     can_iface = STATE["can_interface"]
 
     if uart_port:
-        STATE["uart"] = UartLink(port=uart_port, baudrate=115200)
+        STATE["uart"] = UartLink(port=uart_port, baudrate=921600)
         STATE["injector"] = RemoteInjector(STATE["uart"])
         _log(f"串口已连接：{uart_port}")
     if can_channel:

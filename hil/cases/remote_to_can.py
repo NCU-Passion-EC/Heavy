@@ -9,7 +9,7 @@
 import sys
 import time
 
-from ..transport import UartLink, CanLink
+from ..transport import UartLink, create_can_link
 from ..inject.remote_injector import RemoteInjector
 from ..monitor.can_sniffer import CanSniffer
 from ..monitor import assertors
@@ -19,12 +19,16 @@ from ..protocol.constants import (
 
 
 def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
-        duration: float = 1.5) -> int:
-    """跑「遥控→模式→CAN广播」闭环，返回失败数（0 = 通过）。"""
-    print(f"[HIL] 串口={uart_port}  CAN={can_interface}:{can_channel}")
+        transport: str = "socketcan", duration: float = 1.5) -> int:
+    """跑「遥控→模式→CAN广播」闭环，返回失败数（0 = 通过）。
+
+    transport：can 传输后端（socketcan / damiao）。damiao 时 can_channel
+    是串口设备名（如 /dev/ttyACM0）。
+    """
+    print(f"[HIL] 串口={uart_port}  CAN={transport}:{can_channel}")
 
     uart = UartLink(port=uart_port, baudrate=921600)
-    can = CanLink(channel=can_channel, interface=can_interface, bitrate=1000000)
+    can = create_can_link(transport, can_channel, can_interface, bitrate=1000000)
     injector = RemoteInjector(uart)
     sniffer = CanSniffer(can)
 
@@ -73,13 +77,15 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
 
 def main(argv):
     if len(argv) < 3:
-        print("用法: python -m hil.cases.remote_to_can <串口设备> <CAN通道> [CAN接口]")
+        print("用法: python -m hil.cases.remote_to_can <串口设备> <CAN通道> [CAN接口] [transport]")
         print("  例: python -m hil.cases.remote_to_can /dev/ttyUSB0 can0 socketcan")
+        print("      python -m hil.cases.remote_to_can /dev/ttyUSB0 /dev/ttyACM0 socketcan damiao")
         return 2
     uart_port = argv[0]
     can_channel = argv[1]
     can_interface = argv[2] if len(argv) > 2 else "socketcan"
-    return run(uart_port, can_channel, can_interface)
+    transport = argv[3] if len(argv) > 3 else "socketcan"
+    return run(uart_port, can_channel, can_interface, transport)
 
 
 if __name__ == "__main__":

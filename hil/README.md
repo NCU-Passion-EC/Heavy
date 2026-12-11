@@ -111,4 +111,4 @@ python3 -m unittest discover -s hil/debug_platform -p 'test_*.py'
 - 路线 B（已完成）：`hil/fake_motor/` 纯 Python 假电机，让被测板不接真电机
   也能闭环。见 `hil/fake_motor/README.md`。
 - 路线 C（进行中）：瑞莎 Zero 3W 自托管运行器，先手动跑通真机闭环，
-  再接入 GitHub Actions 自动化。见 `docs/Zero3W-HIL部署.md`。
+  再接入 GitHub Actions 自动化。见 `多仓管理文档汇总/学习过程文档/Zero3W-HIL部署.md`。

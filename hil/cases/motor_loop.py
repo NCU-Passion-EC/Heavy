@@ -26,7 +26,7 @@
 import sys
 import time
 
-from ..transport import UartLink, CanLink
+from ..transport import UartLink, create_can_link
 from ..inject.remote_injector import RemoteInjector
 from ..monitor.can_sniffer import CanSniffer
 from ..monitor import assertors
@@ -39,19 +39,30 @@ CONTROL_IDS = {
     "full": {0x200, 0x1FF, 0x002, 0x003, 0x005, 0x00A, 0x00B},
 }
 
+# 电机反馈帧 ID（按板类型）：与 CONTROL_IDS 严格分离，避免"控制帧也算反馈"的假阳性。
+# 大疆电机反馈 = MasterID（0x201~0x208）；达妙电机反馈 = MasterID 低 8 位
+# （yaw=0x013 / pitch=0x015 / dial=0x006 / 升降=0x06A / 0x06B）。
+FEEDBACK_IDS = {
+    "gimbal": {0x201, 0x202, 0x203, 0x204, 0x206, 0x207, 0x208, 0x013, 0x015, 0x006},
+    "chassis": {0x201, 0x202, 0x203, 0x204, 0x06A, 0x06B},
+    "full": {0x201, 0x202, 0x203, 0x204, 0x206, 0x207, 0x208,
+             0x013, 0x015, 0x006, 0x06A, 0x06B},
+}
+
 
 def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
-        board: str = "gimbal", duration: float = 3.0) -> int:
-    print(f"[HIL] 端到端电机闭环：串口={uart_port} CAN={can_interface}:{can_channel} 板={board}")
+        transport: str = "socketcan", board: str = "gimbal",
+        duration: float = 3.0) -> int:
+    print(f"[HIL] 端到端电机闭环：串口={uart_port} CAN={transport}:{can_channel} 板={board}")
 
     uart = UartLink(port=uart_port, baudrate=921600)
-    can = CanLink(channel=can_channel, interface=can_interface, bitrate=1000000)
+    can = create_can_link(transport, can_channel, can_interface, bitrate=1000000)
     injector = RemoteInjector(uart)
     sniffer = CanSniffer(can)
 
-    # 假电机运行器（后台线程）
+    # 假电机运行器（后台线程）：与 sniffer 用同一 transport
     bus = build_bus(board)
-    motor = FakeMotorRunner(bus, can_channel, can_interface)
+    motor = FakeMotorRunner(bus, can_channel, can_interface, transport=transport)
 
     failures = 0
     try:
@@ -72,8 +83,8 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
             if arb_id in CONTROL_IDS[board]:
                 control_count += len(frames)
                 control_ids_seen.add(arb_id)
-            # 反馈帧：大疆电机 0x201~0x208，达妙电机 0x002/0x006/0x013/0x015 等
-            if 0x201 <= arb_id <= 0x208 or arb_id in (0x002, 0x006, 0x013, 0x015, 0x06A, 0x06B):
+            # 反馈帧：仅按 FEEDBACK_IDS[board] 白名单判定（大疆 MasterID / 达妙 MasterID 低 8 位）
+            if arb_id in FEEDBACK_IDS[board]:
                 feedback_count += len(frames)
                 feedback_ids_seen.add(arb_id)
 
@@ -104,13 +115,14 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
 
 def main(argv):
     if len(argv) < 2:
-        print("用法: python -m hil.cases.motor_loop <串口> <CAN通道> [CAN接口] [板类型]")
+        print("用法: python -m hil.cases.motor_loop <串口> <CAN通道> [CAN接口] [transport] [板类型]")
         return 2
     uart_port = argv[0]
     can_channel = argv[1]
     can_interface = argv[2] if len(argv) > 2 else "socketcan"
-    board = argv[3] if len(argv) > 3 else "gimbal"
-    return run(uart_port, can_channel, can_interface, board)
+    transport = argv[3] if len(argv) > 3 else "socketcan"
+    board = argv[4] if len(argv) > 4 else "gimbal"
+    return run(uart_port, can_channel, can_interface, transport, board)
 
 
 if __name__ == "__main__":

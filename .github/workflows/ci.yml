@@ -41,6 +41,7 @@ jobs:
       matrix: ${{ steps.detect.outputs.matrix }}
       firmware: ${{ steps.detect.outputs.firmware }}
       sil: ${{ steps.detect.outputs.sil }}
+      hil: ${{ steps.detect.outputs.hil }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,6 +91,30 @@ jobs:
         if: needs.changes.outputs.sil == 'true'
         working-directory: tests
         run: make ubsan
+
+  # ------------------------------------------------------------ HIL 离线自测
+  hil-offline:
+    name: HIL offline self-test
+    needs: changes
+    # hil/** 有改动才跑。HIL 框架是纯 Python，不进 SIL 链路，单独一条回归。
+    if: needs.changes.outputs.hil == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # HIL 只依赖 pyserial / python-can，不碰固件工具链
+      - run: pip install pyserial python-can
+
+      # 在仓库根目录跑（hil 是包，-m hil 需要父目录在 path 里）
+      - name: HIL offline self-test
+        run: python3 -m hil --offline-only
 
   # ------------------------------------------------------------ 固件编译
   firmware:

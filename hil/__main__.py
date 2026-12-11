@@ -1,11 +1,15 @@
 """HIL 统一测试入口：一键跑所有用例，出汇总报告。
 
 用法（在 Code/Heavy 目录下）：
-    # 跑硬件在环用例
+    # 跑硬件在环用例（socketcan）
     python3 -m hil --uart /dev/ttyUSB0 --can can0 --iface socketcan
+
+    # 达妙 USB-CAN 串口桥（现场唯一可用链路，Zero 3W 上）
+    python3 -m hil --uart /dev/ttyUSB0 --can /dev/ttyACM0 --transport damiao
 
     # 启动假电机（方案 B）：让被测板在没有真电机时也能闭环
     python3 -m hil --fake-motor --board gimbal --can can0
+    python3 -m hil --fake-motor --board gimbal --can /dev/ttyACM0 --transport damiao
 
 不带参数则只跑离线自测（不碰硬件）。
 """
@@ -38,7 +42,7 @@ def _offline_self_test() -> int:
     return failed
 
 
-def _run_hardware(uart_port, can_channel, can_interface) -> int:
+def _run_hardware(uart_port, can_channel, can_interface, transport) -> int:
     """跑所有硬件在环用例。"""
     from .cases import remote_to_can
     from .cases import version_frame
@@ -48,9 +52,12 @@ def _run_hardware(uart_port, can_channel, can_interface) -> int:
     print("\n== 硬件在环用例 ==")
 
     for name, fn in [
-        ("遥控→模式→CAN广播", lambda: remote_to_can.run(uart_port, can_channel, can_interface)),
-        ("版本帧 0x150 监听", lambda: version_frame.run(can_channel, can_interface)),
-        ("端到端电机闭环（假电机）", lambda: motor_loop.run(uart_port, can_channel, can_interface)),
+        ("遥控→模式→CAN广播",
+         lambda: remote_to_can.run(uart_port, can_channel, can_interface, transport)),
+        ("版本帧 0x150 监听",
+         lambda: version_frame.run(can_channel, can_interface, transport)),
+        ("端到端电机闭环（假电机）",
+         lambda: motor_loop.run(uart_port, can_channel, can_interface, transport)),
     ]:
         print(f"\n[case] {name}")
         try:
@@ -62,12 +69,13 @@ def _run_hardware(uart_port, can_channel, can_interface) -> int:
     return total
 
 
-def _run_fake_motor(board, can_channel, can_interface, period, duration) -> int:
+def _run_fake_motor(board, can_channel, can_interface, transport, period, duration) -> int:
     """启动假电机 CAN 运行器（方案 B）。"""
     from .fake_motor.runner import build_bus, FakeMotorRunner
     bus = build_bus(board)
-    print(f"\n== 假电机运行器（板={board}，电机数={len(bus.models())}） ==")
-    runner = FakeMotorRunner(bus, can_channel, can_interface, period)
+    print(f"\n== 假电机运行器（板={board}，电机数={len(bus.models())}，传输={transport}） ==")
+    runner = FakeMotorRunner(bus, can_channel, can_interface, period,
+                             transport=transport)
     try:
         runner.start()
         start = time.time()
@@ -90,8 +98,10 @@ def _run_fake_motor(board, can_channel, can_interface, period, duration) -> int:
 def main(argv=None):
     ap = argparse.ArgumentParser(description="HIL 统一测试入口")
     ap.add_argument("--uart", help="串口设备，如 /dev/ttyUSB0")
-    ap.add_argument("--can", help="CAN 通道，如 can0")
+    ap.add_argument("--can", help="CAN 通道，如 can0（达妙时填串口设备名，如 /dev/ttyACM0）")
     ap.add_argument("--iface", default="socketcan", help="CAN 接口类型")
+    ap.add_argument("--transport", default="socketcan", choices=["socketcan", "damiao"],
+                    help="CAN 传输后端：socketcan 或 damiao（达妙 USB-CAN 串口桥）")
     ap.add_argument("--offline-only", action="store_true", help="只跑离线自测")
     # 假电机（方案 B）
     ap.add_argument("--fake-motor", action="store_true", help="启动假电机 CAN 运行器")
@@ -111,14 +121,14 @@ def main(argv=None):
             print("错误：假电机需要提供 --can 通道")
             return 2
         failed = _run_fake_motor(args.board, args.can, args.iface,
-                                 args.period, args.duration)
+                                 args.transport, args.period, args.duration)
     elif args.offline_only or (args.uart is None and args.can is None):
         failed = _offline_self_test()
     else:
         if args.uart is None or args.can is None:
             print("错误：硬件测试需要同时提供 --uart 和 --can")
             return 2
-        failed = _run_hardware(args.uart, args.can, args.iface)
+        failed = _run_hardware(args.uart, args.can, args.iface, args.transport)
 
     print()
     if failed == 0:
