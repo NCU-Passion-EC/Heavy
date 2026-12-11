@@ -1,6 +1,6 @@
 # Heavy
 
-南昌大学 Passion 战队 RoboMaster 机器人电控主仓，承载多台机器人的固件工程。公共算法与协议实现抽到子仓 [`rm-common`](https://github.com/NCU-Passion-EC/rm-common)（五层架构），本仓负责各板级工程组织、HAL 适配、任务调度与安全策略。
+南昌大学 Passion 战队 RoboMaster 重装机器人电控主仓，承载各个组成部分的固件工程。公共算法与协议实现抽到子仓 [`rm-common`](https://github.com/NCU-Passion-EC/rm-common)（五层架构），本仓负责各板级工程组织、HAL 适配、任务调度与安全策略。
 
 ## 四板清单
 
