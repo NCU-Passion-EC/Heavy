@@ -13,22 +13,28 @@ from ..transport import UartLink, create_can_link
 from ..inject.remote_injector import RemoteInjector
 from ..monitor.can_sniffer import CanSniffer
 from ..monitor import assertors
-from ..protocol.constants import (
-    REMOTE_DATA_ID, PAUSE_BUTTON_PRESS, decode_remote_broadcast,
-)
+from ..protocol.config import load_config
+from ..protocol.constants import decode_remote_broadcast
 
 
 def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
-        transport: str = "socketcan", duration: float = 1.5) -> int:
+        transport: str = "socketcan", duration: float = 1.5,
+        expect_rate_hz: float = 100.0) -> int:
     """跑「遥控→模式→CAN广播」闭环，返回失败数（0 = 通过）。
 
     transport：can 传输后端（socketcan / damiao）。damiao 时 can_channel
     是串口设备名（如 /dev/ttyACM0）。
     """
-    print(f"[HIL] 串口={uart_port}  CAN={transport}:{can_channel}")
+    cfg = load_config()
+    remote_id = cfg.can_frame_id("remote_broadcast")
+    pause_mode = cfg.mode("PAUSE_BUTTON_PRESS")
+    baudrate = cfg.remote_baudrate()
+    bitrate = cfg.can_bitrate()
 
-    uart = UartLink(port=uart_port, baudrate=921600)
-    can = create_can_link(transport, can_channel, can_interface, bitrate=1000000)
+    print(f"[HIL] 串口={uart_port}@{baudrate}  CAN={transport}:{can_channel}@{bitrate}")
+
+    uart = UartLink(port=uart_port, baudrate=baudrate)
+    can = create_can_link(transport, can_channel, can_interface, bitrate=bitrate)
     injector = RemoteInjector(uart)
     sniffer = CanSniffer(can)
 
@@ -36,32 +42,37 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
     try:
         sniffer.start()
         # 先注入一段时间，让板子收到并进入取头模式
-        print(f"[HIL] 注入 mode_selection={PAUSE_BUTTON_PRESS}（取头模式），持续 {duration}s ...")
+        print(f"[HIL] 注入 mode_selection={pause_mode}（取头模式），持续 {duration}s ...")
         injector.hold(duration, switch_toggle=0, pause_button=1,
                       left_button=0, right_button=0)
 
         # 等板子把 0x110 广播出来
-        frame = sniffer.wait_for(REMOTE_DATA_ID, timeout=2.0)
+        frame = sniffer.wait_for(remote_id, timeout=2.0)
         if frame is None:
-            print("  ✗ 未在 CAN 上监听到 0x110 广播")
+            print(f"  ✗ 未在 CAN 上监听到 0x{remote_id:X} 广播")
             failures += 1
         else:
             d = decode_remote_broadcast(frame.data)
-            print(f"  收到 0x110：mode_selection={d['mode_selection']} "
+            print(f"  收到 0x{remote_id:X}：mode_selection={d['mode_selection']} "
                   f"switch_toggle={d['switch_toggle']} flags=0x{d['status_flags']:02X}")
             # 断言：mode_selection 应该等于注入的 PAUSE_BUTTON_PRESS(2)
-            assertors.check_eq(d["mode_selection"], PAUSE_BUTTON_PRESS,
-                               "0x110 的 mode_selection 应等于注入值")
+            assertors.check_eq(d["mode_selection"], pause_mode,
+                               f"0x{remote_id:X} 的 mode_selection 应等于注入值")
             failures = assertors.report()
 
-        # 频率粗查：0x110 应该 ~100Hz（10ms 一帧），1.5s 大约收到几十帧
-        n = sniffer.count(REMOTE_DATA_ID)
-        print(f"  0x110 帧数（约 {duration}s）：{n}")
+        # 频率判据：0x110 应该 ~100Hz。阈值按 100Hz × 持续时间折算，
+        # 允许一定抖动（≥50% 期望帧数即通过），低于则判失败。
+        n = sniffer.count(remote_id)
+        expected = int(expect_rate_hz * duration)
+        min_ok = expected // 2
+        print(f"  0x{remote_id:X} 帧数（约 {duration}s）：{n}（期望 ≈{expected}，下限 {min_ok}）")
         if n == 0:
             failures += 1
             print("  ✗ 一帧都没收到")
-        elif n < 10:
-            print(f"  ⚠ 帧数偏少({n})，可能 0x110 停发或分频异常，请确认 Gimbal_Remote_Data_Send 已启用")
+        elif n < min_ok:
+            failures += 1
+            print(f"  ✗ 帧数不足({n} < {min_ok})，0x110 可能停发或分频异常，"
+                  f"请确认 Gimbal_Remote_Data_Send 已启用")
 
     finally:
         sniffer.stop()
@@ -69,7 +80,7 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
         uart.close()
 
     if failures == 0:
-        print("[HIL] ✓ 首条闭环通过：遥控注入 -> 0x110 广播 链路正常")
+        print(f"[HIL] ✓ 首条闭环通过：遥控注入 -> 0x{remote_id:X} 广播 链路正常")
     else:
         print(f"[HIL] ✗ {failures} 处失败")
     return failures

@@ -39,6 +39,10 @@ def _offline_self_test() -> int:
         except AssertionError as e:
             failed += 1
             print(f"  ✗ {name}: {e}")
+
+    # 失败模式（离线部分）单独跑，失败计数合并
+    from .cases import failure_modes
+    failed += failure_modes.run_offline()
     return failed
 
 

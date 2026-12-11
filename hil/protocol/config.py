@@ -56,6 +56,30 @@ class Config:
                 return self._data["can_frames"][alt]
         return None
 
+    def can_frame_id(self, name: str) -> int:
+        """按帧的语义名（如 'remote_broadcast'）反查 CAN ID。
+
+        can_frames 段的 key 是 '0x110' 形式，value 里有 name 字段。
+        找不到时返回 None。这是「配置即真相」的关键入口：用例按语义名取 ID，
+        不硬编码数字，改协议只需改 hil_config.json。
+        """
+        for key, info in self._data.get("can_frames", {}).items():
+            if info.get("name") == name:
+                return int(key, 16)
+        return None
+
+    def remote_baudrate(self) -> int:
+        """遥控注入串口的波特率（配置 channels.remote_uart.baudrate）。"""
+        return self._data.get("channels", {}).get("remote_uart", {}).get("baudrate", 921600)
+
+    def can_bitrate(self) -> int:
+        """板间 CAN 的波特率（配置 channels.board_can.bitrate）。"""
+        return self._data.get("channels", {}).get("board_can", {}).get("bitrate", 1000000)
+
+    def mode(self, name: str) -> int:
+        """按模式语义名（如 'PAUSE_BUTTON_PRESS'）取整数值。"""
+        return self._data.get("modes", {}).get(name)
+
 
 def load_config(path: str = None) -> Config:
     """加载配置，默认用 hil/ 下的 hil_config.json。

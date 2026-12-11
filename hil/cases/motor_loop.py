@@ -30,39 +30,47 @@ from ..transport import UartLink, create_can_link
 from ..inject.remote_injector import RemoteInjector
 from ..monitor.can_sniffer import CanSniffer
 from ..monitor import assertors
+from ..protocol.config import load_config
 from ..fake_motor.runner import build_bus, FakeMotorRunner
 
-# 电机控制帧 ID（按板类型）
-CONTROL_IDS = {
-    "gimbal": {0x200, 0x1FF, 0x002, 0x003, 0x005},
-    "chassis": {0x200, 0x00A, 0x00B},
-    "full": {0x200, 0x1FF, 0x002, 0x003, 0x005, 0x00A, 0x00B},
-}
 
-# 电机反馈帧 ID（按板类型）：与 CONTROL_IDS 严格分离，避免"控制帧也算反馈"的假阳性。
-# 大疆电机反馈 = MasterID（0x201~0x208）；达妙电机反馈 = MasterID 低 8 位
-# （yaw=0x013 / pitch=0x015 / dial=0x006 / 升降=0x06A / 0x06B）。
-FEEDBACK_IDS = {
-    "gimbal": {0x201, 0x202, 0x203, 0x204, 0x206, 0x207, 0x208, 0x013, 0x015, 0x006},
-    "chassis": {0x201, 0x202, 0x203, 0x204, 0x06A, 0x06B},
-    "full": {0x201, 0x202, 0x203, 0x204, 0x206, 0x207, 0x208,
-             0x013, 0x015, 0x006, 0x06A, 0x06B},
-}
+def _derive_ids(bus):
+    """从 MotorBus 拓扑推导控制帧 ID 集与反馈帧 ID 集。
+
+    电机拓扑只在 fake_motor/factory.py 定义一次，这里不维护硬编码副本：
+      - 控制帧 ID = MotorSpec.can_id
+      - 反馈帧 ID = MotorSpec.master_id（大疆 MasterID / 达妙 MasterID 低 8 位）
+
+    两者严格分离，避免"控制帧也算反馈"的假阳性。
+    """
+    control_ids = set()
+    feedback_ids = set()
+    for spec, _model in bus.models():
+        control_ids.add(spec.can_id)
+        feedback_ids.add(spec.master_id)
+    return control_ids, feedback_ids
 
 
 def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
         transport: str = "socketcan", board: str = "gimbal",
         duration: float = 3.0) -> int:
-    print(f"[HIL] 端到端电机闭环：串口={uart_port} CAN={transport}:{can_channel} 板={board}")
+    cfg = load_config()
+    baudrate = cfg.remote_baudrate()
+    bitrate = cfg.can_bitrate()
+    print(f"[HIL] 端到端电机闭环：串口={uart_port}@{baudrate} "
+          f"CAN={transport}:{can_channel}@{bitrate} 板={board}")
 
-    uart = UartLink(port=uart_port, baudrate=921600)
-    can = create_can_link(transport, can_channel, can_interface, bitrate=1000000)
+    uart = UartLink(port=uart_port, baudrate=baudrate)
+    can = create_can_link(transport, can_channel, can_interface, bitrate=bitrate)
     injector = RemoteInjector(uart)
     sniffer = CanSniffer(can)
 
     # 假电机运行器（后台线程）：与 sniffer 用同一 transport
     bus = build_bus(board)
     motor = FakeMotorRunner(bus, can_channel, can_interface, transport=transport)
+
+    # 从电机拓扑推导控制/反馈 ID（单一真相，不在 case 里硬编码）
+    control_ids, feedback_ids = _derive_ids(bus)
 
     failures = 0
     try:
@@ -80,11 +88,10 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
         control_ids_seen = set()
         feedback_ids_seen = set()
         for arb_id, frames in sniffer.all_frames_by_id().items():
-            if arb_id in CONTROL_IDS[board]:
+            if arb_id in control_ids:
                 control_count += len(frames)
                 control_ids_seen.add(arb_id)
-            # 反馈帧：仅按 FEEDBACK_IDS[board] 白名单判定（大疆 MasterID / 达妙 MasterID 低 8 位）
-            if arb_id in FEEDBACK_IDS[board]:
+            if arb_id in feedback_ids:
                 feedback_count += len(frames)
                 feedback_ids_seen.add(arb_id)
 

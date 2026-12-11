@@ -68,7 +68,10 @@ class DamiaoCanLink:
         self._ser.timeout = timeout
         try:
             chunk = self._ser.read(64)
-        except serial.SerialException:
+        except (serial.SerialException, OSError):
+            # 设备断开：pyserial 抛 SerialException，USB 直接拔线则可能抛
+            # OSError（Input/output error）。两者都应视为「链路断开」，返回
+            # None 让上层 runner 优雅降级，而不是让采集线程崩溃。
             return None
         if chunk:
             self._buf.extend(chunk)
