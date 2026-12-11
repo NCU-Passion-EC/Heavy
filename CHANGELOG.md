@@ -6,11 +6,49 @@
 
 ---
 
-## 未发布（Unreleased）
+## v0.1.3
+
+开源化准备 + CI/构建体系修复。仓库转 public 前的收尾：补许可证与社区文档、CI 去 PAT、deploy.sh 去敏感、lcov 2.x 兼容。
+
+### 新增
+
+- **开源化配套文档**：新增 `LICENSE`（MIT）、`README.md`、`CONTRIBUTING.md`、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`。
+- **rm-common 子模块同步**：`libs/rm-common` 指针更新到 `2797e02`（rm-common 公开后的最新 main）。
+
+### 修复
+
+- **lcov 2.x 兼容**：删除已废弃的 `--rc lcov_branch_coverage=0`（2.x 升级为 fatal error）；`--extract` 改用 `*/` 前缀 pattern 匹配 geninfo 记录的绝对路径。
+- **tests/README.md**：删除「rm-common 私有仓、必须存在 HEAVY PAT」的过时表述。
+
+### 变更
+
+- **CI 去 PAT**：rm-common 转 public 后删除 3 个 workflow 的 7 处 `token:`，改用默认 `github.token` 匿名拉子模块。
+- **deploy.sh 去敏感**：`REMOTE_HOST/USER/DIR` 改环境变量传入，删除硬编码 IP 与密码提示。
+- 拨盘位置校准为 1.35314；发射参数调整。
+- `.gitignore` 移除 `.workbuddy/` 条目，新增忽略各工程 `.settings` 目录。
+
+---
+
+## v0.1.2
+
+云台版本号 CAN 帧上报 + MANIFEST 输出优化。
 
 ### 新增
 
 - **云台版本号 CAN 帧上报**：云台在板间总线 CAN2 上新增 `0x150` 低频广播（1Hz，`VERSION_TX_DIV=500`），8 字节机读编码携带 `major/minor/patch` + `BUILD_GIT_SHA8` 前 4 字节 + dirty 标志，底盘/机械臂/上位机可据此识别云台固件版本。实现见 `Gimbal_Version_Data_Send()`，测试覆盖见 `case_version_frame`。
+
+### 变更
+
+- **MANIFEST 输出优化**：firmware 扁平化 + 可读尺寸（KB）+ Release 说明改 Markdown。
+- 云台调车改动：摩擦轮中间轮转向 + 0x110 临时停发；发射测试改动。
+
+---
+
+## v0.1.1
+
+### 修复
+
+- **MANIFEST firmware 字段为空**：`size-report.txt` 未随产物上传，导致 MANIFEST 四板 size 缺失；修正产物上传清单。
 
 ---
 

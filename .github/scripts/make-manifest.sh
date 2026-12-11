@@ -106,6 +106,36 @@ with open("MANIFEST.json", "w", encoding="utf-8") as fh:
 
 # 额外生成一份人类可读的 Markdown 摘要，给 GitHub Release 的说明用。
 # 原始 JSON 作为附件下载即可，说明区用表格更直观，不会被 GitHub 挤成单行。
+
+def extract_changelog(tag):
+    """从 CHANGELOG.md 抽取 tag 对应版本的变更段。
+
+    按以下顺序匹配段标题（`## <版本>`）：
+      1. 精确 tag（如 v0.1.3）；
+      2. 去掉预发布后缀的基础版本（v0.1.3-rc1 -> v0.1.3）。
+    抽取该标题之后、下一个 `## ` 标题之前的内容（不含段首标题行）。
+    找不到时返回 None，由调用方回退为不输出 changelog 段。
+    """
+    if not os.path.exists("CHANGELOG.md"):
+        return None
+    text = open("CHANGELOG.md", encoding="utf-8", errors="replace").read()
+    candidates = [tag]
+    base = re.sub(r"[-+](rc|alpha|beta|pre|dev).*$", "", tag)
+    if base and base != tag:
+        candidates.append(base)
+    for c in candidates:
+        m = re.search(r"^##\s+" + re.escape(c) + r"\s*$", text, re.MULTILINE)
+        if not m:
+            continue
+        start = m.end()
+        nxt = re.search(r"^##\s+", text[start:], re.MULTILINE)
+        end = start + nxt.start() if nxt else len(text)
+        body = text[start:end].strip("\n")
+        if body:
+            return body
+    return None
+
+
 def notes():
     L = []
     L.append(f"# Heavy {tag}")
@@ -118,6 +148,12 @@ def notes():
     L.append(f"| rm-common | `{rm_sha[:8]}` |")
     L.append(f"| 构建时间 | {built_at} |")
     L.append("")
+    changelog = extract_changelog(tag)
+    if changelog:
+        L.append("## 本版本变更")
+        L.append("")
+        L.append(changelog)
+        L.append("")
     L.append("## 工具链")
     L.append("")
     L.append(f"- gcc: `{gcc}`")
