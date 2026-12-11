@@ -12,12 +12,12 @@
 #     ./deploy.sh -p <密码>        全自动免密（需装 sshpass，否则首次手动输一次）
 #     ./deploy.sh -h               显示本帮助
 #
-#  首次运行：小 PC 现在是密码登录，脚本会自动帮你装公钥，只需输一次密码 nuc，
-#  之后永久免密。装完还是不放心可以手动验证：ssh nuc@192.168.1.149
+#  首次运行：小 PC 现在是密码登录，脚本会自动帮你装公钥，只需输一次密码，
+#  之后永久免密。装完还是不放心可以手动验证：ssh <用户>@<主机>
 #
 #  换到其它三个工程时：把本文件复制到对应工程根目录，只改下面【配置区】
-#  的 PROJECT_NAME / REMOTE_DIR / JLINK_DEVICE / BOARD_HINT 四个变量即可，
-#  其余逻辑完全不用动。
+#  的 PROJECT_NAME / JLINK_DEVICE / BOARD_HINT 三个变量即可，
+#  目标机信息（REMOTE_USER / REMOTE_HOST / REMOTE_DIR）改用环境变量传入，其余逻辑完全不用动。
 # =============================================================================
 
 # ----------------------------------------------------------------------------
@@ -26,10 +26,10 @@
 PROJECT_NAME="Gimbal"                 # CMake 工程名，决定产物 build/<类型>/<名字>.elf
 BOARD_HINT="云台板"                    # 仅用于打印提示，告诉你该把 J-Link 接到哪块板
 
-REMOTE_USER="nuc"                     # 小 PC 用户名
-REMOTE_HOST="192.168.1.149"           # 小 PC IP
-REMOTE_PORT="22"
-REMOTE_DIR="mcu_code/Gimbal"          # 远端目录（相对小 PC 的 $HOME，脚本会自动创建）
+REMOTE_USER="${REMOTE_USER:-}"        # 小 PC 用户名（必需，环境变量 REMOTE_USER 传入）
+REMOTE_HOST="${REMOTE_HOST:-}"        # 小 PC IP（必需，环境变量 REMOTE_HOST 传入）
+REMOTE_PORT="${REMOTE_PORT:-22}"      # SSH 端口
+REMOTE_DIR="${REMOTE_DIR:-mcu_code/Gimbal}"  # 远端目录（相对小 PC 的 $HOME，脚本会自动创建）
 
 JLINK_DEVICE="STM32F407IG"            # J-Link 器件型号，必须和实际芯片一致
 JLINK_IF="SWD"
@@ -37,10 +37,10 @@ JLINK_SPEED="4000"                    # kHz
 
 BUILD_TYPE="Debug"                    # Debug / Release
 
-# 小 PC 的登录密码（现在就是 nuc）。留空是推荐做法：首次运行会提示你输一次，
+# 小 PC 的登录密码。留空是推荐做法：首次运行会提示你输一次，
 # 脚本自动把公钥装上去，之后永久免密，密码也不会留在脚本里被 git 提交。
-# 如果本机装了 sshpass 且想彻底全自动，可以填上，但注意别把脚本推到公开仓库。
-REMOTE_PASSWORD=""
+# 如果本机装了 sshpass 且想彻底全自动，可以填上，但注意别把密码写进仓库。
+REMOTE_PASSWORD="${REMOTE_PASSWORD:-}"
 # ----------------------------------------------------------------------------
 
 set -uo pipefail
@@ -90,6 +90,9 @@ FLASH_LOG="$LOG_DIR/.deploy-flash.log"
 
 SSH_OPTS=(-p "$REMOTE_PORT" -o BatchMode=yes -o ConnectTimeout=8
           -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR)
+[[ -n "$REMOTE_HOST" && -n "$REMOTE_USER" ]] || \
+    die "缺少目标机配置：请用环境变量传入，例如 REMOTE_HOST=192.168.x.x REMOTE_USER=<用户名> ./deploy.sh"
+
 REMOTE="$REMOTE_USER@$REMOTE_HOST"
 
 # ============================================================================
@@ -145,9 +148,9 @@ ensure_auth() {
             die "首次授权需要在终端里跑"
         fi
         say ""
-        say "  ${B}这一次需要输密码（nuc），之后就再也不用输了${N}"
+        say "  ${B}这一次需要输密码，之后就再也不用输了${N}"
         ssh-copy-id -o StrictHostKeyChecking=accept-new -p "$REMOTE_PORT" "$REMOTE" \
-            || die "ssh-copy-id 失败，确认密码是否为 nuc"
+            || die "ssh-copy-id 失败，请确认密码"
         ok "免密登录已配置"
     fi
 

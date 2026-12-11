@@ -68,11 +68,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # 测试框架与协议解码器都在 rm-common 子仓里；它是私有仓，
-          # checkout 拉子模块时不会自动带上跨仓权限，必须显式给 PAT。
-          # 值只存在仓库 Secrets（Settings → Secrets and variables → Actions）。
+          # 测试框架与协议解码器都在 rm-common 子仓里。两仓已公开，
+          # checkout 用默认 GITHUB_TOKEN 即可拉取子模块，无需额外 PAT。
           submodules: recursive
-          token: ${{ secrets.RM_COMMON }}
 
       # 分层边界 + APP 头文件自包含 + 3 个测试套件（全开 -Werror）
       - name: Static checks and SIL tests
@@ -101,7 +99,6 @@ jobs:
         with:
           # 固件也要子仓：CMakeLists 直接把 libs/rm-common 编进目标
           submodules: recursive
-          token: ${{ secrets.HEAVY }}
 
       # 只用发行版工具链，不引第三方 action：
       #   gcc-arm-none-eabi        交叉编译器
@@ -168,7 +165,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          token: ${{ secrets.HEAVY }}
 
       - name: Run tests with memory and undefined-behavior sanitizers
         working-directory: tests

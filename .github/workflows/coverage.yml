@@ -27,7 +27,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          token: ${{ secrets.RM_COMMON }}
 
       - name: Install lcov
         run: |
