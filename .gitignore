@@ -563,8 +563,6 @@ TAGS
 # Cscope代码浏览工具索引文件
 cscope.*
 
-.workbuddy/
-
 # Python（HIL 测试框架）
 __pycache__/
 *.pyc
