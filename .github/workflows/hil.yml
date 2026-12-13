@@ -47,10 +47,13 @@ jobs:
       HIL_CAN_IFACE: ${{ secrets.HIL_CAN_IFACE || 'socketcan' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install pyserial python-can
+      # 自托管 runner（Zero 3W = Debian 12 + arm64）没有 setup-python 的
+      # 预编译 Python 3.11 包，改用系统 python3（Debian 12 自带 3.11）+ pip。
+      - name: 安装 Python 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pip
+          pip3 install --user pyserial python-can
       - name: 硬件在环：遥控→模式→CAN广播
         run: |
           python3 -m hil \
