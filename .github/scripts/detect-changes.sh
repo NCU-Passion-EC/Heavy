@@ -9,9 +9,11 @@
 #    GITHUB_OUTPUT  由 Actions 注入；本地调试时可留空，结果打到标准输出
 #
 #  输出（写入 $GITHUB_OUTPUT）：
-#    matrix   {"include":[{"project":"Gimbal","mcu":"STM32F407VGT6"}, ...]}
-#             保证非空：只有在 firmware=true 时才被消费
-#    firmware true / false，有没有板子要编（用于 job 级 if，避免空 matrix）
+#    matrix   始终包含四块板，每块带 build=true/false：
+#             build=false 时 job 空转报 success，但 context 仍然上报。
+#             Ruleset 把这些 job 列为必需检查；空 matrix 会让 job 变成 skipped，
+#             check context 不出现，PR 会永远卡在 Expected。
+#    firmware true / false，是否至少有一块板要编（摘要用；job 内按 matrix.build 判断）
 #    sil      true / false，是否跑主机侧测试
 #    summary  一行人话，贴到 job 摘要里方便查「为什么这块板没编」
 #
@@ -100,15 +102,16 @@ if [[ "$build_all" == "true" ]]; then
 fi
 
 # ------------------------------------------------------------ 拼 matrix JSON
+# 四块板始终进入 matrix。真正的按需编译下移到 job 内：build=false 的板子
+# 只跑一个 no-op 步骤并报 success，让 Ruleset 的必需检查有确定结果。
 matrix='{"include":['
 sep=""
 for entry in "${BOARDS[@]}"; do
   name="${entry%%:*}"
   mcu="${entry##*:}"
-  if [[ " ${picked} " == *" ${name} "* ]]; then
-    matrix+="${sep}{\"project\":\"${name}\",\"mcu\":\"${mcu}\"}"
-    sep=","
-  fi
+  if [[ " ${picked} " == *" ${name} "* ]]; then build_json=true; else build_json=false; fi
+  matrix+="${sep}{\"project\":\"${name}\",\"mcu\":\"${mcu}\",\"build\":${build_json}}"
+  sep=","
 done
 matrix+=']}'
 
