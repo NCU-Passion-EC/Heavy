@@ -159,7 +159,7 @@ fi
 # ---------- 3. 配置（注册）runner ----------
 echo
 echo "[3] 注册 runner（仓库=$GH_URL，名字=$RUNNER_NAME，标签=$RUNNER_LABELS）"
-CONFIG_CMD="$RUNNER_DIR/config.sh"
+RUNNER_ABS="$(cd "$RUNNER_DIR" && pwd)"
 CONFIG_ARGS=(
   --url "$GH_URL"
   --token "$GH_TOKEN"
@@ -168,22 +168,23 @@ CONFIG_ARGS=(
   --unattended
   --replace
 )
-echo "$ \"$CONFIG_CMD\" ${CONFIG_ARGS[*]//$GH_TOKEN/***}"
+echo "$ (cd \"$RUNNER_ABS\" && ./config.sh ${CONFIG_ARGS[*]//$GH_TOKEN/***})"
 if [[ $DRY_RUN -eq 1 ]]; then
   echo "  （dry-run：跳过注册）"
 else
-  "$CONFIG_CMD" "${CONFIG_ARGS[@]}"
+  ( cd "$RUNNER_ABS" && ./config.sh "${CONFIG_ARGS[@]}" )
 fi
 
 # ---------- 4. 安装 systemd 服务（开机自启） ----------
 echo
 echo "[4] 安装 systemd 服务（开机自启）"
-SVC_CMD="$RUNNER_DIR/svc.sh"
+# svc.sh 内部用相对路径 ./bin/... 找库，必须在 runner 根目录内执行，
+# 否则报 "Must run from runner root or install is corrupt"。
 if [[ $DRY_RUN -eq 1 ]]; then
-  echo "  将运行：sudo \"$SVC_CMD\" install && sudo \"$SVC_CMD\" start"
+  echo "  将运行：cd $RUNNER_ABS && sudo ./svc.sh install && sudo ./svc.sh start"
 else
-  run_sudo "$SVC_CMD" install
-  run_sudo "$SVC_CMD" start
+  ( cd "$RUNNER_ABS" && run_sudo ./svc.sh install )
+  ( cd "$RUNNER_ABS" && run_sudo ./svc.sh start )
   echo "  已安装并启动 systemd 服务"
 fi
 
