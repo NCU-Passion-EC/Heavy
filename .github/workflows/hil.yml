@@ -48,15 +48,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # 自托管 runner（Zero 3W = Debian 12 + arm64）没有 setup-python 的
-      # 预编译 Python 3.11 包，改用系统 python3（Debian 12 自带 3.11）+ pip。
+      # 预编译 Python 3.11 包，改用系统 python3（Debian 12 自带 3.11）。
+      # Debian 12 是 PEP 668 externally-managed 环境，pip 需走 venv。
       - name: 安装 Python 依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pip
-          pip3 install --user pyserial python-can
+          sudo apt-get install -y python3-venv
+          python3 -m venv .venv
+          .venv/bin/pip install pyserial python-can
       - name: 硬件在环：遥控→模式→CAN广播
         run: |
-          python3 -m hil \
+          .venv/bin/python -m hil \
             --uart "$HIL_UART_PORT" \
             --can "$HIL_CAN_CHANNEL" \
             --transport "$HIL_CAN_TRANSPORT" \
