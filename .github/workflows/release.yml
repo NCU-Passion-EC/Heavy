@@ -156,6 +156,10 @@ jobs:
           # 说明区用人类可读的 Markdown 摘要（RELEASE_NOTES.md），
           # 原始 MANIFEST.json 作为附件下载，避免 GitHub 把 JSON 挤成单行
           TITLE="Heavy ${TAG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::warning::release $TAG 已存在，跳过创建（附件请从 Actions artifacts 下载）"
+            exit 0
+          fi
           gh release create "$TAG" \
             --title "$TITLE" \
             --notes-file RELEASE_NOTES.md \
@@ -163,5 +167,4 @@ jobs:
             artifacts/**/*.elf \
             artifacts/**/*.bin \
             artifacts/**/*.hex \
-            artifacts/**/*.map \
-            || echo "::warning::release 已存在或创建失败，产物仍可从 Actions artifacts 下载"
+            artifacts/**/*.map

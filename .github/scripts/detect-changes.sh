@@ -15,10 +15,11 @@
 #             check context 不出现，PR 会永远卡在 Expected。
 #    firmware true / false，是否至少有一块板要编（摘要用；job 内按 matrix.build 判断）
 #    sil      true / false，是否跑主机侧测试
+#    hil      true / false，是否跑 HIL 离线自测（hil/** 有改动才跑）
 #    summary  一行人话，贴到 job 摘要里方便查「为什么这块板没编」
 #
 #  判定规则：
-#    · 手动触发 / 定时触发 / 拿不到可靠基准提交 → 全量编译 + 跑 SIL
+#    · 手动触发 / 定时触发 / 拿不到可靠基准提交 → 全量编译 + 跑 SIL + 跑 HIL 离线
 #      基准不可靠包括：事件不是 push/PR、before 是全 0（新分支）、
 #      基准提交已被强推掉（rebase 之后 sha 不复存在）
 #    · libs/**（rm-common 子仓指针）、.github/**、.gitmodules 改动 → 全量
@@ -27,6 +28,7 @@
 #    · tests/** 或 SIL 覆盖的四块板的改动 → 跑 SIL
 #      （tests/Makefile 直接把 Gimbal / Manipulator / Custom-Controller / Chassis
 #        的 APP 源码和 BSP 头文件编进主机测试，所以这些改动必须过 SIL）
+#    · hil/** 改动 → 跑 HIL 离线自测（HIL 框架是纯 Python，改它不进 SIL 链路）
 # =============================================================================
 set -euo pipefail
 
@@ -66,14 +68,17 @@ has() { grep -qE "$1" <<<"$changed"; }
 
 build_all=false
 sil=false
+hil=false
 picked=""
 
 if [[ -n "$full_reason" ]]; then
   build_all=true
   sil=true
+  hil=true
 elif has '^(libs/|\.github/|\.gitmodules$)'; then
   build_all=true
   sil=true
+  hil=true
   full_reason="公共部分改动（libs / .github / .gitmodules）"
 else
   for entry in "${BOARDS[@]}"; do
@@ -91,6 +96,10 @@ else
       sil=true
     fi
   done
+
+  if has '^hil/'; then
+    hil=true
+  fi
 fi
 
 if [[ "$build_all" == "true" ]]; then
@@ -117,14 +126,15 @@ matrix+=']}'
 
 # ------------------------------------------------------------------ 输出
 if [[ "$sil" == "true" ]]; then sil_text="跑"; else sil_text="跳过"; fi
+if [[ "$hil" == "true" ]]; then hil_text="跑"; else hil_text="跳过"; fi
 if [[ -n "$picked" ]]; then firmware_text="true"; else firmware_text="false"; fi
 
 if [[ "$build_all" == "true" ]]; then
-  summary="全量编译（${full_reason}）；SIL ${sil_text}"
+  summary="全量编译（${full_reason}）；SIL ${sil_text}；HIL 离线 ${hil_text}"
 elif [[ -z "$picked" ]]; then
-  summary="没有固件需要编译（改动不落在任何板子目录下）；SIL ${sil_text}"
+  summary="没有固件需要编译（改动不落在任何板子目录下）；SIL ${sil_text}；HIL 离线 ${hil_text}"
 else
-  summary="按需编译：${picked# }；SIL ${sil_text}"
+  summary="按需编译：${picked# }；SIL ${sil_text}；HIL 离线 ${hil_text}"
 fi
 
 emit() {
@@ -146,6 +156,7 @@ echo "结论：$summary"
 emit matrix "$matrix"
 emit firmware "$firmware_text"
 emit sil "$sil"
+emit hil "$hil"
 emit summary "$summary"
 
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then

@@ -236,7 +236,7 @@ void Motor_Control(void)
 
 	Gimbal_MiniPC_Data_Send();	// uart6，函数内部有 1/4 分频，2ms 调用 → 约 125Hz
 	Gimbal_Custom_Data_Send();	// can2
-	// Gimbal_Remote_Data_Send();	// can2
+	Gimbal_Remote_Data_Send();	// can2，云台 -> 底盘/机械臂 遥控数据（0x110）
     Gimbal_UI_Data_Send(0, 0, 0, 0 , 0, 0);// 这部分后面调车的时候再来补
     Gimbal_Version_Data_Send();	// can2，内部 1/500 分频 → 1Hz，广播固件版本号 0x150
 

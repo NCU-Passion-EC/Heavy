@@ -200,8 +200,9 @@ coverage:
 	@# lcov 2.x 记录绝对路径，pattern 用 */ 前缀匹配（同时兼容 1.x 的相对路径）。
 	@lcov --extract coverage/coverage.info \
 		'*/Gimbal/APP/*' '*/Manipulator/APP/*' \
-		'*/Custom-Controller/APP/*' '*/rm-common/algorithm/*' \
-		'*/rm-common/protocol/*' '*/rm-common/utility/*' \
+		'*/Custom-Controller/APP/*' '*/Chassis/APP/*' \
+		'*/rm-common/algorithm/*' '*/rm-common/protocol/*' \
+		'*/rm-common/utility/*' \
 		--output-file coverage/filtered.info >/dev/null 2>&1
 	@genhtml coverage/filtered.info --output-directory coverage/html >/dev/null 2>&1
 	@# 抽总行覆盖率到 line-rate.txt，供门禁脚本比较

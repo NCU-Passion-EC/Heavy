@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101419">
+  <title>Heavy / 调试工作台</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/scope.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">∿</div>
+      <div>
+        <span class="wordmark">HEAVY</span>
+        <h1>调试工作台</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="source" class="status" data-state="idle" role="status">等待采集</span>
+      <button id="open" type="button">打开记录</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="save" type="button" class="primary" disabled>保存记录</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="panel signals" aria-labelledby="signals-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="signals-title">信号通道</h2>
+        </div>
+        <span id="signal-count" class="count">0</span>
+      </div>
+      <div class="signal-controls">
+        <input id="signal-search" type="search" aria-label="搜索信号" placeholder="搜索信号…">
+        <div class="selection">
+          <button id="select-all" type="button" class="text-button">勾选全部</button>
+          <button id="select-none" type="button" class="text-button">清空</button>
+        </div>
+      </div>
+      <div id="signal-list" class="signal-list">
+        <p class="empty">还没有信号</p>
+      </div>
+      <div class="signal-footer">
+        <span>输入设备</span>
+        <div id="devices">等待采集</div>
+      </div>
+    </aside>
+
+    <div class="panels">
+      <section class="panel scope-panel" aria-labelledby="scope-title">
+        <div class="panel-heading scope-heading">
+          <div>
+            <h2 id="scope-title">时域波形</h2>
+          </div>
+          <div class="toolbar">
+            <label class="field">时间窗
+              <select id="window">
+                <option value="1000">1 s</option>
+                <option value="5000">5 s</option>
+                <option value="10000" selected>10 s</option>
+                <option value="30000">30 s</option>
+                <option value="60000">60 s</option>
+              </select>
+            </label>
+            <button id="pause" type="button" disabled>暂停</button>
+            <button id="live" type="button" hidden>返回实时</button>
+          </div>
+        </div>
+        <div class="plot">
+          <canvas id="wave" aria-label="多通道波形，左右方向键移动测量游标"></canvas>
+        </div>
+        <div class="timeline">
+          <span id="view-state" class="view-state">等待数据</span>
+          <input id="seek" type="range" min="0" max="1" value="1" step="1" aria-label="回看位置" disabled>
+          <output id="offset" for="seek">实时</output>
+        </div>
+      </section>
+
+      <section class="panel frames-panel" aria-labelledby="frames-title">
+        <div class="panel-heading frames-heading">
+          <div>
+            <h2 id="frames-title">接收帧 <span id="frame-count" class="count">0</span></h2>
+          </div>
+          <div class="toolbar">
+            <input id="frame-search" type="search" aria-label="按 CAN ID 或载荷筛选" placeholder="按 ID 或载荷筛选…">
+            <button id="csv" type="button" disabled>导出 CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">相对时间</th><th scope="col">CAN ID</th><th scope="col">数据</th><th scope="col">解析字段</th></tr></thead>
+            <tbody id="frames"><tr><td colspan="4" class="empty">还没有收到 CAN 帧</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <p id="notice" class="notice" role="status" hidden></p>
+    </div>
+  </main>
+</body>
+</html>
