@@ -8,13 +8,16 @@ name: HIL
 #   - 本 workflow 用 workflow_dispatch 手动触发，不会在普通 push/PR 时误跑；
 #   - 跑硬件用例前，会先跑 hil 的离线自测兜底（不碰硬件，验证框架本身）。
 #
-# 接入步骤（路线 C，待做）：
-#   1. 准备自托管 runner 机器，装 python3 + pyserial + python-can，注册 runner
-#      （标签 hil-runner）。
+# 接入步骤（路线 C 方案 X，一键脚本已就绪）：
+#   1. 在板子上跑环境准备 + runner 注册：
+#        ./hil/setup_runner.sh            # 装依赖 + venv + udev + can0 + 离线自测
+#        ./hil/setup_runner_gh.sh --url https://github.com/<org>/<repo> \
+#            --name zero3w-hil --token <runner 注册 token>
+#      （runner 标签 hil-runner，开机自启，注册后 Settings→Actions→Runners 应见 Idle）
 #   2. 接好真板：USB 转串口 → 云台 VT13（huart1，PB7=RX/PA9=TX，921600），USB-CAN → 云台 CAN2。
-#   3. 在仓库 Settings → Secrets 里配 HIL_UART_PORT、HIL_CAN_CHANNEL。
-#   4. 把下面 jobs.hil.runs-on 从 [hil-runner] 放开（当前用 placeholder 占位，
-#      实际注册 runner 后改标签即可）。
+#   3. 在仓库 Settings → Secrets 配 HIL_UART_PORT、HIL_CAN_CHANNEL（达妙则填 /dev/ttyACM0），
+#      可选 HIL_CAN_TRANSPORT（默认 damiao，现场链路）。
+#   4. 本 workflow 当前用 workflow_dispatch 手动触发；确认稳定后可改成 push/PR 自动触发。
 
 "on":
   workflow_dispatch: {}   # 手动触发；接好 runner 后可改成 push/PR 自动触发
@@ -40,6 +43,8 @@ jobs:
     env:
       HIL_UART_PORT: ${{ secrets.HIL_UART_PORT }}
       HIL_CAN_CHANNEL: ${{ secrets.HIL_CAN_CHANNEL }}
+      HIL_CAN_TRANSPORT: ${{ secrets.HIL_CAN_TRANSPORT || 'damiao' }}
+      HIL_CAN_IFACE: ${{ secrets.HIL_CAN_IFACE || 'socketcan' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,4 +56,5 @@ jobs:
           python3 -m hil \
             --uart "$HIL_UART_PORT" \
             --can "$HIL_CAN_CHANNEL" \
-            --iface socketcan
+            --transport "$HIL_CAN_TRANSPORT" \
+            --iface "$HIL_CAN_IFACE"
