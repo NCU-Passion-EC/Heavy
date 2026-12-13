@@ -5,7 +5,9 @@ name: CI
 #   SIL        主机上跑 APP 层的软件在环测试（秒级，抓状态机/协议错误）
 #   Firmware   用 arm-none-eabi 真编改动到的板子（分钟级，抓编译/链接/内存占用）
 #
-# 按需编译：只动一块板就只编一块板，只改文档就整体跳过，不再每次全量等十几分钟。
+# 按需编译：只动一块板就真编一块板，只改文档就四板空转报 success。
+# SIL / Firmware 这些 job 不能整体跳过：Ruleset 把它们列为必需检查，
+# job 不上报会让 PR 永远卡在 Expected — Waiting for status to be reported。
 # 改动→动作的映射规则全部写在 .github/scripts/detect-changes.sh 里，
 # 加减板子、调整触发阈值只改那一个文件，workflow 本身不用动。
 #
@@ -61,12 +63,16 @@ jobs:
   sil:
     name: SIL (host)
     needs: changes
-    # tests/** 或四块被测板的源码有改动才跑；只改文档时跳过
-    if: needs.changes.outputs.sil == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # 没有相关改动时也要让 job 成功退出：Ruleset 要求这个 context 必须上报。
+      - name: No SIL changes
+        if: needs.changes.outputs.sil != 'true'
+        run: echo "本次无 SIL 相关改动，跳过测试（required check 仍上报 success）"
+
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.sil == 'true'
         with:
           # 测试框架与协议解码器都在 rm-common 子仓里。两仓已公开，
           # checkout 用默认 GITHUB_TOKEN 即可拉取子模块，无需额外 PAT。
@@ -74,12 +80,14 @@ jobs:
 
       # 分层边界 + APP 头文件自包含 + 3 个测试套件（全开 -Werror）
       - name: Static checks and SIL tests
+        if: needs.changes.outputs.sil == 'true'
         working-directory: tests
         run: make check
 
       # UBSan 不需要影子内存，跑得快：移位越界、有符号溢出、非对齐访问
       # 这类问题在板上不会崩，但会静默算错目标角/关节角
       - name: UndefinedBehaviorSanitizer pass
+        if: needs.changes.outputs.sil == 'true'
         working-directory: tests
         run: make ubsan
 
@@ -87,15 +95,19 @@ jobs:
   firmware:
     name: Firmware / ${{ matrix.project }}
     needs: changes
-    # matrix 为空时 fromJSON 会直接报错，所以先用 firmware 这个布尔量挡一层
-    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false        # 各板互相独立，一块挂了另外几块照样给出结论
       matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
+      # 没有板级改动时也要让 job 成功退出：Ruleset 要求这个 context 必须上报。
+      - name: No board changed
+        if: matrix.build == false
+        run: echo "本次无板级改动，跳过编译（required check 仍上报 success）"
+
       - uses: actions/checkout@v4
+        if: matrix.build == true
         with:
           # 固件也要子仓：CMakeLists 直接把 libs/rm-common 编进目标
           submodules: recursive
@@ -105,6 +117,7 @@ jobs:
       #   libnewlib-arm-none-eabi  newlib（syscalls/printf 链接需要）
       #   ninja-build              CMakePresets 里指定的生成器
       - name: Install arm-none-eabi toolchain
+        if: matrix.build == true
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
@@ -117,16 +130,19 @@ jobs:
       # CMakePresets.json 里的预设：Ninja + cmake/gcc-arm-none-eabi.cmake，
       # 各板自己的 -mcpu/-mfpu 都在工具链文件里，这里不需要额外传参。
       - name: Configure
+        if: matrix.build == true
         working-directory: ${{ matrix.project }}
         run: cmake --preset Debug -B build/ci
 
       - name: Build
+        if: matrix.build == true
         working-directory: ${{ matrix.project }}
         run: cmake --build build/ci --parallel
 
       # 链接完立刻看内存占用：FLASH/RAM 快满时这里会先暴露出来，
       # 比烧进去跑飞了再查省事
       - name: Size report
+        if: matrix.build == true
         working-directory: ${{ matrix.project }}
         run: |
           echo "${{ matrix.project }} (${{ matrix.mcu }})"
@@ -134,6 +150,7 @@ jobs:
 
       # .elf 只适合调试器加载；产出 .bin/.hex 方便直接烧录
       - name: Pack binaries
+        if: matrix.build == true
         working-directory: ${{ matrix.project }}
         run: |
           cd build/ci
@@ -145,6 +162,7 @@ jobs:
           ls -la ./*.elf ./*.bin ./*.hex ./*.map
 
       - name: Upload firmware
+        if: matrix.build == true
         uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.project }}
