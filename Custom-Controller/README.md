@@ -34,7 +34,7 @@ CRC8 / CRC16 由 `RM_Frame_Pack()` 内部的 `RM_CRC8_Append()` / `RM_CRC16_Appe
 | 19–22 | 12–15 | 4 | `angle[3]` pitch3 | float32 小端 | `Pitch3_Motor.output_total_angle_rad` |
 | 23–26 | 16–19 | 4 | `angle[4]` roll1 | float32 小端 | `Roll1_Motor.total_angle_rad` |
 | 27–30 | 20–23 | 4 | `angle[5]` roll2 | float32 小端 | `Roll2_Motor.total_angle_rad` |
-| 0x1F–0x22 | 24–27 | 4 | `angle[6]` 夹爪 | float32 小端 | `Clamp_Pos_Delta`，rad |
+| 0x1F–0x22 | 24–27 | 4 | `angle[6]` 预留位 | float32 小端 | 固定 `0`（夹爪已改键盘控制，不再经此上传） |
 | 0x23–0x42 | 28–59 | 32 | reserved | uint8_t[32] | 全 `0x00`，留扩展 |
 
 接收方向（机器人 → 自定义终端）走 **0x0310**，由 `RM_Parser_Push()` 流式拼帧、校验后存入 `Arm_Pack.data`，其余命令码忽略。
@@ -63,7 +63,7 @@ CRC8 / CRC16 由 `RM_Frame_Pack()` 内部的 `RM_CRC8_Append()` / `RM_CRC16_Appe
 ```
 
 - `A5 3C 00` → 长度 60；`00` → seq；`A6` → CRC8；`11 03` → 0x0311
-- 7 个角度：`0.035282 / 0.015577 / 0.139793 / 0.108143 / 0.016874 / -6.283185 / 0.000000`
+- 前 6 个关节角：`0.035282 / 0.015577 / 0.139793 / 0.108143 / 0.016874 / -6.283185`，第 7 个预留位：`0.000000`
 - `0x23–0x42` 32 字节全 0 → reserved；末 `FB D3` → CRC16 = `0xD3FB`
 
 ## 五、接线 / 抓包前必查

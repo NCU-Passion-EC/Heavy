@@ -23,6 +23,11 @@
 #define PITCH1_2_INIT_ANGLE	0.161f	// pitch1杆和pitch2杆自然放置时的夹角，rad
 #define PITCH2_3_INIT_ANGLE	3.491f	// pitch2杆和pitch3杆自然放置时的夹角，rad
 
+/* 偏转角：与 Manipulator/APP/Inc/motor_control.h 保持同源（同一版机械设计）。
+   两文件参数必须一起评审变更，勿只改一边。 */
+#define PITCH1_Z1_DEFLECTION	0.000f	// pitch1轴到负载质心连线与pitch1轴和pitch2轴连线的偏移角，rad
+#define PITCH2_Z2_DEFLECTION	0.000f	// pitch2轴到负载质心连线与pitch2轴和pitch3轴连线的偏移角，rad
+
 typedef struct
 {
     float pitch1;

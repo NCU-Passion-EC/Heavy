@@ -15,7 +15,7 @@
    自然布局刚好 60 字节，用静态断言保证；不套 packed，float 访问保持 4 字节对齐 */
 typedef struct
 {
-	float angle[ARM_ANGLE_NUM];		// yaw / pitch1 / pitch2 / pitch3 / roll1 / roll2 / 夹爪，单位 rad
+	float angle[ARM_ANGLE_NUM];		// yaw / pitch1 / pitch2 / pitch3 / roll1 / roll2 / 预留位，单位 rad
 	uint8_t reserved[ARM_TX_DATA_LEN - ARM_ANGLE_NUM * 4];
 } Arm_Custom_Data_t;
 
@@ -33,7 +33,8 @@ extern uint8_t Arm_Tx_Buffer[ARM_TX_LEN];
 extern Arm_Custom_Data_t Arm_Tx_Data;
 extern Arm_Pack_t	Arm_Pack;
 extern uint8_t Arm_Tx_Seq;
-extern float   Clamp_Pos_Delta;   /* 夹爪关节角，由 Clamp_Target_Get() 换算后送进 0x0311 */
+extern float   Clamp_Pos_Delta;   /* 夹爪关节角，由 Clamp_Target_Get() 换算；当前夹爪已改键盘控制，
+                                    不再写入 0x0311 的 angle[6]，该位作为预留位固定发 0 */
 
 void Arm_Comm_Init(void);
 void Arm_Conversion(uint8_t* Data, uint16_t Len, Arm_Pack_t* Pack);
