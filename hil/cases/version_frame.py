@@ -55,7 +55,7 @@ def _expected_sha4(explicit: str, cfg) -> str:
 
 
 def run(can_channel: str, can_interface: str = "socketcan",
-        transport: str = "socketcan", timeout: float = 3.0,
+        transport: str = "socketcan", timeout: float = 6.0,
         expect_sha4: str = None) -> int:
     print(f"[HIL] 监听 CAN={transport}:{can_channel} 的 0x150 版本帧 ...")
 

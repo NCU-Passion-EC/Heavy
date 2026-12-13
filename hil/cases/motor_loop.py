@@ -61,19 +61,26 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
           f"CAN={transport}:{can_channel}@{bitrate} 板={board}")
 
     uart = UartLink(port=uart_port, baudrate=baudrate)
-    can = create_can_link(transport, can_channel, can_interface, bitrate=bitrate)
     injector = RemoteInjector(uart)
-    sniffer = CanSniffer(can)
 
-    # 假电机运行器（后台线程）：与 sniffer 用同一 transport
+    # 达妙 USB-CAN 是独占串口，sniffer 和假电机 runner 不能各开一个串口句柄
+    # （会抢帧）。这里用 FanoutCanLink 单点接收、多路广播，两个消费者共享
+    # 同一份帧流。socketcan 场景下同样成立，等价于各开各的但更省。
+    from ..transport.fanout import FanoutCanLink
+    hub = FanoutCanLink(transport, can_channel, can_interface, bitrate=bitrate)
+    sniffer = CanSniffer(hub.subscribe())
+
+    # 假电机运行器（后台线程）：与 sniffer 共享同一 hub 的帧流
     bus = build_bus(board)
-    motor = FakeMotorRunner(bus, can_channel, can_interface, transport=transport)
+    motor = FakeMotorRunner(bus, can_channel, can_interface, transport=transport,
+                            link=hub.subscribe())
 
     # 从电机拓扑推导控制/反馈 ID（单一真相，不在 case 里硬编码）
     control_ids, feedback_ids = _derive_ids(bus)
 
     failures = 0
     try:
+        hub.start()
         sniffer.start()
         motor.start()
 
@@ -96,7 +103,19 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
                 feedback_ids_seen.add(arb_id)
 
         print(f"  观察到的控制帧：{control_count} 帧（ID {[hex(x) for x in sorted(control_ids_seen)]}）")
-        print(f"  观察到的反馈帧：{feedback_count} 帧（ID {[hex(x) for x in sorted(feedback_ids_seen)]}）")
+
+        # 反馈帧判定按 transport 区分：
+        #  - socketcan：内核态、receive_own 生效，sniffer 能看到假电机发的反馈帧，
+        #    直接数 sniffer 里的反馈帧即可。
+        #  - damiao：达妙串口桥不回环自己发出的帧（没有 receive_own），sniffer
+        #    永远看不到反馈帧。此时闭环判据改为「runner 是否成功发出反馈帧」，
+        #    由 FakeMotorRunner 的 feedback_tx 计数给出。
+        st = motor.stats()
+        if transport == "damiao":
+            feedback_count = st["feedback_tx"]
+            print(f"  假电机发出的反馈帧：{feedback_count} 帧（达妙桥不回环，看发送侧计数）")
+        else:
+            print(f"  观察到的反馈帧：{feedback_count} 帧（ID {[hex(x) for x in sorted(feedback_ids_seen)]}）")
 
         assertors.reset()
         assertors.check(control_count > 0, "应观察到被测板发出的电机控制帧")
@@ -104,13 +123,12 @@ def run(uart_port: str, can_channel: str, can_interface: str = "socketcan",
         failures = assertors.report()
 
         # 打印假电机运行器的统计
-        st = motor.stats()
         print(f"  假电机运行器：控制帧收 {st['control_rx']}，反馈帧发 {st['feedback_tx']}")
 
     finally:
         motor.stop()
         sniffer.stop()
-        can.close()
+        hub.close()
         uart.close()
 
     if failures == 0:
