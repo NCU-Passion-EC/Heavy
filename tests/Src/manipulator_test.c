@@ -3,13 +3,8 @@
  * @file    manipulator_test.c
  * @brief   Manipulator 机械臂：ESP32 手柄解包 + 模式切换 在环测试
  ******************************************************************************
- * @note    被测源码：Manipulator/APP/Src/esp32_receive.c（17 字节定长帧解析）
- *                Manipulator/APP/Src/mode_manager.c（A/B/X 三键切模式）
- *
- *          这里刻意做成"字节流 -> 手柄 -> 模式"的完整链路：
- *          测试自己按协议字节图组帧（不进被测代码），丢给 Esp32_Conversion，
- *          再跑 Mode_Manager，最后断言模式与电机开关。
- *          这样一旦 ESP32 侧改了字段顺序或 CRC 参数，这里第一时间就会红。
+ * @note    单帧用例通过 bsp_usart.c 的真实回调喂入字节，验证解包、输入时效、
+ *          模式和关节目标。连帧等解析器边界用例直接调用 Esp32_Conversion。
  *
  *          为什么值得测：
  *            · 手柄解包错一位 = 摇杆方向错乱、按键不响应，但代码"看起来没报错"；
@@ -22,6 +17,7 @@
 #include <string.h>
 
 #include "bsp_usart.h"      /* Remote_Pack（图传 0x0311 里的七个关节角） */
+#include "crc_check.h"
 #include "esp32_receive.h"
 #include "mode_manager.h"
 #include "motor_config.h"
@@ -140,6 +136,8 @@ static void case_reject_bad_frames(void)
     CHECK_INT(Esp32_Pack.key.a, 1);
 
     world_manipulator_drain();
+    const uint32_t last_good = Remote_Update_Time;
+    world_manipulator_run(1);
 
     /* CRC 错一字节 */
     esp32_encode(frame, 2U, 0, 0, 0, 0, 0U, 0U, ESP32_BTN_B, 0U);
@@ -155,16 +153,88 @@ static void case_reject_bad_frames(void)
     frame[1] = 0x56U;
     CHECK_INT(Esp32_Frame_Is_Valid(frame, ESP32_FRAME_LEN), 0);
     CHECK_INT(Esp32_Conversion(frame, ESP32_FRAME_LEN, &Esp32_Pack), 0);
+    world_manipulator_feed(frame, ESP32_FRAME_LEN);
 
     /* 长度不足：连一帧都凑不齐 */
     esp32_encode(frame, 4U, 0, 0, 0, 0, 0U, 0U, ESP32_BTN_X, 0U);
     CHECK_INT(Esp32_Frame_Is_Valid(frame, ESP32_FRAME_LEN - 1U), 0);
     CHECK_INT(Esp32_Conversion(frame, ESP32_FRAME_LEN - 1U, &Esp32_Pack), 0);
+    world_manipulator_feed(frame, ESP32_FRAME_LEN - 1U);
+    CHECK_INT(Esp32_Rx_Err_Cnt, 3);
+    CHECK_INT(Remote_Update_Time, last_good);
 
     /* 空指针 */
     CHECK_INT(Esp32_Conversion(NULL, 17U, &Esp32_Pack), 0);
     CHECK_INT(Esp32_Conversion(frame, 17U, NULL), 0);
     CHECK_INT(Esp32_Frame_Is_Valid(NULL, 17U), 0);
+}
+
+static void case_bad_frames_do_not_extend_input(void)
+{
+    uint8_t frame[ESP32_FRAME_LEN];
+    world_manipulator_reset();
+    world_manipulator_control_init();
+    CHECK_NEAR(Remote_Input_Get_Scale(), 0.0f, 1e-6f);
+    const float start = Roll2.target_pos;
+    esp32_encode(frame, 1U, 32767, 0, 0, 0, 0U, 0U, ESP32_BTN_X, ESP32_FLAG_ONLINE);
+    world_manipulator_feed(frame, sizeof(frame));
+    Mode_Manager();
+    CHECK_INT(Mode_Get(), HANDLE_MODE);
+    const uint32_t last_good = HAL_GetTick();
+    CHECK_INT(Remote_Update_Time, last_good);
+
+    /* 250 Hz 持续收到等长坏帧。保留上一帧，但它的权重必须按原时限衰减。 */
+    frame[ESP32_OFF_CRC] ^= 1U;
+    float held = 0.0f;
+    for (unsigned ms = 2U; ms <= 200U; ms += 2U) {
+        world_manipulator_run_control(1);
+        if (ms % 4U == 0U) world_manipulator_feed(frame, sizeof(frame));
+        if (ms == 78U) CHECK_NEAR(Remote_Input_Get_Scale(), 1.0f, 1e-6f);
+        if (ms == 80U) CHECK_NEAR(Remote_Input_Get_Scale(), 0.95f, 1e-6f);
+        if (ms == 120U) {
+            CHECK_NEAR(Remote_Input_Get_Scale(), 0.0f, 1e-6f);
+            held = Roll2.target_pos;
+        }
+    }
+    CHECK_INT(Esp32_Rx_Frame_Cnt, 1);
+    CHECK_INT(Esp32_Rx_Err_Cnt, 50);
+    CHECK_INT(Remote_Update_Time, last_good);
+    CHECK(held > start);
+    CHECK_NEAR(Roll2.target_pos, held, 1e-6f);
+
+    /* 坏帧处理后 DMA 仍可接收，下一帧有效反向输入恢复控制。 */
+    esp32_encode(frame, 2U, -32767, 0, 0, 0, 0U, 0U, ESP32_BTN_X, ESP32_FLAG_ONLINE);
+    world_manipulator_feed(frame, sizeof(frame));
+    CHECK_INT(Remote_Update_Time, HAL_GetTick());
+    world_manipulator_run_control(1);
+    CHECK_NEAR(Remote_Input_Get_Scale(), 1.0f, 1e-6f);
+    CHECK_NEAR(Roll2.target_pos, held - 0.001f, 1e-6f);
+}
+
+static void case_vt13_does_not_revive_pad(void)
+{
+    uint8_t frame[ESP32_FRAME_LEN];
+    uint8_t vt13[VT13_RX_LEN] = {0xA9, 0x53, 123};
+    world_manipulator_reset();
+    esp32_encode(frame, 1U, 32767, 0, 0, 0, 0U, 0U, ESP32_BTN_X, ESP32_FLAG_ONLINE);
+    world_manipulator_feed(frame, sizeof(frame));
+    const uint32_t last_good = Remote_Update_Time;
+    world_manipulator_run_control(60);
+    CHECK_NEAR(Remote_Input_Get_Scale(), 0.0f, 1e-6f);
+
+    /* 键鼠切到停止后，调试口切回 ST_LEFT 也不能再触发过期的 X 键。 */
+    Remote_Pack.rc.switch_toggle = ST_RIGHT;
+    Remote_Pack.key.v = KEY_PRESSED_OFFSET_B;
+    Mode_Manager();
+    CHECK_INT(Mode_Get(), STOP_MODE);
+    Append_CRC16_Check_Sum(vt13, sizeof(vt13));
+    world_manipulator_feed_vt13(vt13, sizeof(vt13));
+    CHECK_INT(Remote_Pack.rc.ch0, 123);
+    CHECK_INT(Remote_Pack.rc.switch_toggle, ST_LEFT);
+    CHECK_INT(Remote_Update_Time, last_good);
+    world_manipulator_run_control(1);
+    CHECK_NEAR(Remote_Input_Get_Scale(), 0.0f, 1e-6f);
+    CHECK_INT(Mode_Get(), STOP_MODE);
 }
 
 static void case_multi_frame_and_resync(void)
@@ -309,6 +379,7 @@ static void case_offline_pad_keeps_mode(void)
     /* 手柄在线且按了 A */
     esp32_encode(frame, 1U, 0, 0, 0, 0, 0U, 0U, ESP32_BTN_A, ESP32_FLAG_ONLINE);
     world_manipulator_feed(frame, ESP32_FRAME_LEN);
+    const uint32_t last_good = Remote_Update_Time;
     world_manipulator_run(1);
     CHECK_INT(Mode_Get(), CUSTOM_MODE);
 
@@ -320,6 +391,15 @@ static void case_offline_pad_keeps_mode(void)
     world_manipulator_run(20);
 
     CHECK_INT(Esp32_Pack.online, 0);
+    CHECK_INT(Mode_Get(), CUSTOM_MODE);
+
+    /* 即使离线状态帧带有非零残留，也不能当成新的手柄命令。 */
+    esp32_encode(frame, 3U, 32767, 0, 0, 0, 0U, 0U, ESP32_BTN_X, 0U);
+    world_manipulator_feed(frame, sizeof(frame));
+    Remote_Input_Scale_Update();
+    Mode_Manager();
+    CHECK_INT(Remote_Update_Time, last_good);
+    CHECK_NEAR(Remote_Input_Get_Scale(), 0.0f, 1e-6f);
     CHECK_INT(Mode_Get(), CUSTOM_MODE);
 }
 
@@ -495,6 +575,8 @@ int main(void)
 
     TEST_CASE("17 字节帧解包：摇杆/扳机/按键/方向键") { case_decode_frame(); }
     TEST_CASE("坏 CRC / 坏帧头 / 长度不足被拒")       { case_reject_bad_frames(); }
+    TEST_CASE("连续坏帧不延长手柄输入，合法帧恢复")   { case_bad_frames_do_not_extend_input(); }
+    TEST_CASE("调试串口不能让过期手柄输入恢复")       { case_vt13_does_not_revive_pad(); }
     TEST_CASE("连帧解包与错位行为")                   { case_multi_frame_and_resync(); }
     TEST_CASE("A/B/X 切模式（走完整字节链路）")       { case_mode_by_buttons(); }
     TEST_CASE("组合键互斥，模式不抖动")               { case_mode_buttons_mutually_exclusive(); }

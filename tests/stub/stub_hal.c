@@ -15,11 +15,20 @@ CAN_HandleTypeDef hcan1 = { 1U };
 CAN_HandleTypeDef hcan2 = { 2U };
 CAN_HandleTypeDef hcan3 = { 3U };
 
-UART_HandleTypeDef huart1 = { 1U };
-UART_HandleTypeDef huart2 = { 2U };
-UART_HandleTypeDef huart3 = { 3U };
-UART_HandleTypeDef huart6 = { 6U };
-UART_HandleTypeDef huart8 = { 8U };
+UART_HandleTypeDef huart1 = { .Instance = 1U };
+UART_HandleTypeDef huart2 = { .Instance = 2U };
+UART_HandleTypeDef huart3 = { .Instance = 3U };
+UART_HandleTypeDef huart5 = { .Instance = 5U };
+UART_HandleTypeDef huart6 = { .Instance = 6U };
+UART_HandleTypeDef huart7 = { .Instance = 7U };
+UART_HandleTypeDef huart8 = { .Instance = 8U };
+
+HAL_StatusTypeDef HAL_UARTEx_ReceiveToIdle_DMA(UART_HandleTypeDef *huart, uint8_t *data, uint16_t size)
+{
+    huart->pRxBuffPtr = data;
+    huart->RxXferSize = size;
+    return HAL_OK;
+}
 
 static uint32_t s_tick;
 

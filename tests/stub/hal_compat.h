@@ -31,7 +31,14 @@ typedef struct
 typedef struct
 {
     uint32_t Instance;
+    uint32_t RxEventType;
+    uint32_t ErrorCode;
+    uint8_t *pRxBuffPtr;
+    uint16_t RxXferSize;
 } UART_HandleTypeDef;
+
+#define HAL_UART_RXEVENT_TC   0U
+#define HAL_UART_RXEVENT_IDLE 2U
 
 /* 只有 communication.c 会看返回值以外的部分：它用 DMA 发视觉帧，
  * 主机侧不需要真发，给个成功就好（帧内容从 minipc_tx 直接读）。 */
@@ -50,11 +57,17 @@ extern CAN_HandleTypeDef hcan3;
 extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
 extern UART_HandleTypeDef huart3;
+extern UART_HandleTypeDef huart5;
 extern UART_HandleTypeDef huart6;
+extern UART_HandleTypeDef huart7;
 extern UART_HandleTypeDef huart8;
 
 /** @brief HAL 时基。由测试通过 stub_tick_set()/stub_tick_advance() 驱动 */
 uint32_t HAL_GetTick(void);
+
+/* 记录 DMA 接收缓冲区，由测试填入字节后调用真实的 BSP 回调。 */
+HAL_StatusTypeDef HAL_UARTEx_ReceiveToIdle_DMA(UART_HandleTypeDef *huart, uint8_t *data, uint16_t size);
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size);
 
 /** @brief 串口 DMA 发送替身：只计数，不真发 */
 HAL_StatusTypeDef HAL_UART_Transmit_DMA(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t Size);
