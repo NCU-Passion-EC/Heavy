@@ -19,10 +19,10 @@ tests/
 │   └── world_arm.h
 └── Src/
     ├── world_gimbal.c        遥控器 / IMU / 视觉 / 电机反馈 / 任务推进
-    ├── world_manipulator.c   Remote_Pack + 字节流喂入
+    ├── world_manipulator.c   模拟 UART5 / UART7 接收事件，推进控制周期
     ├── world_arm.c           七个关节反馈 + DMA 发送录制
     ├── gimbal_test.c         Mode_Manager + Monitor + Motor_Control + communication
-    ├── manipulator_test.c    esp32_receive + Mode_Manager
+    ├── manipulator_test.c    bsp_usart + esp32_receive + Mode_Manager + Motor_Config_Update
     └── arm_link_test.c       manipulator_comm（含与 rm-common 的跨仓闭环）
 ```
 
@@ -44,12 +44,12 @@ make clean
 > **CI 注意**：`libs/rm-common` 是**公开**仓，`actions/checkout` 用默认的
 > `github.token` 即可匿名拉取子模块，无需额外 PAT；工作流里不要写 `token:`。
 
-当前状态：**4 个套件 / 46 个用例 / 446 条断言**，全部通过。
+当前状态：**4 个套件 / 48 个用例 / 472 条断言**，全部通过。
 
 | 套件 | 被测源码 | 关注点 |
 | --- | --- | --- |
 | `gimbal_test` | `Gimbal/APP/Src/{mode_manager,monitor,motor_config,motor_control,communication}.c` | 三档控制映射、取头模式（云台两轴带电 + 2006 导轨/夹爪开、发射电机关）、遥控断联强制停机、单发门控（**两级共 6 个摩擦轮全部到速才供弹**）、堵转→反转→扣弹、pitch 限位、自瞄 yaw 跨 ±π 缠绕、停止模式发零扭矩帧（含 2006 零电流帧）、两级摩擦轮电流落到各自 CAN 帧；通信层覆盖视觉帧 CRC16 收发（长度/空指针/帧头/帧尾/数据位/CRC 字节序六类拒绝）、0x110/0x140 的逐字节布局、10bit×6 角度打包与饱和、以及三条广播的分频周期 |
-| `manipulator_test` | `Manipulator/APP/Src/{esp32_receive,mode_manager}.c` | 17 字节手柄帧解包、坏 CRC/帧头/长度拒绝、连帧、A/B/X 切模式、组合键互斥、电机开关跟随模式 |
+| `manipulator_test` | `Manipulator/BSP/Src/bsp_usart.c`、`Manipulator/APP/Src/{esp32_receive,mode_manager,motor_config}.c` | 17 字节手柄帧解包、坏 CRC/帧头/长度拒绝、连帧、输入衰减与恢复、调试口隔离、A/B/X 模式互斥、电机开关与目标平滑 |
 | `arm_link_test` | `Custom-Controller/APP/Src/manipulator_comm.c` | 0x0311 帧逐字节布局、**打包 → 云端解码的跨仓闭环**、20ms 限频与 DMA 忙保护、0x0310 补零/截断/分片、夹爪换算。第 7 个 float（index 6）已改预留位，断言必须恒为 0 |
 | `chassis_test` | `Chassis/APP/Src/{mode_manager,motor_config,motor_control}.c` | 三档控制（遥控/键鼠/射击）与五模式状态机、各模式电机使能（轮子/抬升）、遥控断联 500ms 强制停机、**麦轮四轮目标统一写 target_spe**（曾 RR/LR 误写 target_pos 且 PID 误读 target_pos，两个错位叠加导致速度环失效）、**摇杆用 std_ch2/std_ch3 标准化值**（曾误用 ch2 原始值，回中时底盘自行前进）、键鼠 ramp 累加驱动四轮目标、抬升模式双使能 |
 
@@ -122,6 +122,6 @@ rm-common 解码器，要求 7 个关节角一一对上。两端各测各的只�
 
 ## 不覆盖的部分
 
-BSP 层（CAN 队列、串口 DMA、DWT 计时）、IMU 姿态解算（`imu.c`，依赖 BMI088 与
+机械臂串口测试调用真实 BSP 回调，DMA 由主机替身提供。尚未覆盖真实串口 DMA、CAN 队列、DWT 计时、IMU 姿态解算（`imu.c`，依赖 BMI088 与
 QuaternionEKF 运行环境）、FreeRTOS 调度与优先级、以及任何时序/电气特性。
 这些要靠台架和 HIL；SIL 通过 ≠ 可以上电。

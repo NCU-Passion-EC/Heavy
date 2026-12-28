@@ -1,13 +1,9 @@
 /**
  ******************************************************************************
  * @file    world_manipulator.c
- * @brief   Manipulator 测试的外部世界：遥控器全局量 + 任务推进
+ * @brief   Manipulator 测试的外部世界：串口接收事件 + 任务推进
  ******************************************************************************
- * @note    Manipulator 的模式管理只依赖三样东西：
- *            Esp32_Pack   手柄数据（由 esp32_receive.c 里的解析器真实填充）
- *            Remote_Pack  图传遥控器数据（这里给定义，用不到就保持全 0）
- *            Mode / Motor_State  （在 mode_manager.c 内部）
- *          所以本文件很薄：给个 Remote_Pack，再把任务按周期跑起来。
+ * @note    只替代 HAL 和时钟，手柄解包、更新时间与衰减均走固件实现。
  ******************************************************************************
  */
 #include <string.h>
@@ -18,34 +14,10 @@
 #include "esp32_receive.h"
 #include "mode_manager.h"
 #include "motor_config.h"
+#include "test.h"
 #include "world_manipulator.h"
 
-Remote_Pack_t     Remote_Pack;
-volatile uint32_t Remote_Update_Time;
-volatile uint32_t Remote_Rx_Err_Cnt;
-
 static uint32_t s_tick_base;
-
-/*==============================================================================
- * 遥控输入衰减：主机侧不衰减，测试可注入
- *============================================================================*/
-static float s_input_scale = 1.0f;
-
-void Remote_Input_Scale_Update(void)
-{
-    /* 真实实现在 Manipulator/BSP/Src/bsp_usart.c 里按 HAL tick 做
-       80ms 保持 + 40ms 衰减，属于 BSP 时序，不在主机上假装验证。 */
-}
-
-float Remote_Input_Get_Scale(void)
-{
-    return s_input_scale;
-}
-
-void world_set_input_scale(float scale)
-{
-    s_input_scale = scale;
-}
 
 void world_manipulator_reset(void)
 {
@@ -54,7 +26,9 @@ void world_manipulator_reset(void)
 
     stub_tick_set(1000U);
     s_tick_base = stub_tick_now();
-    Remote_Update_Time = stub_tick_now();
+    Remote_Update_Time = 0U;
+    BSP_USART_Init();
+    Remote_Input_Scale_Update();
     world_manipulator_drain();
 }
 
@@ -65,10 +39,27 @@ void world_manipulator_drain(void)
     Esp32_Rx_Err_Cnt   = 0U;
 }
 
+static void feed_uart(UART_HandleTypeDef *uart, const uint8_t *buf, uint16_t len)
+{
+    if (uart->pRxBuffPtr == NULL || len > uart->RxXferSize) {
+        CHECK(uart->pRxBuffPtr != NULL);
+        CHECK(len <= uart->RxXferSize);
+        return;
+    }
+    memcpy(uart->pRxBuffPtr, buf, len);
+    uart->RxEventType = len == uart->RxXferSize ? HAL_UART_RXEVENT_TC : HAL_UART_RXEVENT_IDLE;
+    uart->pRxBuffPtr = NULL;  /* 回调必须重挂 DMA，下次注入才能收到数据 */
+    HAL_UARTEx_RxEventCallback(uart, len);
+}
+
 void world_manipulator_feed(const uint8_t *buf, uint16_t len)
 {
-    /* 真实固件在串口空闲中断里干的就是这一句 */
-    (void)Esp32_Conversion(buf, len, &Esp32_Pack);
+    feed_uart(&ESP32_SBUS_HUART, buf, len);
+}
+
+void world_manipulator_feed_vt13(const uint8_t *buf, uint16_t len)
+{
+    feed_uart(&ESP32_CUSTOM_HUART, buf, len);
 }
 
 void world_manipulator_run(unsigned cycles)
@@ -86,8 +77,7 @@ void world_manipulator_control_init(void)
 
 void world_manipulator_run_control(unsigned cycles)
 {
-    /* 顺序照抄 APP_Tasks.c 的 Mode_Task：先算目标值，再处理模式。
-       一个周期 = 2ms，和 CONTROL/MODE 任务的节拍一致。 */
+    /* 按固定顺序推进控制与模式任务，每周期 2ms。 */
     for (unsigned i = 0U; i < cycles; i++) {
         stub_tick_advance(2U);
         Motor_Config_Update();

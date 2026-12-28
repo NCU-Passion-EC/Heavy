@@ -41,6 +41,8 @@ static void Mode_Set(void)
 /* ------------------------------- 机械臂控制模式 --------------------------------- */
 static void Remote_Control_Set(void)
 {
+    if(!Remote_Input_Is_Fresh()) return;  // 保持当前模式，避免重复执行过期的模式键
+
     if(Esp32_Pack.key.a && !Esp32_Pack.key.b && !Esp32_Pack.key.x)
         Mode_Change(CUSTOM_MODE);
     if(Esp32_Pack.key.b && !Esp32_Pack.key.a && !Esp32_Pack.key.x)

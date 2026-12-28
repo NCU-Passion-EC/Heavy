@@ -3,7 +3,7 @@
   版 本 号   : V1.0
   生成日期   : 2026.11.5
   最近修改   :
-  功能描述   : ESP32 转发器串口接收（USART1 + DMA + 空闲中断）
+  功能描述   : ESP32 转发器串口接收（UART5 + DMA + 空闲中断）
   函数列表   : BSP_USART_Init/
                HAL_UARTEx_RxEventCallback / HAL_UART_ErrorCallback
 *******************************************************************************/
@@ -21,9 +21,9 @@ volatile uint32_t ESP32_Uart_Err_Code;      //串口错误累积，正常为0
 uint8_t ESP32_Custom_Buffer[VT13_RX_BUF_LEN] __attribute__((section(".AXI_SRAM")));
 VT13_Rx_Struct  VT13_rxdata;
 static uint32_t VT13_Rc_Frame_Cnt;           	//VT13 累计解出的有效遥控帧数(调试用，可看出链路是否只来了0x0311)
-volatile uint32_t Remote_Update_Time;   		//最近一次收到遥控数据的时间，用于断联检测
-volatile uint32_t Remote_Rx_Err_Cnt;    		//DR16长度异常帧计数(调试用)
-static float      Remote_Input_Scale = 1.0f;   //遥控输入衰减系数，断流时从1.0衰减到0
+volatile uint32_t Remote_Update_Time;     //仅记录 UART5 最近一帧在线且校验通过的手柄输入
+volatile uint32_t Remote_Rx_Err_Cnt;      //手柄串口长度异常次数
+static float      Remote_Input_Scale;     //首帧之前禁止累加手柄输入
 Remote_Pack_t Remote_Pack;   					//遥控器解包结果
 
 /* 内部函数原型声明 ----------------------------------------------------------*/
@@ -56,22 +56,23 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 	{
 		if(huart == &ESP32_SBUS_HUART)
 		{
-		   if((Size == ESP32_SBUS_RX_LEN))
-		   {
-		       Esp32_Conversion(ESP32_SBUS_Buffer, Size, &Esp32_Pack);
-		       Remote_Update_Time = HAL_GetTick();   //记录最近一次收到遥控数据的时间
-		   }
-		   else Remote_Rx_Err_Cnt++;   //调试用：长度异常/噪声帧计数，正常应保持为0
-		   HAL_UARTEx_ReceiveToIdle_DMA(&ESP32_SBUS_HUART,ESP32_SBUS_Buffer,ESP32_SBUS_RX_LEN);
-	    }
+			if(Size != ESP32_SBUS_RX_LEN || Esp32_Conversion(ESP32_SBUS_Buffer, Size, &Esp32_Pack) == 0U)
+			{
+				/* 解包失败会保留上一帧，不能用旧的 online 标志刷新时间。 */
+				Esp32_Rx_Err_Cnt++;
+				if(Size != ESP32_SBUS_RX_LEN) Remote_Rx_Err_Cnt++;
+			}
+			else if(Esp32_Pack.online)
+			{
+				Remote_Update_Time = HAL_GetTick();
+			}
+			HAL_UARTEx_ReceiveToIdle_DMA(&ESP32_SBUS_HUART, ESP32_SBUS_Buffer, ESP32_SBUS_RX_LEN);
+		}
 	    else if(huart == &ESP32_CUSTOM_HUART)// 走ESP32链路的自定义控制器，平时调试用，协议格式和VT13一样
 		{
 			uint8_t rc_frames = VT13_Conversion(ESP32_Custom_Buffer, &VT13_rxdata, Size, &Remote_Pack);
-			if(rc_frames > 0U)
-			{
-				VT13_Rc_Frame_Cnt += rc_frames;
-				Remote_Update_Time = HAL_GetTick();
-			}
+			/* 调试口的数据独立统计，不能延长 UART5 手柄命令的有效期。 */
+			VT13_Rc_Frame_Cnt += rc_frames;
 			HAL_UARTEx_ReceiveToIdle_DMA(&ESP32_CUSTOM_HUART,ESP32_Custom_Buffer,VT13_RX_BUF_LEN);//再次开启对应串口接收数据
 		}
 		//	else if(huart==&huart)
@@ -101,21 +102,20 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 	}
 }
 
-/**
-  * @brief		遥控输入衰减系数更新
-  * @param[out]	none
-  * @param[in]	none
-  * @retval		none	
-  * @attention  1) 在遥控数据新鲜时系数恒为1.0，对正常操作无影响；
-                2) 超过 REMOTE_INPUT_HOLD_MS 没收到新帧，说明链路出现断流(实测200~240ms)，
-                   此时遥控量停在最后一帧，若继续参与累加会让云台按最后的速度一直跑，
-                   恢复后表现为"跑过头再顿一下"。这里让系数每周期衰减，约40ms归零，
-                   云台平滑停住，而不是等500ms彻底断联才停。
-                3) 只影响"连续量"(摇杆、鼠标)，按键类不参与，模式不会被误切。
-*/
+uint8_t Remote_Input_Is_Fresh(void)
+{
+	return Esp32_Pack.online && (HAL_GetTick() - Remote_Update_Time) < REMOTE_INPUT_HOLD_MS;
+}
+
+/* 明确离线时立即忽略手柄输入。静默或坏帧时，沿用原来的保持和衰减时间。 */
 void Remote_Input_Scale_Update(void)
 {
-	if((HAL_GetTick() - Remote_Update_Time) < REMOTE_INPUT_HOLD_MS)
+	if(!Esp32_Pack.online)
+	{
+		Remote_Input_Scale = 0.0f;
+		return;
+	}
+	if(Remote_Input_Is_Fresh())
 	{
 		Remote_Input_Scale = 1.0f;
 		return;
