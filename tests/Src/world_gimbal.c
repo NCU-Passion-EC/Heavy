@@ -101,7 +101,7 @@ void world_gimbal_reset(void)
     memset(&Switch_Var, 0, sizeof(Switch_Var));
     memset(&Detection_Flag, 0, sizeof(Detection_Flag));
 
-    /* 这三个是 motor_control.c 里的全局量，必须一起清：
+    /* 这三个是 motor_data.c 里的全局量，必须一起清：
        否则上一个用例打的弹、反转标志、目标角会漏到下一个用例里 */
     memset(&Shoot_Heat_Data, 0, sizeof(Shoot_Heat_Data));
     memset(&Gimbal_Target_Angle, 0, sizeof(Gimbal_Target_Angle));
