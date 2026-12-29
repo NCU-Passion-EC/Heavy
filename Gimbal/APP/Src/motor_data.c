@@ -128,8 +128,8 @@ static void Gimbal_Data_Update(void)
 	 	Gimbal_Target_Angle.follow_yaw   = Gimbal_Get_Angle.follow_yaw; 
         Gimbal_Target_Angle.follow_pitch = Gimbal_Get_Angle.follow_pitch;
 	}
-	//编码器反馈还没收到时不要用0去同步目标，否则pitch会被限幅到下限
-	if(Gimbal_Mode_Get()!=SEPARATION_MODE && Gimbal_Mode_Get()!=INIT_MODE && Yaw_Motor.Error!=0 && Pitch_Motor.Error!=0)
+	//编码器反馈无效（未收到或故障）时不要用0去同步目标，否则pitch会被限幅到下限
+	if(Gimbal_Mode_Get()!=SEPARATION_MODE && Gimbal_Mode_Get()!=INIT_MODE && Yaw_Motor.Error==1 && Pitch_Motor.Error==1)
 	{   //这里让不处于的模式下的Get和Target相等，可以防止模式切换时可能出现的角度跳变而引发的事故
 	 	Gimbal_Target_Angle.separation_yaw   = Gimbal_Get_Angle.separation_yaw;
         Gimbal_Target_Angle.separation_pitch = Gimbal_Get_Angle.separation_pitch;
@@ -298,8 +298,8 @@ static void Motor_Target_Update(void)
     R2Friction_Target_Speed =  Friction_Second_Target_Speed * Switch_Var.Friction;
     M2Friction_Target_Speed =  Friction_Second_Target_Speed * Switch_Var.Friction;
 
-    //拨盘上电时电机可能还没有反馈，等收到第一帧反馈后再确定初始槽位，避免按0角度选槽
-    if(Dial_Init_Flag == 0 && Dial_Motor.Error != 0)
+    //拨盘上电时电机可能还没有反馈，等收到第一帧正常反馈后再确定初始槽位，避免按0角度选槽
+    if(Dial_Init_Flag == 0 && Dial_Motor.Error == 1)
     {
         Dial_Magazine_Init_Pos_Get();
         Dial_Init_Flag = 1;
@@ -307,7 +307,7 @@ static void Motor_Target_Update(void)
     //拨盘目标是绝对位置：初始槽位 + 已打弹数*单发角度
     Dial_Target_Pos        = Dial_Magazine_Init_Pos + Shoot_Heat_Data.bullet_num * DIAL_SINGLE_SHOOT_ADD_POS;
     //云台：手动增量直接累加到目标角上，限幅和最终目标的选择在Gimbal_Data_Update里完成
-    if((!(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE && minipc_rx.state_flag==1)) || Gimbal_Mode_Get() != STOP_MODE)
+    if((!(Gimbal_Mode_Get()==AUTO_AIM_ARMOR_MODE && minipc_rx.state_flag==1)) && Gimbal_Mode_Get() != STOP_MODE)
     {
         switch(Control_Mode)
         {
