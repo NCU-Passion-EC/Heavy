@@ -3,6 +3,7 @@
 #include "motor_control.h"
 #include "mode_manager.h"
 #include "APP_Tasks.h"
+#include "communication.h"
 #include <math.h>
 /* 内部宏定义 ----------------------------------------------------------------*/
 /* 内部自定义数据类型的变量 --------------------------------------------------*/
@@ -36,9 +37,10 @@ static uint8_t Dial_Stall_Detect(void)
 
 void Monitor(void)
 {
-    //检测电机是否使能
-    Detection_Flag.Motor_Enable = (Yaw_Motor.Error==1?1:0) && (Pitch_Motor.Error==1?1:0);
-    //检测摩擦轮转速是否接近预期
+	//检测MiniPC是否回传消息
+	Detection_Flag.MiniPC = (Minipc_Rx_Ok_Cnt != 0U) && ((HAL_GetTick() - Minipc_Rx_Time) < VISION_ONLINE_HOLD_MS);
+    //检测拨盘是否堵转
+    Detection_Flag.Dial_Stall = Dial_Stall_Detect();
     //检测摩擦轮转速是否接近预期：摩擦轮已开 + 六路都转起来 + PID误差接近0
 	Detection_Flag.Friction_Speed =
 		(Switch_Var.Friction == ON) &&
@@ -50,10 +52,10 @@ void Monitor(void)
 		(fabsf((float)Friction_Motor_L2_Get_Speed) > 500.0f) &&
 		(fabsf((float)Friction_Motor_M2_Get_Speed) > 500.0f) &&
 		(fabsf((float)Friction_Motor_R2_Get_Speed) > 500.0f) ? 1 : 0;
-
-	//检测拨盘是否堵转
-    Detection_Flag.Dial_Stall = Dial_Stall_Detect();
     //云台是否到达初始化位置
     Detection_Flag.Gimbal_Init = ((fabs(Gimbal_Encoder_Yaw-GIMBAL_YAW_MIDDLE_ANGLE)<0.1f) && (fabs(Gimbal_Encoder_Pitch-GIMBAL_PITCH_MIDDLE_ANGLE)<0.1f)?1:0);
+	//检测取头电机是否堵转
+	Detection_Flag.Track_Stall = ((fabsf(Track_Motor_Get_Speed) < 0.1f) && (Track_Motor.output_torque > 0.5f)) ? 1 : 0;
+	Detection_Flag.Clamp_Stall = ((fabsf(Clamp_Motor_Get_Speed) < 0.1f) && (Clamp_Motor.output_torque > 0.5f)) ? 1 : 0;
 }
 
