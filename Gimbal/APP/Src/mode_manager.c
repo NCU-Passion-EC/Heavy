@@ -132,7 +132,6 @@ static void Shoot_SingleFire_Set(void)
     }
     trigger_button_last = Remote_Pack.rc.trigger_button;
 }
-
 //堵转后的反转模式设置
 static void Shoot_Reverse_Set(void)
 {
@@ -143,6 +142,21 @@ static void Shoot_Reverse_Set(void)
         Shoot_Mode_Change(Shoot_Mode_Last);
     }
 }
+
+//取头模式下电机顶到机械限位了还在顶就把电机关掉
+static void TakeHead_Mode_Set(void)
+{
+    if(Detection_Flag.Track_Stall)
+        Switch_Var.Track = OFF;
+    else
+        Switch_Var.Track = ON;
+
+    if(Detection_Flag.Clamp_Stall)
+        Switch_Var.Clamp = OFF;
+    else
+        Switch_Var.Clamp = ON;
+}
+
 static void Mode_Set(void)
 {
     switch(Gimbal_Mode) // 除了初始化模式要做检测，其他都只是做电机的开关
@@ -160,6 +174,7 @@ static void Mode_Set(void)
             break;
         case TAKEHEAD_MODE:
             Motor_Switch(OFF, OFF, ON, ON, ON);
+            TakeHead_Mode_Set();
             break;
         default: break;
     }

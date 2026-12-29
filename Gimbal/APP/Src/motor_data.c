@@ -328,15 +328,15 @@ static void Motor_Target_Update(void)
                 else if(Gimbal_Mode_Get() == TAKEHEAD_MODE) // 键鼠控制下底盘依旧可以通过a/d来左右平移，但是不能前后动
                 {
                     if(Remote_Pack.key.press_w)
-                    Track_Target_Speed = TRACK_SPEED_DEFAULT;
+                    Track_Target_Speed = TRACK_SPEED_DEFAULT * Switch_Var.Track;
                     else if(Remote_Pack.key.press_s)
-                        Track_Target_Speed = -TRACK_SPEED_DEFAULT;
+                        Track_Target_Speed = -TRACK_SPEED_DEFAULT * Switch_Var.Track;
                     else Track_Target_Speed = 0;
 
                     if(Remote_Pack.key.press_q)
-                        Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
+                        Clamp_Target_Speed = CLAMP_SPEED_DEFAULT * Switch_Var.Clamp;
                     else if(Remote_Pack.key.press_e)
-                        Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT;
+                        Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT * Switch_Var.Clamp;
                     else Clamp_Target_Speed = 0;
                     break;
                 }
@@ -348,16 +348,16 @@ static void Motor_Target_Update(void)
                 if(Gimbal_Mode_Get() == TAKEHEAD_MODE)  // 遥控控制下底盘不能移动，通道分配给了取头机构
                 {
                     if(Remote_Pack.rc.std_ch3 > 0.5f)
-                        Track_Target_Speed = TRACK_SPEED_DEFAULT;
+                        Track_Target_Speed = TRACK_SPEED_DEFAULT * Switch_Var.Track;
                     else if(Remote_Pack.rc.std_ch3 < -0.5f)
-                        Track_Target_Speed = -TRACK_SPEED_DEFAULT;
+                        Track_Target_Speed = -TRACK_SPEED_DEFAULT * Switch_Var.Track;
                     else
                         Track_Target_Speed = 0;
 
                     if(Remote_Pack.rc.std_ch2 > 0.5f)
-                        Clamp_Target_Speed = CLAMP_SPEED_DEFAULT;
+                        Clamp_Target_Speed = CLAMP_SPEED_DEFAULT * Switch_Var.Clamp;
                     else if(Remote_Pack.rc.std_ch2 < -0.5f)
-                        Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT;
+                        Clamp_Target_Speed = -CLAMP_SPEED_DEFAULT * Switch_Var.Clamp;
                     else
                         Clamp_Target_Speed = 0;
                 }

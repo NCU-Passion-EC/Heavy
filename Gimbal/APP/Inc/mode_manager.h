@@ -16,6 +16,8 @@ typedef struct
 	bool Dial;                   //拨盘，拨盘总开关，决定是否发射
 	bool Dial_Remote;            //遥控对拨盘的开关
 	bool Dial_MiniPC;            //MiniPC对拨盘的开关
+	bool Track;					 //履带
+	bool Clamp;					 //夹爪
 	
 	//电机
 	bool Yaw_Motor;              //Yaw电机
