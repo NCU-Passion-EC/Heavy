@@ -3,11 +3,12 @@
  * @file    gimbal_test.c
  * @brief   Gimbal 云台：模式状态机 + 监控判定 + 控制任务 在环测试
  ******************************************************************************
- * @note    被测的是 APP 层四个真实文件：
+ * @note    被测的是 APP 层五个真实文件：
  *            mode_manager.c   模式切换（遥控/键鼠/射击三套入口 + 断联保护）
  *            monitor.c        堵转、摩擦轮到速、回中到位等判定
- *            motor_config.c   PID 参数、目标值生成
- *            motor_control.c  目标限幅、单发/反转流程、PID 计算、发帧
+ *            motor_config.c   PID 参数与绑定
+ *            motor_data.h/.c  初始化数据、目标值生成、目标限幅、单发/反转流程
+ *            motor_control.c  PID 计算与发帧
  *
  *          测试全部通过"摆场景 -> 推进控制周期 -> 断言状态"来验证，
  *          不碰 internal static 函数，改实现不会推翻测试，行为变了才会响。
@@ -29,6 +30,7 @@
 #include "monitor.h"
 #include "motor_control.h"
 #include "motor_config.h"
+#include "motor_data.h"
 #include "remote_data.h"
 #include "communication.h"
 #include "imu.h"
