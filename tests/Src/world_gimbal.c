@@ -252,9 +252,12 @@ void world_set_friction_speed(float first_rpm, float second_rpm)
 
 /*==============================================================================
  * 任务推进：按固件里四个任务的周期组成一个"控制周期"
- *   Mode_Task    2ms  -> Motor_Config_Update() + Mode_Manager()
- *   Control_Task 2ms  -> Motor_Control()
+ *   Mode_Task    2ms  -> Mode_Manager()
+ *   Control_Task 2ms  -> Motor_Config_Update()（含 Motor_Data_Update）+ Motor_Control()
  *   Monitor_Task 10ms -> Monitor()
+ *
+ *   顺序固定为 Monitor -> Mode_Manager -> Motor_Config_Update -> Motor_Control：
+ *   模式决策先于数据更新，保证本周期扳机请求在同一次 Motor_Data_Update 内被消费
  *============================================================================*/
 
 void world_run(unsigned cycles)
@@ -270,8 +273,8 @@ void world_run(unsigned cycles)
         if ((s_cycle % 5U) == 0U) {
             Monitor();              /* 10ms 一次，和固件的 MONITOR_TASK_PERIOD 对齐 */
         }
-        Motor_Config_Update();
         Mode_Manager();
+        Motor_Config_Update();
         Motor_Control();
         s_cycle++;
     }
