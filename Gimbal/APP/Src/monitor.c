@@ -1,6 +1,7 @@
 #include "monitor.h"
 #include "motor_config.h"
 #include "motor_control.h"
+#include "motor_data.h"
 #include "mode_manager.h"
 #include "APP_Tasks.h"
 #include "communication.h"

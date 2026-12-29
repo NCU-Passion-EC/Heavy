@@ -13,6 +13,7 @@
 #include "bsp_usart.h"
 #include "monitor.h"
 #include "motor_control.h"
+#include "motor_data.h"
 #include "remote_data.h"
 #include "communication.h"
 

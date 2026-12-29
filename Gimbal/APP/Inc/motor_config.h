@@ -26,22 +26,6 @@
 #define FRICTION_MOTOR_R2_MASTERID  0x208
 #define TRACK_MOTOR_MASTERID        0x201
 #define CLAMP_MOTOR_MASTERID        0x202
-/* -------------------------- 电机ID ---------------------------*/
-
-/* -------------------------- 电机初始角度相关 ---------------------------*/
-//正方向与IMU的正方向完全一致，不知道的话可以调试看imu的正方向
-#define GIMBAL_YAW_MIDDLE_ANGLE      -2.30124593f      //云台朝向正前方时，yaw轴电机编码器反馈的角度
-#define GIMBAL_PITCH_MIDDLE_ANGLE    -2.64198637f      //云台朝向正前方时，pitch轴电机编码器反馈的角度
-//发射
-#define FRICTION_FIRST_SPEED_DEFAULT  3600.0f          //默认第一级摩擦轮目标转速，单位rpm（摩擦轮转速与实际弹速呈正相关关系，但不成正比关系，实际弹速还会受环境温度变化、摩擦轮磨损老化等影响）
-#define FRICTION_SECOND_SPEED_DEFAULT 4800.0f          //默认第二级摩擦轮目录转速
-#define DIAL_MAGAZINE_POS 			  1.35314f         //拨盘的一个弹槽位置（任意一个就行）
-#define DIAL_CAPACITY                 6                //拨盘转一圈送的弹丸数
-#define DIAL_REDUCTION_RATIO          1                //拨盘与拨盘电机输出轴的减速比，相当于拨盘转一圈拨盘电机输出轴转几圈
-#define DIAL_SINGLE_SHOOT_ADD_POS    (2*3.1415926/DIAL_REDUCTION_RATIO/DIAL_CAPACITY)    //拨盘单发电机转动角度值，rad
-//取头
-#define TRACK_SPEED_DEFAULT  4000.0f    // 导轨2006电机默认目标转速，rpm
-#define CLAMP_SPEED_DEFAULT  1000.0f    // 夹爪2006电机默认目标转速，rpm
 
 typedef struct
 {
@@ -57,6 +41,5 @@ extern Motor_Config_t L1Friction, R1Friction, M1Friction, L2Friction, R2Friction
 
 void Motor_Config_Init(void);
 void Motor_Config_Update(void);
-void Motor_Target_Output(void);
 
 #endif
