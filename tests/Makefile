@@ -82,6 +82,7 @@ chassis_test_INC := -I$(PROJ)/Chassis/APP/Inc -I$(PROJ)/Chassis/BSP/Inc
 chassis_test_SRC := $(PROJ)/Chassis/APP/Src/mode_manager.c \
                     $(PROJ)/Chassis/APP/Src/motor_config.c \
                     $(PROJ)/Chassis/APP/Src/motor_control.c \
+                    $(PROJ)/Chassis/APP/Src/motor_data.c \
                     $(PROJ)/Chassis/APP/Src/communication.c \
                     $(COMMON)/algorithm/Src/pid.c \
                     $(COMMON)/protocol/Src/M3508.c \
