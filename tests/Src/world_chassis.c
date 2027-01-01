@@ -6,7 +6,7 @@
  * @note    底盘依赖的外部量：
  *             Remote_Pack / Remote_Update_Time / Remote_Rx_Err_Cnt
  *               由 BSP 层 bsp_usart.c 定义，这里给出主机侧定义。
- *             LF/RF/RR/LR_Wheel_Motor、L/R_Rise_Motor、Yaw_Motor
+ *             LF/RF/RR/LR_Wheel_Motor、F/RR/LR_Rise_Motor、Yaw_Motor
  *               电机反馈全局量，用例直接写字段。
  *             BSP_CAN_Init / BSP_CAN_Tx_Process
  *               纯硬件函数，这里空实现（真正发出的帧由假 RM_Bus_Send 录下）。
@@ -81,8 +81,9 @@ void world_chassis_reset(void)
     memset(&RF_Wheel_Motor, 0, sizeof(RF_Wheel_Motor));
     memset(&RR_Wheel_Motor, 0, sizeof(RR_Wheel_Motor));
     memset(&LR_Wheel_Motor, 0, sizeof(LR_Wheel_Motor));
-    memset(&L_Rise_Motor, 0, sizeof(L_Rise_Motor));
-    memset(&R_Rise_Motor, 0, sizeof(R_Rise_Motor));
+    memset(&F_Rise_Motor, 0, sizeof(F_Rise_Motor));
+    memset(&RR_Rise_Motor, 0, sizeof(RR_Rise_Motor));
+    memset(&LR_Rise_Motor, 0, sizeof(LR_Rise_Motor));
     memset(&Yaw_Motor, 0, sizeof(Yaw_Motor));
 
     /* 全局量（mode_manager.c 里非 static 的那两个）复位；

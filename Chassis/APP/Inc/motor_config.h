@@ -11,13 +11,12 @@
 #define RR_WHEEL_MASTERID 0x203
 #define LR_WHEEL_MASTERID 0x204
 
-#define L_RISE_CANID  0x0a
-#define R_RISE_CANID  0x0b
-#define L_RISE_MASTERID   0x6a
-#define R_RISE_MASTERID   0x6b
+#define RISE_MOTOR_CANID 0x1FF
+#define F_RISE_MASTERID  0x205
+#define RR_RISE_MASTERID 0x206
+#define LR_RISE_MASTERID 0x207
 
 #define YAW_MOTOR_MASTERID 0x13
-#define YAW_MIDDLE_ANGLE   0.0f   // rad
 
 typedef struct {
     pid_t pid;      // 单环用这个变量
@@ -27,10 +26,10 @@ typedef struct {
     float target_pos;   // pid控位置
 } Motor_Config_t;
 
-extern M3508_motor_measure_t LF_Wheel_Motor, RF_Wheel_Motor, RR_Wheel_Motor, LR_Wheel_Motor;
-extern DM4310_Pack_t L_Rise_Motor, R_Rise_Motor;
+extern M3508_motor_measure_t LF_Wheel_Motor, RF_Wheel_Motor, RR_Wheel_Motor, LR_Wheel_Motor, F_Rise_Motor, RR_Rise_Motor, LR_Rise_Motor;
+extern Motor_Config_t LF_Wheel, RF_Wheel, RR_Wheel, LR_Wheel, F_Rise, RR_Rise, LR_Rise;
 extern DM4310_Pack_t Yaw_Motor;
-extern Motor_Config_t LF_Wheel, RF_Wheel, RR_Wheel, LR_Wheel, L_Rise, R_Rise;
+extern pid_t FollowMode_PID;   // 跟随模式 yaw 角差 PID，由 motor_data 使用
 
 void Motor_Config_Init(void);
 void Motor_Config_Update(void);
