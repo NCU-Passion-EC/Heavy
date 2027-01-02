@@ -12,9 +12,11 @@
 #define LR_WHEEL_MASTERID 0x204
 
 #define RISE_MOTOR_CANID 0x1FF
-#define F_RISE_MASTERID  0x205
-#define RR_RISE_MASTERID 0x206
-#define LR_RISE_MASTERID 0x207
+#define RM_RISE_MASTERID 0x205  // 放CAN1
+#define LM_RISE_MASTERID 0x206
+#define RR_RISE_MASTERID 0x207
+#define LR_RISE_MASTERID 0x208
+#define F_RISE_MASTERID  0x205  // 放CAN2
 
 #define YAW_MOTOR_MASTERID 0x13
 
@@ -26,8 +28,8 @@ typedef struct {
     float target_pos;   // pid控位置
 } Motor_Config_t;
 
-extern M3508_motor_measure_t LF_Wheel_Motor, RF_Wheel_Motor, RR_Wheel_Motor, LR_Wheel_Motor, F_Rise_Motor, RR_Rise_Motor, LR_Rise_Motor;
-extern Motor_Config_t LF_Wheel, RF_Wheel, RR_Wheel, LR_Wheel, F_Rise, RR_Rise, LR_Rise;
+extern M3508_motor_measure_t LF_Wheel_Motor, RF_Wheel_Motor, RR_Wheel_Motor, LR_Wheel_Motor, F_Rise_Motor, RM_Rise_Motor, LM_Rise_Motor, RR_Rise_Motor, LR_Rise_Motor;
+extern Motor_Config_t LF_Wheel, RF_Wheel, RR_Wheel, LR_Wheel, F_Rise, RM_Rise, LM_Rise, RR_Rise, LR_Rise;
 extern DM4310_Pack_t Yaw_Motor;
 extern pid_t FollowMode_PID;   // 跟随模式 yaw 角差 PID，由 motor_data 使用
 
