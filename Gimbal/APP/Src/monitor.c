@@ -57,7 +57,7 @@ void Monitor(void)
     //云台是否到达初始化位置
     Detection_Flag.Gimbal_Init = ((fabs(Gimbal_Encoder_Yaw-GIMBAL_YAW_MIDDLE_ANGLE)<0.1f) && (fabs(Gimbal_Encoder_Pitch-GIMBAL_PITCH_MIDDLE_ANGLE)<0.1f)?1:0);
 	//检测取头电机是否堵转
-	Detection_Flag.Track_Stall = ((abs(Track_Motor_Get_Speed) < 100) && (Track_Motor.output_torque > 0.5f)) ? 1 : 0;
-	Detection_Flag.Clamp_Stall = ((abs(Clamp_Motor_Get_Speed) < 100) && (Clamp_Motor.output_torque > 0.5f)) ? 1 : 0;
+	Detection_Flag.Track_Stall = ((abs(Track_Motor_Get_Speed) < 100) && (fabs(Track_Motor.output_torque) > 0.5f)) ? 1 : 0;
+	Detection_Flag.Clamp_Stall = ((abs(Clamp_Motor_Get_Speed) < 100) && (fabs(Clamp_Motor.output_torque) > 0.5f)) ? 1 : 0;
 }
 
