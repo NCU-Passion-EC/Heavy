@@ -6,7 +6,7 @@
  * @note    底盘依赖的外部量：
  *             Remote_Pack / Remote_Update_Time / Remote_Rx_Err_Cnt
  *               由 BSP 层 bsp_usart.c 定义，这里给出主机侧定义。
- *             LF/RF/RR/LR_Wheel_Motor、F/RR/LR_Rise_Motor、Yaw_Motor
+ *             LF/RF/RR/LR_Wheel_Motor、F/RM/LM/RR/LR_Rise_Motor、Yaw_Motor
  *               电机反馈全局量，用例直接写字段。
  *             BSP_CAN_Init / BSP_CAN_Tx_Process
  *               纯硬件函数，这里空实现（真正发出的帧由假 RM_Bus_Send 录下）。
@@ -82,15 +82,27 @@ void world_chassis_reset(void)
     memset(&RR_Wheel_Motor, 0, sizeof(RR_Wheel_Motor));
     memset(&LR_Wheel_Motor, 0, sizeof(LR_Wheel_Motor));
     memset(&F_Rise_Motor, 0, sizeof(F_Rise_Motor));
+    memset(&RM_Rise_Motor, 0, sizeof(RM_Rise_Motor));
+    memset(&LM_Rise_Motor, 0, sizeof(LM_Rise_Motor));
     memset(&RR_Rise_Motor, 0, sizeof(RR_Rise_Motor));
     memset(&LR_Rise_Motor, 0, sizeof(LR_Rise_Motor));
     memset(&Yaw_Motor, 0, sizeof(Yaw_Motor));
 
-    /* 全局量（mode_manager.c 里非 static 的那两个）复位；
+    /* 全局量（mode_manager.c 里非 static 的那三个）复位；
      * Chassis_Mode 是 static，由后续 Mode_Manager 根据零输入收敛到 STOP */
-    Switch_Var.Wheel = OFF;
-    Switch_Var.Rise  = OFF;
-    Control_Mode     = REMOTE_CONTROL;
+    Switch_Var.Wheel  = OFF;
+    Switch_Var.Rise   = OFF;
+    Switch_Var.F_Rise = OFF;
+    Switch_Var.M_Rise = OFF;
+    Switch_Var.R_Rise = OFF;
+    Control_Mode      = REMOTE_CONTROL;
+    Rise_State        = FR_PUSH;
+
+    /* 抬升堵转锁存标志与确认计数（motor_config.c 的全局量，Motor_Config_Init 不清） */
+    F_Rise.stall  = RM_Rise.stall = LM_Rise.stall = false;
+    RR_Rise.stall = LR_Rise.stall = false;
+    F_Rise.stall_cnt  = RM_Rise.stall_cnt = LM_Rise.stall_cnt = 0;
+    RR_Rise.stall_cnt = LR_Rise.stall_cnt = 0;
 
     s_input_scale   = 1.0f;
     s_remote_online = 1U;

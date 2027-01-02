@@ -3,9 +3,10 @@
  * @file    chassis_test.c
  * @brief   Chassis 底盘：模式状态机 + 麦轮速度解算 在环测试
  ******************************************************************************
- * @note    被测的是 APP 层三个真实文件：
- *            mode_manager.c   三档控制 + 五模式状态机 + 断联保护 + 电机开关
- *            motor_config.c   PID 参数、麦轮速度解算、目标值生成
+ * @note    被测的是 APP 层四个真实文件：
+ *            mode_manager.c   三档控制 + 五模式状态机 + 断联保护 + 电机开关 + 抬升方向状态机
+ *            motor_config.c   电机实例 + PID 参数
+ *            motor_data.c     麦轮速度解算、目标值生成、抬升堵转锁存
  *            motor_control.c  PID 计算 + 发帧
  *
  *          测试全部通过"摆场景 -> 推进控制周期 -> 断言状态/目标值"来验证。
@@ -18,8 +19,8 @@
  *            2. mode_manager.c 的 Mode_Set 里 case RISE_MODE 曾缺 break
  *               （fallthrough 到 default，当前虽无害但属隐患），已补。
  *
- *          底盘没有 monitor（堵转/到速判定），故不测那部分；通信层
- *          0x110/0x120/0x130 的字节布局已由 rm-common 与 arm_link_test 覆盖。
+ *          底盘没有 monitor，抬升堵转判定在 motor_data.c 中，由本套件覆盖；
+ *          通信层 0x110/0x120/0x130 的字节布局已由 rm-common 与 arm_link_test 覆盖。
  ******************************************************************************
  */
 #include <string.h>
