@@ -124,8 +124,11 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 			case LR_WHEEL_MASTERID:
 				M3508_Conversion(&LR_Wheel_Motor, CAN1_RX_Data);
 				break;
-			case F_RISE_MASTERID:
-				M3508_Conversion(&F_Rise_Motor, CAN1_RX_Data);
+			case RM_RISE_MASTERID:
+				M3508_Conversion(&RM_Rise_Motor, CAN1_RX_Data);
+				break;
+			case LM_RISE_MASTERID:
+				M3508_Conversion(&LM_Rise_Motor, CAN1_RX_Data);
 				break;
 			case RR_RISE_MASTERID:
 				M3508_Conversion(&RR_Rise_Motor, CAN1_RX_Data);
@@ -143,6 +146,9 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 		HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &CAN2_Rx_Header, CAN2_RX_Data);
 		switch(CAN2_Rx_Header.StdId)
 		{
+			case F_RISE_MASTERID:
+				M3508_Conversion(&F_Rise_Motor, CAN2_RX_Data);
+				break;
 			case YAW_MOTOR_MASTERID:
 				DM4310_Conversion(&Yaw_Motor, CAN2_RX_Data);
 				break;

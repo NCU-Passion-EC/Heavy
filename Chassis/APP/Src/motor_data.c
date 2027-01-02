@@ -1,6 +1,7 @@
 #include "motor_data.h"
 #include "mode_manager.h"
 #include "bsp_usart.h"
+#include "motor_config.h"
 
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
 static void Chassis_Vector_To_Mecanum_Wheel_Speed(const float Vx_set, const float Vy_set, const float Wz_set)
@@ -79,7 +80,11 @@ static void Wheel_Target_Update(void)
 }
 static void Rise_Target_Update(void)
 {
-    // 这部分还不知道机械结构，先这样占位
+    F_Rise.target_spe  = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.F_Rise;
+	RM_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.M_Rise;
+	LM_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.M_Rise;
+	RR_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.R_Rise;
+	LR_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.R_Rise;
 }
 
 /* ------------------------------------- 外部调用函数 ----------------------------------------------*/
@@ -90,6 +95,8 @@ void Motor_Target_Init(void)
 	RR_Wheel.target_spe = 0.0f;
 	LR_Wheel.target_spe = 0.0f;
 	F_Rise.target_spe  = 0.0f;
+	RM_Rise.target_spe = 0.0f;
+	LM_Rise.target_spe = 0.0f;
 	RR_Rise.target_spe = 0.0f;
 	LR_Rise.target_spe = 0.0f;
 }
@@ -97,6 +104,5 @@ void Motor_Target_Init(void)
 void Motor_Data_Update(void)
 {
     Wheel_Target_Update();
-    if(Chassis_Mode_Get() == RISE_MODE)
-        Rise_Target_Update();
+    Rise_Target_Update();
 }
