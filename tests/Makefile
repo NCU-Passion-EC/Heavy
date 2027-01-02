@@ -66,6 +66,7 @@ manipulator_test_SRC := $(PROJ)/Manipulator/APP/Src/esp32_receive.c \
                         $(PROJ)/Manipulator/BSP/Src/bsp_usart.c \
                         $(PROJ)/Manipulator/APP/Src/mode_manager.c \
                         $(PROJ)/Manipulator/APP/Src/motor_config.c \
+                        $(PROJ)/Manipulator/APP/Src/motor_data.c \
                         $(COMMON)/algorithm/Src/pid.c \
                         $(COMMON)/protocol/Src/remote_data.c \
                         $(COMMON)/utility/Src/crc_check.c \
