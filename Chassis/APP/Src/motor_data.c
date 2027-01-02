@@ -2,6 +2,7 @@
 #include "mode_manager.h"
 #include "bsp_usart.h"
 #include "motor_config.h"
+#include "math.h"
 
 /* ------------------------------------- 电机目标值处理 ----------------------------------------------*/
 static void Chassis_Vector_To_Mecanum_Wheel_Speed(const float Vx_set, const float Vy_set, const float Wz_set)
@@ -78,13 +79,20 @@ static void Wheel_Target_Update(void)
 	}
 	Chassis_Vector_To_Mecanum_Wheel_Speed(Vx_set, Vy_set, Wz_set);
 }
+static float Rise_Motor_Stall_Monitor(float vel, float tor, float target)	// 输出轴
+{
+	if((fabs(vel) < 10.0f) && (fabs(tor) > 2.0f))
+		return 0.0f;
+	else 
+		return target;
+}
 static void Rise_Target_Update(void)
 {
-    F_Rise.target_spe  = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.F_Rise;
-	RM_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.M_Rise;
-	LM_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.M_Rise;
-	RR_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.R_Rise;
-	LR_Rise.target_spe = RISE_MOTOR_SPEED_DEFAULT * Switch_Var.R_Rise;
+	F_Rise.target_spe  = Rise_Motor_Stall_Monitor(F_Rise_Motor.output_speed_rad,  F_Rise_Motor.output_torque,  RISE_MOTOR_SPEED_DEFAULT * Switch_Var.F_Rise);
+	RM_Rise.target_spe = Rise_Motor_Stall_Monitor(RM_Rise_Motor.output_speed_rad, RM_Rise_Motor.output_torque, RISE_MOTOR_SPEED_DEFAULT * Switch_Var.M_Rise);
+	LM_Rise.target_spe = Rise_Motor_Stall_Monitor(LM_Rise_Motor.output_speed_rad, LM_Rise_Motor.output_torque, RISE_MOTOR_SPEED_DEFAULT * Switch_Var.M_Rise);
+	RR_Rise.target_spe = Rise_Motor_Stall_Monitor(RR_Rise_Motor.output_speed_rad, RR_Rise_Motor.output_torque, RISE_MOTOR_SPEED_DEFAULT * Switch_Var.R_Rise);
+	LR_Rise.target_spe = Rise_Motor_Stall_Monitor(LR_Rise_Motor.output_speed_rad, LR_Rise_Motor.output_torque, RISE_MOTOR_SPEED_DEFAULT * Switch_Var.R_Rise);
 }
 
 /* ------------------------------------- 外部调用函数 ----------------------------------------------*/
