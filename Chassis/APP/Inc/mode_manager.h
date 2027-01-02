@@ -49,6 +49,7 @@ typedef enum
 
 extern Switch_Var_t Switch_Var;
 extern Chassis_Control_Mode_enum Control_Mode;
+extern Rise_Mode_enum Rise_State;
 
 void Mode_Manager(void);
 Chassis_Mode_enum Chassis_Mode_Get(void);
