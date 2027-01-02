@@ -28,6 +28,7 @@
 #include "mode_manager.h"
 #include "motor_config.h"
 #include "motor_control.h"
+#include "motor_data.h"
 #include "remote_data.h"
 #include "bsp_usart.h"
 #include "communication.h"
@@ -262,6 +263,125 @@ static void case_rise_mode_enables_both(void)
     CHECK_INT(Switch_Var.Rise,  OFF);
 }
 
+/* 抬升方向表：切入 RISE_MODE 重置为 FR_PUSH，各状态驱动五台电机的方向与目标速度 */
+static void case_rise_direction_table(void)
+{
+    const float speed = RISE_MOTOR_SPEED_DEFAULT;
+    static const struct {
+        Rise_Mode_enum state;
+        int f, m, r;
+    } k[] = {
+        { FR_PUSH, -ON, OFF, -ON },
+        { F_PULL,   ON, OFF,  OFF },
+        { FM_PUSH, -ON, -ON,  OFF },
+        { FM_PULL,  ON,  ON,  OFF },
+        { FR_PULL,  ON, OFF,   ON },
+    };
+
+    world_chassis_reset();
+    world_run_mode(1U);   /* 收敛到 STOP_MODE */
+
+    world_set_toggle(ST_LEFT);
+    world_set_mode_button(RIGHT_BUTTON_PRESS);   /* RISE_MODE */
+    world_run_ms(2U);
+    CHECK_INT(Rise_State, FR_PUSH);
+
+    for (unsigned i = 0U; i < sizeof(k) / sizeof(k[0]); i++) {
+        Rise_State = k[i].state;
+        world_run_ms(2U);
+
+        CHECK_INT(Switch_Var.F_Rise, k[i].f);
+        CHECK_INT(Switch_Var.M_Rise, k[i].m);
+        CHECK_INT(Switch_Var.R_Rise, k[i].r);
+        CHECK_NEAR(F_Rise.target_spe,  speed * k[i].f, 1e-2f);
+        CHECK_NEAR(RM_Rise.target_spe, speed * k[i].m, 1e-2f);
+        CHECK_NEAR(LM_Rise.target_spe, speed * k[i].m, 1e-2f);
+        CHECK_NEAR(RR_Rise.target_spe, speed * k[i].r, 1e-2f);
+        CHECK_NEAR(LR_Rise.target_spe, speed * k[i].r, 1e-2f);
+    }
+
+    /* 退出 RISE_MODE：方向量与五台目标全部归零 */
+    world_set_mode_button(LEFT_BUTTON_PRESS);   /* STOP_MODE */
+    world_run_ms(2U);
+    CHECK_INT(Switch_Var.Rise, OFF);
+    CHECK_INT(Switch_Var.F_Rise, OFF);
+    CHECK_INT(Switch_Var.M_Rise, OFF);
+    CHECK_INT(Switch_Var.R_Rise, OFF);
+    CHECK_NEAR(F_Rise.target_spe,  0.0f, 1e-2f);
+    CHECK_NEAR(RM_Rise.target_spe, 0.0f, 1e-2f);
+    CHECK_NEAR(LM_Rise.target_spe, 0.0f, 1e-2f);
+    CHECK_NEAR(RR_Rise.target_spe, 0.0f, 1e-2f);
+    CHECK_NEAR(LR_Rise.target_spe, 0.0f, 1e-2f);
+}
+
+/* 抬升堵转锁存：连续 5 拍确认、锁存后不随扭矩回落解除、状态切换释放 */
+static void case_rise_stall_latch(void)
+{
+    world_chassis_reset();
+    world_run_mode(1U);
+    world_set_toggle(ST_LEFT);
+    world_set_mode_button(RIGHT_BUTTON_PRESS);
+    world_run_ms(2U);
+    CHECK_NEAR(F_Rise.target_spe, -RISE_MOTOR_SPEED_DEFAULT, 1e-2f);
+
+    /* 前抬升顶死：低速 + 高扭矩 */
+    F_Rise_Motor.output_speed_rad = 0.0f;
+    F_Rise_Motor.output_torque    = 3.0f;
+    world_run_control(4U);
+    CHECK_INT(F_Rise.stall_cnt, 4);
+    CHECK_INT(F_Rise.stall, 0);
+    CHECK_NEAR(F_Rise.target_spe, -RISE_MOTOR_SPEED_DEFAULT, 1e-2f);
+
+    world_run_control(1U);   /* 第 5 拍确认并锁存 */
+    CHECK_INT(F_Rise.stall, 1);
+    CHECK_NEAR(F_Rise.target_spe, 0.0f, 1e-2f);
+    CHECK_NEAR(RR_Rise.target_spe, -RISE_MOTOR_SPEED_DEFAULT, 1e-2f);
+
+    /* 扭矩回落仍保持锁存，不再反复顶松 */
+    F_Rise_Motor.output_torque = 0.0f;
+    world_run_control(5U);
+    CHECK_INT(F_Rise.stall, 1);
+    CHECK_NEAR(F_Rise.target_spe, 0.0f, 1e-2f);
+
+    /* 切换抬升状态释放锁存，下一步重新发力 */
+    Rise_State = F_PULL;
+    world_run_ms(2U);
+    CHECK_INT(F_Rise.stall, 0);
+    CHECK_INT(F_Rise.stall_cnt, 0);
+    CHECK_NEAR(F_Rise.target_spe, RISE_MOTOR_SPEED_DEFAULT, 1e-2f);
+}
+
+/* 重新进入 RISE_MODE：Rise_State 重置为 FR_PUSH，堵转锁存也清零 */
+static void case_rise_reentry_resets_state_and_latch(void)
+{
+    world_chassis_reset();
+    world_run_mode(1U);
+    world_set_toggle(ST_LEFT);
+    world_set_mode_button(RIGHT_BUTTON_PRESS);
+    world_run_ms(2U);
+
+    F_Rise_Motor.output_speed_rad = 0.0f;
+    F_Rise_Motor.output_torque    = 3.0f;
+    world_run_control(5U);
+    CHECK_INT(F_Rise.stall, 1);
+
+    /* 退出到 STOP */
+    world_set_mode_button(LEFT_BUTTON_PRESS);
+    world_run_ms(2U);
+    CHECK_INT(Switch_Var.Rise, OFF);
+    CHECK_INT(F_Rise.stall, 0);
+    CHECK_NEAR(F_Rise.target_spe, 0.0f, 1e-2f);
+
+    /* 停着的时候即使 Rise_State 被改成别的状态，再进抬升也应从 FR_PUSH 开始 */
+    F_Rise_Motor.output_torque = 0.0f;
+    Rise_State = FM_PULL;
+    world_set_mode_button(RIGHT_BUTTON_PRESS);
+    world_run_ms(2U);
+    CHECK_INT(Rise_State, FR_PUSH);
+    CHECK_INT(F_Rise.stall, 0);
+    CHECK_NEAR(F_Rise.target_spe, -RISE_MOTOR_SPEED_DEFAULT, 1e-2f);
+}
+
 /*==============================================================================
  * 入口
  *============================================================================*/
@@ -279,6 +399,9 @@ int main(void)
     TEST_CASE("麦轮解算写 target_spe（回归）")       { case_mecanum_writes_target_spe(); }
     TEST_CASE("键鼠 ramp 累加驱动四轮目标")          { case_mecanum_keyboard_ramp(); }
     TEST_CASE("抬升模式双使能 + 缺 break 回归")      { case_rise_mode_enables_both(); }
+    TEST_CASE("抬升方向表与五电机目标速度")          { case_rise_direction_table(); }
+    TEST_CASE("抬升堵转锁存与状态切换释放")          { case_rise_stall_latch(); }
+    TEST_CASE("重入抬升模式重置状态与锁存")          { case_rise_reentry_resets_state_and_latch(); }
 
     return TEST_DONE();
 }
